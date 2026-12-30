@@ -8,7 +8,7 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, renameSync, rmSy
 import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { eq, inArray, isNotNull, notInArray } from 'drizzle-orm';
+import { eq, inArray, isNotNull, lte, notInArray } from 'drizzle-orm';
 import { AWAY_KEY } from '../away/service.js';
 import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, newestMigration, lastAppliedMigration, openDb, setSetting } from '../db/index.js';
@@ -21,6 +21,7 @@ import {
   runs,
   scheduledJobs,
   sessions,
+  tickets,
 } from '../db/schema.js';
 import { conflict } from '../errors.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
@@ -109,6 +110,8 @@ export function settleRestored(db: Db, now: Date, defaultTimeZone: string): void
     .set({ state: 'stopped', finishedAt: now })
     .where(eq(analyses.state, 'running'))
     .run();
+  // Its time passed while nobody expected it any more.
+  db.update(tickets).set({ startAt: null }).where(lte(tickets.startAt, now)).run();
   setSetting(db, ACTIVE_CHAINS_KEY, []);
   setSetting(db, AUTO_START_KEY, []);
   setSetting(db, START_LISTS_KEY, {});

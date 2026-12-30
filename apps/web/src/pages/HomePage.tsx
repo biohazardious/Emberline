@@ -11,6 +11,7 @@ import { useHomeMenu } from '../components/home/HomeMenu';
 import { FinishButton } from '../components/Finishing';
 import { AskRow } from '../components/home/AskRow';
 import { UsageCard } from '../components/home/UsageCard';
+import { UpcomingCard } from '../components/home/UpcomingCard';
 import { WatchPane } from '../components/home/WatchPane';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -138,7 +139,7 @@ export function HomePage({
   }, []);
 
   // The agents' logs do not say which project they worked on, so it shows only where all of them do.
-  const usage = !running && !shownProjects && !only && (runs?.length ?? 0) > 0 && <UsageCard now={now} />;
+  const usage = !shownProjects && (runs?.length ?? 0) > 0 && <UsageCard now={now} />;
 
   const section = ({ kind, runs: list }: HomeGroup) => {
     const shown = kind === 'done' && !allDone && !only ? list.slice(0, DONE_SHOWN) : list;
@@ -309,7 +310,12 @@ export function HomePage({
 
           {open.map(section)}
         </div>
-        {usage && <div className="home-rail">{usage}</div>}
+        {!running && !only && (
+          <div className="home-rail">
+            {usage}
+            <UpcomingCard now={now} projects={shownProjects} />
+          </div>
+        )}
         {done && <div className="home-done">{section(done)}</div>}
       </div>
     </div>

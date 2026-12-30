@@ -106,10 +106,10 @@ export function ChecksSection({ form: { settings, save, error } }: { form: Setti
 
       <SettingsGroup title={t('Automatic starts')}>
         <SwitchRow
-          label={t('Start ready tasks automatically')}
-          summary={t('Lets a project start its ready tasks when the switch on its board is on.')}
-          checked={settings.autoPickupReady}
-          onChange={(autoPickupReady) => void save({ autoPickupReady })}
+          label={t('Pause all automatic starts')}
+          summary={t('Stops the switch on every board at once; schedules and tasks with a start time go on.')}
+          checked={!settings.autoPickupReady}
+          onChange={(paused) => void save({ autoPickupReady: !paused })}
         />
         <SwitchRow
           label={t('Take from the backlog')}

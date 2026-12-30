@@ -294,6 +294,8 @@ export const tickets = sqliteTable(
     permissionMode: text('permission_mode').$type<PermissionMode>(),
     /** Which test account its agent signs in with (`TestAccountChoice`); null when nobody chose. */
     testAccount: text('test_account'),
+    /** When it starts by itself, once. */
+    startAt: integer('start_at', { mode: 'timestamp_ms' }),
     status: text('status').notNull(),
     priority: integer('priority').notNull().default(1),
     /** What a person sorts the board by; the labels of an issue are in `externalLabels`. */
@@ -559,6 +561,8 @@ export const costs = sqliteTable(
   {
     /** The run's id, or `answers`. */
     source: text('source').notNull(),
+    /** The project of the run, also once both are gone; null for answers that belong to none. */
+    projectId: text('project_id'),
     /** YYYY-MM, by core's time zone. */
     month: text('month').notNull(),
     agent: text('agent').notNull(),
@@ -627,6 +631,7 @@ export const scheduledJobs = sqliteTable(
     /** The agent its runs use; null follows the persona's routes. */
     agent: text('agent'),
     model: text('model').notNull().default('auto'),
+    persona: text('persona').notNull().default('coder'),
     /** False: only its web address or a person starts it. */
     onSchedule: integer('on_schedule', { mode: 'boolean' }).notNull().default(true),
     /** SHA-256 of the web address's secret; null: the web address is off. */

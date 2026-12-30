@@ -35,6 +35,7 @@ const JOB: ScheduledJob = {
   timeZone: 'UTC',
   overlapPolicy: 'skip',
   agent: null,
+  persona: 'coder',
   model: 'auto',
   onSchedule: true,
   hookEnabled: false,
@@ -140,6 +141,16 @@ describe('Project settings → Schedules', () => {
       { route: 'edit', body: { agent: 'codex', model: 'auto', onSchedule: true } },
     ]);
     expect(page.querySelector('.scheduled-job-row')!.textContent).toContain('Codex');
+  });
+
+  it('gives a job a persona, and the weekly audit the one for security', async () => {
+    const page = await open();
+    await click(getButton('Add schedule', page));
+    await settle();
+    await click(getButton('Use weekly audit', page));
+    expect(page.textContent).toContain('the agents of this persona (Security');
+    await click(getButton('Create job', page));
+    await waitFor(() => expect(sent).toMatchObject([{ route: 'create', body: { persona: 'security' } }]));
   });
 
   it('sets the time without a cron expression, and still takes one', async () => {

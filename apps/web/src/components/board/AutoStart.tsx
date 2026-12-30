@@ -22,7 +22,7 @@ export function AutoStartSwitch({
   if (!state.available) {
     return (
       <p className="board-auto-start muted">
-        {tx('Automatic starts are off in <link>Settings</link>.', {
+        {tx('Automatic starts are paused for all projects in <link>Settings</link>.', {
           link: <Link href="/settings?tab=checks" />,
         })}
       </p>

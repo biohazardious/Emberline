@@ -567,7 +567,7 @@ export async function buildServer(
   registerGitRoutes(app, gitPage);
   registerIssueRoutes(app, new IssueImportService(deps.db, deps.tickets, forge, issueSync), issueSync);
   const jobHooks = new JobHookService(deps.db, cron, deps.tickets);
-  registerCronRoutes(app, cron, jobHooks);
+  registerCronRoutes(app, deps.db, cron, jobHooks);
   await app.register(async (scope) => registerJobHookRoutes(scope, jobHooks));
   registerUpdateRoutes(app, updates);
   registerBackupRoutes(app, backups);

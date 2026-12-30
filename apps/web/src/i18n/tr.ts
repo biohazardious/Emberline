@@ -10,6 +10,18 @@ const tr: Catalog = {
   'Page not found.': 'Sayfa bulunamadı.',
   'Go to Home': 'Ana sayfaya git',
   'Saved {key} to the Backlog.': "{key} Backlog'a kaydedildi.",
+  '{key} starts by itself: {time}.': '{key} kendiliğinden başlayacak: {time}.',
+  'Starts by itself: {time}': 'Kendiliğinden başlar: {time}',
+  'Starts by itself: {time}.': 'Kendiliğinden başlar: {time}.',
+  'Do not start it by itself': 'Kendiliğinden başlatma',
+  'Start at': 'Başlama zamanı',
+  'Start at a time…': 'Belli bir saatte başlat…',
+  'Start at this time': 'Bu saatte başlat',
+  'Start now instead': 'Bunun yerine şimdi başlat',
+  'Your local time.': 'Kendi yerel saatiniz.',
+  'Pick a time that is still to come.': 'Henüz gelmemiş bir zaman seçin.',
+  'Coming up': 'Sıradakiler',
+  'Schedule in {project}': 'Zamanlama, {project}',
   'Saved {key}, but it could not start: {problem}': '{key} kaydedildi ama başlatılamadı: {problem}',
   'Gemini CLI (removed)': 'Gemini CLI (kaldırıldı)',
   'This run is not waiting for an answer any more. Your draft is kept.':
@@ -566,8 +578,8 @@ const tr: Catalog = {
   'Only through its web address': 'Yalnızca web adresiyle',
   'The job runs on this agent only. No other one takes over.':
     'İş yalnızca bu ajanla çalışır. Başka bir ajan devralmaz.',
-  'Automatic uses the agents of the Coder, from Settings → Agent per persona.':
-    'Otomatik, Ayarlar → Rol başına ajan altındaki Yazılımcı ajanlarını kullanır.',
+  'Automatic uses the agents of this persona ({persona}), from Settings → Agent per persona.':
+    'Otomatik, Ayarlar → Rol başına ajan altında bu rol ({persona}) için seçilen ajanları kullanır.',
   'What the agent should do': 'Ajanın yapacağı iş',
   'What should the agent do each time?': 'Ajan her seferinde ne yapsın?',
   'Saved "{name}".': '"{name}" kaydedildi.',
@@ -834,8 +846,8 @@ const tr: Catalog = {
   '{filteredCount} of {total} tasks': '{total} görevden {filteredCount} tanesi',
   '{total} task': '{total} görev',
   '{total} tasks': '{total} görev',
-  'Automatic starts are off in <link>Settings</link>.':
-    'Otomatik başlatma <link>Ayarlar</link> bölümünde kapalı.',
+  'Automatic starts are paused for all projects in <link>Settings</link>.':
+    'Otomatik başlatma <link>Ayarlar</link> bölümünde tüm projeler için duraklatıldı.',
   'Start ready tasks automatically': 'Hazır görevleri otomatik başlat',
   'No task is in Ready. Move one there from the Backlog, and it starts by itself.':
     "Hazır sütununda görev yok. Backlog'dan birini oraya taşıyın, kendiliğinden başlar.",
@@ -2072,8 +2084,9 @@ const tr: Catalog = {
   'A ready task waits while a running one changes the files it is about.':
     'Hazır bir görev, çalışan bir görev aynı dosyaları değiştirirken bekler.',
   'Automatic starts': 'Otomatik başlatmalar',
-  'Lets a project start its ready tasks when the switch on its board is on.':
-    'Panosundaki anahtar açıkken bir projenin hazır görevlerini başlatmasına izin verir.',
+  'Pause all automatic starts': 'Tüm otomatik başlatmaları duraklat',
+  'Stops the switch on every board at once; schedules and tasks with a start time go on.':
+    'Bütün panolardaki anahtarı birden durdurur; zamanlamalar ve başlama saati olan görevler devam eder.',
   'Take from the backlog': "Backlog'dan al",
   'When no task is ready, the most urgent one in the backlog is started.':
     "Hazır görev yoksa backlog'daki en acil görev başlatılır.",
@@ -2405,7 +2418,7 @@ const tr: Catalog = {
   'completion signal ticket_complete': 'tamamlanma sinyali ticket_complete',
   'auto resolve additive conflicts': 'eklemeli çakışmaları otomatik çöz',
   'serialize overlapping tickets': 'çakışan görevleri sıraya koy',
-  'auto start pickup queue': 'otomatik başlat alma sıra',
+  'auto start pickup queue ready tasks': 'otomatik başlat alma sıra hazır görevler',
   'pull backlog queue': 'backlog sırasından al',
   'parallel tickets': 'paralel görevler',
   'daily run budget': 'günlük çalıştırma bütçesi',

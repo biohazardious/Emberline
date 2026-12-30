@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { AwayState, Run, RunQuestion } from '@emberline/protocol';
+import type { AwayState, Run, RunQuestion, UpcomingStart } from '@emberline/protocol';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
@@ -49,6 +49,7 @@ let providerAuth = true;
 let question: RunQuestion;
 let away: AwayState;
 let usage: unknown;
+let upcoming: UpcomingStart[];
 let posts: { path: string; body: unknown }[];
 const record = (path: string, answer: unknown = { ok: true }) => ({
   [`POST ${path}`]: (body: unknown) => {
@@ -61,6 +62,7 @@ beforeEach(() => {
   installDialog();
   localStorage.clear();
   posts = [];
+  upcoming = [];
   away = { away: null };
   usage = { authenticated: false };
   question = {
@@ -79,6 +81,7 @@ beforeEach(() => {
     apiRoutes({
       'GET /api/model-endpoints': () => [],
       'GET /api/away': () => away,
+      'GET /api/upcoming': () => upcoming,
       'GET /api/factory/claude-usage': () => usage,
       ...record('/api/away/dismiss', { away: null }),
       'GET /api/factory/settings': () => ({
@@ -117,6 +120,36 @@ const page = (runs: Run[] | undefined, patch: Partial<Parameters<typeof HomePage
     ...patch,
   });
 const textOf = () => document.body.textContent ?? '';
+
+describe('Home: what comes up', () => {
+  const start = (n: number, patch: Partial<UpcomingStart> = {}): UpcomingStart => ({
+    kind: 'schedule',
+    id: `j${n}`,
+    title: `Job ${n}`,
+    key: null,
+    projectId: 'p1',
+    projectName: 'Alpha',
+    at: new Date(Date.now() + n * 60_000).toISOString(),
+    ...patch,
+  });
+
+  it('lists schedules and tasks with a time, the first five until asked for more', async () => {
+    upcoming = [
+      start(1, { kind: 'task', id: 't1', key: 'EL-1', title: 'Tonight' }),
+      ...[2, 3, 4, 5, 6].map((n) => start(n)),
+    ];
+    const { container } = await renderDom(page([testRun('a')]));
+    const links = () =>
+      [...container.querySelectorAll('.home-upcoming a')].map((a) => a.getAttribute('href'));
+    await waitFor(() => expect(links()).toHaveLength(5));
+    expect(links().slice(0, 2)).toEqual([
+      '/projects/p1/tasks?ticket=t1',
+      '/projects/p1/settings?tab=schedules',
+    ]);
+    await click(getButton('Show everything', container.querySelector('.home-rail')!));
+    expect(links()).toHaveLength(6);
+  });
+});
 
 describe('Home: what needs you', () => {
   it('begins with the first of what waits, in the projects shown', async () => {

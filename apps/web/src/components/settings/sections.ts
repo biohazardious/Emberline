@@ -191,7 +191,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { label: t('Agent must say it is finished'), also: t('completion signal ticket_complete') },
       { label: t('Combine lines added at the same place'), also: t('auto resolve additive conflicts') },
       { label: t('One after the other on the same files'), also: t('serialize overlapping tickets') },
-      { label: t('Start ready tasks automatically'), also: t('auto start pickup queue') },
+      { label: t('Pause all automatic starts'), also: t('auto start pickup queue ready tasks') },
       { label: t('Take from the backlog'), also: t('pull backlog queue') },
       { label: t('Tasks per project at the same time'), also: t('parallel tickets') },
       { label: t('Automatic starts per project and day'), also: t('daily run budget') },

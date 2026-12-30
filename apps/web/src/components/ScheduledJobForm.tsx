@@ -1,6 +1,7 @@
 import type {
   AgentId,
   AgentModelId,
+  AgentPersona,
   CronOverlapPolicy,
   CronPermissionMode,
   CronPreviewResponse,
@@ -11,6 +12,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { dateLocale, t } from '../i18n';
 import { useKeptForm } from '../keptDrafts';
+import { personaList, personaMeta } from './PersonaBadge';
 import { CRON_MODES, modeLabel } from './PermissionModePicker';
 import { Select } from './ui/Select';
 import { ScheduleTimeFields } from './ScheduleTimeFields';
@@ -21,6 +23,7 @@ const PRESETS = [
     label: t('Use nightly check'),
     name: t('Nightly test and lint maintenance'),
     cronExpr: '0 2 * * *',
+    persona: 'coder',
     prompt: t(
       'Run the test suite and linter. If any tests or lint checks fail, investigate the root cause and commit a minimal fix.',
     ),
@@ -29,6 +32,7 @@ const PRESETS = [
     label: t('Use weekly audit'),
     name: t('Weekly security and dependency audit'),
     cronExpr: '0 4 * * 1',
+    persona: 'security',
     prompt: t(
       'Audit project dependencies and recent changes for security vulnerabilities or outdated packages, and summarize findings.',
     ),
@@ -70,6 +74,7 @@ export function ScheduledJobForm({
     prompt: job?.prompt ?? '',
     agent: (job?.agent ?? undefined) as AgentId | undefined,
     model: (job?.model ?? 'auto') as AgentModelId,
+    persona: (job?.persona ?? 'coder') as AgentPersona,
     overlapPolicy: (job?.overlapPolicy ?? 'skip') as CronOverlapPolicy,
     // A job from an older version may hold a mode that asks; it is paused, and saving gives it Autonomous.
     permissionMode: (job?.permissionMode === 'bypassPermissions'
@@ -85,6 +90,7 @@ export function ScheduledJobForm({
     prompt,
     agent,
     model,
+    persona,
     overlapPolicy,
     permissionMode,
   } = form.values;
@@ -129,6 +135,7 @@ export function ScheduledJobForm({
       overlapPolicy,
       agent: agent ?? null,
       model,
+      persona,
       onSchedule,
       // Without a schedule the stored one stays, for when it gets one again.
       ...(onSchedule ? { cronExpr: cronExpr.trim(), timeZone: timeZone.trim() || undefined } : {}),
@@ -161,7 +168,12 @@ export function ScheduledJobForm({
                   !window.confirm(t('Replace the name, time and instructions you typed with this template?'))
                 )
                   return;
-                form.set({ name: preset.name, cronExpr: preset.cronExpr, prompt: preset.prompt });
+                form.set({
+                  name: preset.name,
+                  cronExpr: preset.cronExpr,
+                  prompt: preset.prompt,
+                  persona: personaList().some((p) => p.id === preset.persona) ? preset.persona : 'coder',
+                });
               }}
             >
               {preset.label}
@@ -226,6 +238,20 @@ export function ScheduledJobForm({
             </label>
           </>
         )}
+        <label title={personaMeta(persona).hint}>
+          {t('Persona')}
+          <Select
+            className="input"
+            value={persona}
+            onChange={(chosen) => form.set({ persona: chosen as AgentPersona })}
+          >
+            {personaList().map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </Select>
+        </label>
         <AgentModelFields
           value={{ agent, model }}
           onChange={(choice) => {
@@ -261,7 +287,9 @@ export function ScheduledJobForm({
       <p className="muted scheduled-job-preview">
         {agent
           ? t('The job runs on this agent only. No other one takes over.')
-          : t('Automatic uses the agents of the Coder, from Settings → Agent per persona.')}
+          : t('Automatic uses the agents of this persona ({persona}), from Settings → Agent per persona.', {
+              persona: personaMeta(persona).label,
+            })}
       </p>
 
       {onSchedule && (

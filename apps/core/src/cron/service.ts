@@ -8,6 +8,7 @@ import {
   type CronPreviewResponse,
   isKnownAgent,
   type PermissionMode,
+  resolvePersona,
   type Run,
   type ScheduledJob,
   type UpdateScheduledJobBody,
@@ -53,6 +54,7 @@ function toScheduledJob(row: ScheduledJobRow, defaultTimeZone: string): Schedule
     overlapPolicy: row.overlapPolicy as CronOverlapPolicy,
     agent: route?.agent ?? null,
     model: route?.model ?? 'auto',
+    persona: row.persona,
     onSchedule: row.onSchedule,
     hookEnabled: row.hookSecretHash !== null,
     hookLastUsedAt: row.hookLastUsedAt?.toISOString() ?? null,
@@ -193,6 +195,7 @@ export class CronService {
       overlapPolicy: body.overlapPolicy ?? 'skip',
       agent,
       model,
+      persona: resolvePersona(body.persona ?? 'coder'),
       onSchedule: body.onSchedule ?? true,
       hookSecretHash: null,
       hookLastUsedAt: null,
@@ -251,6 +254,7 @@ export class CronService {
       overlapPolicy: body.overlapPolicy ?? existing.overlapPolicy,
       agent,
       model,
+      persona: body.persona ? resolvePersona(body.persona) : existing.persona,
       onSchedule,
       nextRunAt,
     };
@@ -417,6 +421,7 @@ export class CronService {
       projectId: row.projectId,
       prompt,
       ...jobRoute(row),
+      persona: row.persona,
       permissionMode: row.permissionMode as PermissionMode,
     };
     const origin = { unattended: 'cron' } as const;

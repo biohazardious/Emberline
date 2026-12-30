@@ -61,6 +61,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lte,
   max,
   ne,
   or,
@@ -238,6 +239,8 @@ export const AUTO_START_KEY = 'factory.autoStartProjects';
 const CHAIN_STOPS_KEY = 'factory.chainStops';
 /** How soon a chain that waits for the daily limit looks again: a raised limit is noticed as well. */
 const LIMIT_LOOK_MS = 60_000;
+/** How often tasks with a start time are looked at. */
+const DUE_LOOK_MS = 15_000;
 /** The same after refused starts, whose cause may go by itself (a clone still running, the runner away). */
 const REFUSED_LOOK_MS = [60_000, 2 * 60_000, 5 * 60_000, 15 * 60_000] as const;
 /** The switch answers after this at the latest; a start that takes longer goes on behind it. */
@@ -336,6 +339,7 @@ export const toTicket = (
   persona: (row.persona as AgentPersona) ?? 'coder',
   permissionMode: row.permissionMode ?? null,
   testAccount: row.testAccount ?? null,
+  startAt: row.startAt?.toISOString() ?? null,
   position: row.position,
   depth: row.depth,
   dependsOn: deps.dependsOn,
@@ -458,6 +462,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   private readonly failedInARow = new Map<string, number>();
   /** Tasks a person told to start together that wait for their turn. */
   private readonly startList: StartList;
+  private dueTimer: NodeJS.Timeout | undefined;
   /** Finished runs waiting out the settle window before their pipeline (R8). */
   private readonly settlingRuns = new Map<string, NodeJS.Timeout>();
   private readonly pipelineSettleMs: number;
@@ -589,6 +594,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Drops pending settle timers (shutdown, tests). */
   dispose(): void {
     this.startList.dispose();
+    clearInterval(this.dueTimer);
     for (const timer of this.nextLooks.values()) clearTimeout(timer);
     this.nextLooks.clear();
     for (const timer of this.settlingRuns.values()) clearTimeout(timer);
@@ -1106,6 +1112,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   async resumeChains(): Promise<void> {
     this.contenders.resume();
     this.keepWhatIsLeft();
+    this.dueTimer = setInterval(() => void this.startDue().catch(() => undefined), DUE_LOOK_MS);
+    this.dueTimer.unref();
     const known = new Set(
       this.db
         .select({ id: projects.id })
@@ -1538,6 +1546,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     );
     if (body.agent) this.runs.refuseUnknownModel({ agent: body.agent, model: body.model });
     assertTestAccountChoice(this.db, projectId, body.testAccount);
+    if (body.startAt) body.start = false;
     const persona = body.persona ?? (body.plan ? 'product_owner' : 'coder');
     const names = body.attachments.map((a) => a.name);
     const { title, text } = splitTaskPrompt(body.prompt, names);
@@ -1574,6 +1583,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       persona,
       permissionMode: body.permissionMode,
       testAccount: body.testAccount,
+      startAt: body.startAt,
       labels: body.plan ? [] : body.labels,
       ...(body.plan ? { priority: 3 } : {}),
     });
@@ -1685,6 +1695,22 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     for (const id of mine) if (this.row(id).status === 'backlog') this.update(id, { status: 'ready' });
     this.startList.add(projectId, mine);
     await this.startList.goOn(projectId);
+  }
+
+  /** Tasks whose time has come. What keeps one from starting now does not cost it its start. */
+  async startDue(now = new Date()): Promise<void> {
+    const due = this.db.select().from(tickets).where(lte(tickets.startAt, now)).all();
+    const ids = new Map<string, string[]>();
+    for (const row of due) {
+      this.publish(
+        this.db.update(tickets).set({ startAt: null }).where(eq(tickets.id, row.id)).returning().get(),
+      );
+      if (this.project(row.projectId).archivedAt) continue;
+      ids.set(row.projectId, [...(ids.get(row.projectId) ?? []), row.id]);
+    }
+    for (const [projectId, mine] of ids)
+      // The list keeps it and tries again, and the board says why it did not start.
+      await this.startTogether(projectId, mine).catch(() => undefined);
   }
 
   /** The tasks of {@link startTogether} that wait for their turn. */
@@ -2128,7 +2154,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
     // Read after the finalization above: tickets it moved to Done may unblock others.
     // An untrusted issue import waits for a person (external.triage); no automatic path starts it.
-    const allTickets = this.list(projectId).filter((t) => (!only || only.has(t.id)) && !t.external?.triage);
+    // One with a time of its own waits for that time (see startDue).
+    const allTickets = this.list(projectId).filter(
+      (t) => (!only || only.has(t.id)) && !t.external?.triage && t.startAt === null,
+    );
     const byPriority = (a: Ticket, b: Ticket) => b.priority - a.priority || a.position - b.position;
     const queue = [
       ...allTickets.filter((t) => t.status === 'ready').sort(byPriority),
@@ -3336,6 +3365,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           persona: resolvePersona(body.persona),
           permissionMode: body.permissionMode,
           testAccount: body.testAccount,
+          startAt: body.startAt ? new Date(body.startAt) : null,
           position: edgePosition(this.db, projectId, body.status, 'bottom'),
           depth,
           ...(external
@@ -3498,7 +3528,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   update(id: string, input: UpdateTicketBody, { byPerson = false }: ByPerson = {}): Ticket {
     const current = this.row(id);
-    const { dependsOn, ...patch } = UpdateTicketBodySchema.parse(input);
+    const { dependsOn, startAt, ...patch } = UpdateTicketBodySchema.parse(input);
     if (patch.status && patch.status !== current.status) this.contenders.refuseWhileOpen(id);
     const blockedBefore = dependsOn ? this.dependenciesOf([id]) : undefined;
     if (dependsOn) replaceDependencies(this.db, current, dependsOn);
@@ -3506,9 +3536,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     assertTestAccountChoice(this.db, current.projectId, patch.testAccount);
     if (patch.labels) patch.labels = this.asSpelled(current.projectId, patch.labels);
     const set: Partial<TicketRow> = { ...patch, updatedAt: new Date() };
+    if (startAt !== undefined) set.startAt = startAt === null ? null : new Date(startAt);
+    // Who gives it a time wants it done: that is its triage.
+    if (startAt) set.externalTriage = false;
+    if (!['backlog', 'ready'].includes(patch.status ?? current.status)) set.startAt = null;
     // A label sorts the board and says nothing about the issue's text, so it is no triage either.
     const reorderOnly =
       dependsOn === undefined &&
+      !startAt &&
       Object.entries(patch).every(
         ([k, v]) =>
           v === undefined || k === 'position' || k === 'labels' || (k === 'status' && v === current.status),
@@ -4024,7 +4059,13 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const ticket = this.publish(
       this.db
         .update(tickets)
-        .set({ status, position, updatedAt: new Date() })
+        // Only what waits can start by itself.
+        .set({
+          status,
+          position,
+          updatedAt: new Date(),
+          ...(status === 'backlog' || status === 'ready' ? {} : { startAt: null }),
+        })
         .where(eq(tickets.id, id))
         .returning()
         .get(),

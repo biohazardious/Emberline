@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CronService } from './cron/service.js';
 import { computeNextCronDate, previewCronRuns } from './cron/schedule.js';
-import { quotaWindows, runs as runsTable, scheduledJobs } from './db/schema.js';
+import { projects, quotaWindows, runs as runsTable, scheduledJobs } from './db/schema.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 const next = (expr: string, from: string, zone = 'UTC') =>
@@ -402,6 +402,33 @@ describe('cron jobs', () => {
     expect(cron.find(id)).toMatchObject({ enabled: true });
     t.db.$client.exec('DROP TRIGGER full');
     expect(await cron.tick()).toHaveLength(1);
+  });
+
+  it('runs a job as its persona, and lists what comes up with the tasks that have a time', async () => {
+    const { api, projectId } = await start();
+    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC');
+    const create = (name: string, more: object = {}) =>
+      api('POST', '/api/cron', { projectId, name, cronExpr: '0 3 * * *', prompt: name, ...more });
+    const audit: ScheduledJob = (await create('audit', { persona: 'security' })).json();
+    const plain: ScheduledJob = (await create('plain')).json();
+    await create('by address', { onSchedule: false });
+    expect([audit.persona, plain.persona]).toEqual(['security', 'coder']);
+    await cron.triggerNow(audit.id);
+    expect(t.runs.list().find((r) => r.prompt === 'audit')).toMatchObject({ persona: 'security' });
+    const renamed = await api('PATCH', `/api/cron/${audit.id}`, { name: 'weekly audit' });
+    expect(renamed.json()).toMatchObject({ persona: 'security' });
+
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    await api('POST', `/api/projects/${projectId}/tickets`, { title: 'Tonight', startAt: soon });
+    const upcoming = (await api('GET', '/api/upcoming')).json();
+    expect(upcoming[0]).toMatchObject({ kind: 'task', key: 'CP-1', title: 'Tonight', at: soon });
+    expect(upcoming.map((u: { title: string }) => u.title).sort()).toEqual([
+      'Tonight',
+      'plain',
+      'weekly audit',
+    ]);
+    t.db.update(projects).set({ archivedAt: new Date() }).run();
+    expect((await api('GET', '/api/upcoming')).json()).toEqual([]);
   });
 
   it('pauses stored jobs with a prompting mode when the scheduler starts (R5)', async () => {

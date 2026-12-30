@@ -4,7 +4,7 @@ import { AgentPersona } from './personas.js';
 import { PermissionMode } from './projects.js';
 import { AgentId, AgentModelId, Run } from './runs.js';
 import { TestAccountChoice } from './test-accounts.js';
-import { Ticket, TicketLabels, TicketPriority, UpdateTicketBody } from './tickets.js';
+import { StartTime, Ticket, TicketLabels, TicketPriority, UpdateTicketBody } from './tickets.js';
 
 /**
  * A draft `ref` in its stored form: lowercase letters, digits and hyphens, starting with a letter
@@ -95,6 +95,8 @@ export const CreateTaskBody = z
     autoStart: z.boolean().default(true),
     /** False saves it to the Backlog. */
     start: z.boolean().default(true),
+    /** Saves it, and starts it by itself at this time. */
+    startAt: StartTime.optional(),
   })
   .refine((b) => b.prompt || b.attachments.length > 0, 'Describe the task or attach a file.');
 export type CreateTaskBody = z.input<typeof CreateTaskBody>;

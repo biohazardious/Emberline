@@ -42,6 +42,7 @@ import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { setProjectHues } from './projectHue';
 import { rememberPage } from './terminalPage';
+import { clockTime } from './runStatus';
 import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
 import { Toasts } from './toast';
 import { syncLanguage, t } from './i18n';
@@ -380,7 +381,15 @@ function Shell() {
             }}
             onSaved={(ticket, problem) => {
               setNewTask(undefined);
-              if (!problem) return toastInfo(t('Saved {key} to the Backlog.', { key: ticket.key }));
+              if (!problem)
+                return toastInfo(
+                  ticket.startAt
+                    ? t('{key} starts by itself: {time}.', {
+                        key: ticket.key,
+                        time: clockTime(ticket.startAt),
+                      })
+                    : t('Saved {key} to the Backlog.', { key: ticket.key }),
+                );
               toastError(t('Saved {key}, but it could not start: {problem}', { key: ticket.key, problem }));
               navigate(taskPath(ticket.projectId, ticket.id));
             }}

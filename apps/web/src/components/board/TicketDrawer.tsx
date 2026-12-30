@@ -311,6 +311,17 @@ export function TicketDrawer({
             busy={busy === 'start'}
             disabled={Boolean(busy) || !title.trim()}
             onStart={start}
+            onStartAt={(startAt) =>
+              void act('start-at', async () => {
+                if (startAt && dirty) await saveTyped();
+                onChanged(
+                  await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', {
+                    startAt,
+                    ...(startAt ? { permissionMode: mode } : {}),
+                  }),
+                );
+              })
+            }
             busyTwo={busy === 'start-two'}
             onStartTwo={startTwo}
             onTestAccount={(testAccount) =>
