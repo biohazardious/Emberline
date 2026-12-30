@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- The assistant could answer, and name tasks, in a language nobody chose, such as German for a project with German texts. It now writes in the language of the interface, and in another one only when you clearly write to it in that language or ask for it.
+
 ## [0.24.1] - 2026-12-30
 
 ### Added

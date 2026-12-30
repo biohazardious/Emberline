@@ -1079,6 +1079,26 @@ describe('the chat', () => {
     expect(isBrowserCheck({ title: null, prompt: asked })).toBe(false);
   });
 
+  it('is told last to write in the language of the interface, whatever the project and the chat are in', async () => {
+    await enable();
+    updateFactorySettings(h.t.db, { language: 'tr' });
+    await h.api('POST', `/api/projects/${shop}/tickets`, { title: 'Docker-Image für den Relay bauen' });
+    answers({ reply: 'Das mache ich.', tasks: [] });
+    await say('gitea pipeline');
+    for (const mode of ['plan', 'half_auto', 'full_auto']) {
+      await settings({ mode });
+      await say('docker image');
+      const last = asked().slice(asked().lastIndexOf('\n# '));
+      expect(last).toContain('# Which language to write');
+      expect(last).toContain('in Türkçe: the person reads Emberline in it');
+    }
+    // The rules above it name no other language to follow.
+    expect(asked()).not.toContain('language of their last message');
+    updateFactorySettings(h.t.db, { language: 'en' });
+    await say('docker image');
+    expect(asked().slice(asked().lastIndexOf('\n# '))).toContain('in English: the person');
+  });
+
   it('stops at the token limit of the day', async () => {
     await enable();
     await settings({ dailyTokenLimit: 10_000 });
