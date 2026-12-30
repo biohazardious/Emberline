@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { formatAgentDisplayName } from '../../agentLabel';
+import { PROVIDER_LABEL } from '../../forgeAccounts';
 import { liveKeys } from '../../hooks/liveData';
 import { useApi } from '../../hooks/useApi';
 import { t, tServer } from '../../i18n';
@@ -18,7 +19,7 @@ function itemLabel(item: PrFeedbackItem): string {
   return t('Comment by {author} on {place}', { author: item.author ?? '', place });
 }
 
-/** What the run's pull request got back on GitHub, and one press to send it to the agent. */
+/** What the run's pull request got back, and one press to send it to the agent. */
 export function PrFeedbackPanel({ run, say }: { run: Run; say: (notice: string) => void }) {
   const client = useQueryClient();
   const url = `/api/runs/${run.id}/pr-feedback`;
@@ -84,7 +85,7 @@ export function PrFeedbackPanel({ run, say }: { run: Run; say: (notice: string) 
                 )}
                 {item.url && (
                   <a href={item.url} target="_blank" rel="noreferrer">
-                    {t('Open on GitHub')}
+                    {t('Open on {forge}', { forge: PROVIDER_LABEL[feedback.provider] })}
                   </a>
                 )}
               </li>
@@ -148,7 +149,9 @@ export function PrFeedbackPanel({ run, say }: { run: Run; say: (notice: string) 
       )}
       {feedback.checksUnread && (
         <p className="muted small">
-          {t('Some checks could not be read. The GitHub token needs to read Actions and Commit statuses.')}
+          {feedback.provider === 'github'
+            ? t('Some checks could not be read. The GitHub token needs to read Actions and Commit statuses.')
+            : t('Some checks could not be read: the token of the Git account may not read them.')}
         </p>
       )}
       {error && (

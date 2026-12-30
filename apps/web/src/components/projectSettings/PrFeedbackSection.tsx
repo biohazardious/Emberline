@@ -8,7 +8,7 @@ import { Disclosure } from '../ui/Disclosure';
 import { Select } from '../ui/Select';
 import { SettingRow } from '../ui/SettingRow';
 
-/** Whether GitHub feedback on the project's pull requests goes to the agent without a person's press. */
+/** Whether feedback on the project's pull requests goes to the agent without a person's press. */
 export function PrFeedbackSection({ project }: { project: Project }) {
   const url = `/api/projects/${project.id}/pr-feedback`;
   const settings = useApi<PrFeedbackSettings>(url, 60_000);
@@ -37,9 +37,9 @@ export function PrFeedbackSection({ project }: { project: Project }) {
         >
           <SettingRow
             htmlFor="pr-feedback"
-            label={t('Send GitHub feedback to the agent')}
+            label={t('Send the feedback to the agent')}
             summary={t(
-              'Failed checks and review comments on a pull request that was created from a run here.',
+              'Failed checks and review comments on a pull request that was created from a run here, on GitHub, GitLab, Gitea or Forgejo.',
             )}
             control={
               <Select
@@ -57,13 +57,13 @@ export function PrFeedbackSection({ project }: { project: Project }) {
           <div className="muted small">
             <p>
               {t(
-                'Automatically: Emberline asks GitHub every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.',
+                'Automatically: Emberline asks the Git server every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.',
                 { n: PR_FEEDBACK_ROUNDS },
               )}
             </p>
             <p>
               {t(
-                'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews.',
+                'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews; GitLab does not tell the two apart, so there all open comments count.',
               )}
             </p>
             <p>

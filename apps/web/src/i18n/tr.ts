@@ -4045,7 +4045,9 @@ const tr: Catalog = {
   'The fix could not be pushed, so Emberline stopped. {reason}':
     'Düzeltme push edilemedi, bu yüzden Emberline durdu. {reason}',
   'New feedback on pull request #{number}': 'Pull request #{number} için yeni geri bildirim',
-  'Open on GitHub': "GitHub'da aç",
+  'Open on {forge}': '{forge} üzerinde aç',
+  'Some checks could not be read: the token of the Git account may not read them.':
+    "Bazı kontroller okunamadı: Git hesabının token'ının onları okuma izni yok.",
   'Send to {agent}': '{agent} ajanına gönder',
   'Pushed to the pull request.': "Pull request'e push edildi.",
   'Push the changes to the pull request': "Değişiklikleri pull request'e push et",
@@ -4058,15 +4060,15 @@ const tr: Catalog = {
     "Bazı kontroller okunamadı. GitHub token'ının Actions ve Commit statuses okuma iznine ihtiyacı var.",
   'Pull request feedback': 'Pull request geri bildirimi',
   'Pull request feedback: automatic': 'Pull request geri bildirimi: otomatik',
-  'Send GitHub feedback to the agent': 'GitHub geri bildirimini ajana gönder',
-  'Failed checks and review comments on a pull request that was created from a run here.':
-    "Buradaki bir çalıştırmadan açılan pull request'in başarısız kontrolleri ve inceleme yorumları.",
+  'Send the feedback to the agent': 'Geri bildirimi ajana gönder',
+  'Failed checks and review comments on a pull request that was created from a run here, on GitHub, GitLab, Gitea or Forgejo.':
+    "GitHub, GitLab, Gitea ya da Forgejo'da, buradaki bir çalıştırmadan açılan pull request'in başarısız kontrolleri ve inceleme yorumları.",
   'When I press Send': "Gönder'e bastığımda",
   Automatically: 'Otomatik',
-  'Automatically: Emberline asks GitHub every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.':
-    "Otomatik: Emberline her 5 dakikada bir GitHub'a sorar, tüm kontroller bitince yeni olanı gönderir ve düzeltmeyi pull request'e push eder. Art arda {n} turdan sonra durur ve size haber verir.",
-  'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews.':
-    "Yalnızca depoya yazma izni olan kişilerin yorumları gönderilir ve ajan onları bilgi olarak alır. Pull request'in altındaki sohbet okunmaz, yalnızca incelemeleri okunur.",
+  'Automatically: Emberline asks the Git server every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.':
+    "Otomatik: Emberline her 5 dakikada bir Git sunucusuna sorar, tüm kontroller bitince yeni olanı gönderir ve düzeltmeyi pull request'e push eder. Art arda {n} turdan sonra durur ve size haber verir.",
+  'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews; GitLab does not tell the two apart, so there all open comments count.':
+    "Yalnızca depoya yazma izni olan kişilerin yorumları gönderilir ve ajan onları bilgi olarak alır. Pull request'in altındaki sohbet okunmaz, yalnızca incelemeleri okunur; GitLab bu ikisini ayırmadığı için orada tüm açık yorumlar sayılır.",
   'pull request feedback sent': 'pull request geri bildirimi gönderildi',
   'pushed to the pull request': "pull request'e push edildi",
   'stopped sending pull request feedback': 'pull request geri bildirimi gönderme durduruldu',

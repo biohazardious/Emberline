@@ -2886,14 +2886,15 @@ const tr: Catalog = {
   'the result of this run was not kept': 'bu çalıştırmanın sonucu tutulmadı',
 
   // Pull request feedback (forge/pr-feedback.ts)
-  'This feedback was sent already, or changed on GitHub. Look at it again.':
-    "Bu geri bildirim zaten gönderildi ya da GitHub'da değişti. Yeniden bakın.",
+  'This feedback was sent already, or changed since. Look at it again.':
+    'Bu geri bildirim zaten gönderildi ya da o zamandan beri değişti. Yeniden bakın.',
   'The pull request is not open any more.': 'Pull request artık açık değil.',
   'The feedback is too long to send.': 'Geri bildirim gönderilemeyecek kadar uzun.',
   'The agent is still at work. Push once it is finished.': 'Ajan hâlâ çalışıyor. Bitince push yapın.',
-  'This run has no pull request on GitHub.': "Bu çalıştırmanın GitHub'da pull request'i yok.",
-  'GitHub did not return the pull request: {why}': "GitHub pull request'i döndürmedi: {why}",
-  'GitHub did not return the pull request ({status})': "GitHub pull request'i döndürmedi ({status})",
+  'This run has no pull request whose feedback can be read.':
+    "Bu çalıştırmanın geri bildirimi okunabilecek bir pull request'i yok.",
+  '{server} did not return the pull request: {why}': "{server} pull request'i döndürmedi: {why}",
+  '{server} did not return the pull request ({why})': "{server} pull request'i döndürmedi ({why})",
   'Pull request #{number} needs you': 'Pull request #{number} sizi bekliyor',
   'The agent got {rounds} rounds of feedback in a row, and there is more. Emberline stopped sending it.':
     'Ajan art arda {rounds} tur geri bildirim aldı ve dahası var. Emberline göndermeyi durdurdu.',
