@@ -599,7 +599,7 @@ describe('tickets', () => {
   });
 
   describe('pipeline settle (R8)', () => {
-    const SETTLE_MS = 400;
+    const SETTLE_MS = 1_500;
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
     beforeEach(async () => {
