@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-30
+
 ### Added
 
 - **A save on the Code page asks first** when an agent or another page changed or deleted the file since you opened it. You can go on editing, replace it with yours, or take the new version.
@@ -1507,7 +1509,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.24.1...HEAD
+[0.24.1]: https://github.com/biohazardious/emberline/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/biohazardious/emberline/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/biohazardious/emberline/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/biohazardious/emberline/compare/v0.22.0...v0.23.0
