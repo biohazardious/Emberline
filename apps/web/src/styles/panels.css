@@ -55,6 +55,12 @@
   margin-bottom: 12px;
 }
 
+@media (min-width: 821px) {
+  .archived-note {
+    margin-top: 16px;
+  }
+}
+
 .archived-note > p:first-of-type {
   flex: 1 1 220px;
   margin: 0;

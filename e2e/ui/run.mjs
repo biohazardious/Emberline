@@ -486,7 +486,7 @@ const browserStaysInPlace = async (page) => {
   await page.evaluate('document.fonts.ready.then(() => undefined)');
   const before = await places();
   release();
-  await page.getByRole('img', { name: 'Shared live browser viewport' }).waitFor();
+  await page.getByAltText('Shared live browser viewport').waitFor();
   assert.deepEqual(await places(), before);
 };
 await scenario('browser: its buttons stay in place while it connects', browserStaysInPlace);
@@ -573,7 +573,7 @@ await scenario('browser: a part of the page is selected and becomes a task or a 
 
   const pointAtSave = async (target) => {
     await page.goto(`${origin(page)}/projects/${shop.id}/code?view=browser&target=${target}`);
-    const picture = page.getByRole('img', { name: 'Shared live browser viewport' });
+    const picture = page.getByAltText('Shared live browser viewport');
     await picture.waitFor();
     await page.getByRole('textbox', { name: /^Address as/ }).fill(url);
     await page.getByRole('button', { name: 'Go', exact: true }).click();
@@ -589,12 +589,12 @@ await scenario('browser: a part of the page is selected and becomes a task or a 
 
   const words = await pointAtSave('main');
   const outline = await page.locator('.live-browser-selected').boundingBox();
-  const frame = await page.getByRole('img', { name: 'Shared live browser viewport' }).boundingBox();
+  const frame = await page.getByAltText('Shared live browser viewport').boundingBox();
   assert.ok(Math.abs(outline.width / frame.width - 200 / 1280) < 0.01, 'the outline is not on the button');
   await page.screenshot({ path: `${process.env.E2E_OUT ?? '/out'}/point-desktop.png` });
   await page.getByRole('button', { name: 'Select larger' }).click();
   await page.getByText('<form>').waitFor();
-  await page.getByRole('img', { name: 'Shared live browser viewport' }).click({
+  await page.getByAltText('Shared live browser viewport').click({
     position: { x: (400 / 1280) * frame.width, y: (330 / 720) * frame.height },
   });
   await page.getByText('<button>').waitFor();

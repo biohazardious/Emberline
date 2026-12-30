@@ -133,7 +133,7 @@ export function ProjectsPage({
           className="home-group"
           label={t('Archived projects ({count})', { count: archived.length })}
         >
-          <ul className="home-rows home-card ui-card">
+          <ul className="home-rows">
             {archived.map((p) => (
               <li key={p.id} className="home-row project-row">
                 <ProjectTile id={p.id} name={p.name} />
