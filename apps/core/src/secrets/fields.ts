@@ -43,6 +43,7 @@ export const SECRET_SETTINGS: Record<string, (v: unknown, f: Fn) => unknown> = {
   'forge.config': fields('token'),
   'demo.tokenSecret': (v, f) => (typeof v === 'string' && v ? f(v) : v),
   'factory.settings': mcpEnv,
+  'auth.secondStep': fields('secret'),
 };
 
 export const sealSetting = (key: string, v: unknown): unknown =>

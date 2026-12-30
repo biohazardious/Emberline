@@ -122,6 +122,30 @@ const tr: Catalog = {
   'New password': 'Yeni parola',
   'The new passwords do not match yet.': 'Yeni parolalar henüz eşleşmiyor.',
   'Password changed. Other sessions were signed out.': 'Parola değişti. Diğer oturumlar kapatıldı.',
+  'Second step at sign-in': 'Girişte ikinci adım',
+  'two factor 2fa totp authenticator app code recovery phone security':
+    'iki faktörlü doğrulama 2fa kod uygulama kurtarma telefon güvenlik',
+  'On since {day}, with {count} recovery codes left.':
+    '{day} tarihinden beri açık, {count} kurtarma kodu kaldı.',
+  'Off: the password alone signs in, and an authenticator app can add a code to it.':
+    'Kapalı: yalnızca parolayla girilir; bir doğrulama uygulaması buna bir kod ekleyebilir.',
+  'Scan this with an authenticator app on your phone, for example Google Authenticator, Microsoft Authenticator, Aegis or 2FAS.':
+    'Bunu telefonunuzdaki bir doğrulama uygulamasıyla tarayın; örneğin Google Authenticator, Microsoft Authenticator, Aegis ya da 2FAS.',
+  'QR code for the authenticator app': 'Doğrulama uygulaması için karekod',
+  'On this phone? <link>Open it in the app</link>, or type this key there:':
+    'Bu telefonda mısınız? <link>Uygulamada açın</link> ya da bu anahtarı oraya yazın:',
+  'Copy key': 'Anahtarı kopyala',
+  'Code from the app': 'Uygulamadaki kod',
+  'Code from the app, or a recovery code': 'Uygulamadaki kod ya da bir kurtarma kodu',
+  'Code from your authenticator app, or a recovery code':
+    'Doğrulama uygulamanızdaki kod ya da bir kurtarma kodu',
+  'Keep these recovery codes.': 'Bu kurtarma kodlarını saklayın.',
+  'Each one signs you in once without the phone. They are shown only now. Other browsers were signed out.':
+    'Her biri telefon olmadan bir kez giriş yaptırır. Yalnızca şimdi gösterilirler. Diğer tarayıcıların oturumu kapatıldı.',
+  'Copy codes': 'Kodları kopyala',
+  'I saved them': 'Kaydettim',
+  'Lost your phone, or forgot your password?': 'Telefonunuzu mu kaybettiniz, parolanızı mı unuttunuz?',
+  'This also turns off the second step.': 'Bu, ikinci adımı da kapatır.',
   'Change password': 'Parolayı değiştir',
   'needs you': 'sizi bekliyor',
   'need you': 'sizi bekliyor',

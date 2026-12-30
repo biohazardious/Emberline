@@ -2,13 +2,21 @@ import {
   type AuthState,
   ChangePasswordBody,
   CSRF_HEADER,
+  INVALID_CODE,
   JOB_HOOK_PATH,
   LoginBody,
+  OfferSecondStepBody,
+  SECOND_STEP_REQUIRED,
+  type SecondStepOffer,
+  type SecondStepStatus,
+  type SecondStepTurnedOn,
   SESSION_KEY_MISSING_MESSAGE,
   SESSION_KEY_PROTOCOL_PREFIX,
   type SessionIssued,
   type SignIn,
   SetupBody,
+  TurnOffSecondStepBody,
+  TurnOnSecondStepBody,
 } from '@emberline/protocol';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -21,6 +29,14 @@ import type { PtydBridge } from '../ptyd-bridge.js';
 import { ContainerAddresses } from './container-addresses.js';
 import { isFromHome } from './home-network.js';
 import { isInside } from './inside.js';
+import {
+  newSecret,
+  secondStepOn,
+  secondStepStatus,
+  takeSecondStep,
+  turnOffSecondStep,
+  turnOnSecondStep,
+} from './second-step.js';
 import { SessionStore } from './sessions.js';
 import { throttleKey } from './throttle-key.js';
 
@@ -65,6 +81,8 @@ const REMOVED_SESSIONS_MS = 5_000;
 const MAX_FAILURES = 5;
 const FAILURE_WINDOW_MS = 15 * 60_000;
 const MAX_TRACKED_CLIENTS = 10_000;
+/** How long a new secret waits for the first code of the app. */
+const OFFER_MS = 15 * 60_000;
 
 /** Why a session cookie that exists is not accepted here; the login screen shows it. */
 export const ADDRESS_CHANGED_MESSAGE = 'signed out: your network address changed';
@@ -120,6 +138,7 @@ const presentedKey = (r: FastifyRequest): string | undefined => {
  *   is refused with `session_key_missing`, so a stolen cookie cannot change anything. A session
  *   from before 0.5.0 has no key and is refused on every request: the person signs in once. The key
  *   is checked whether or not sessions are bound to the address (`EMBERLINE_SESSION_BIND_IP`).
+ * - Optional second step (second-step.ts): with the password right, a sign-in also needs a code.
  * - A sign-in ends the sessions its request's cookies name (this browser's older one, whichever
  *   address it came from); other devices keep theirs.
  */
@@ -294,6 +313,7 @@ export function registerAuth(
     // Again, with nothing awaited before the write: two visitors at once must not both set a password.
     if (getSetting<string>(db, PASSWORD_KEY) !== undefined) throw conflict('setup already completed');
     setSetting(db, PASSWORD_KEY, passwordHash);
+    turnOffSecondStep(db);
     // After a reset: nothing of the old password lives on, neither a sign-in that was under way nor
     // the failed tries that led to the reset.
     store.revokeAll();
@@ -345,13 +365,18 @@ export function registerAuth(
     // An agent that guesses must not use up the tries of the person; its session would be refused anyway.
     if (await containers.hasConfirmed(request.raw.socket.remoteAddress))
       throw new HttpError(403, 'login_from_container', LOGIN_FROM_CONTAINER_MESSAGE);
-    const { password } = LoginBody.parse(request.body);
+    const { password, code } = LoginBody.parse(request.body);
     const stored = getSetting<string>(db, PASSWORD_KEY);
     if (!stored) throw new HttpError(409, 'setup_required', 'run first-time setup first');
 
     assertNotThrottled(request, reply);
     recordTry(request);
     if (!(await verify(stored, password))) throw new HttpError(401, 'invalid_password', 'invalid password');
+    // The try still counts: whoever has the password must not get to guess codes without an end.
+    if (secondStepOn(db)) {
+      if (!code) throw new HttpError(401, SECOND_STEP_REQUIRED, 'enter the code from your authenticator app');
+      if (!takeSecondStep(db, code)) throw wrongCode(401);
+    }
     forgetTries(request);
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
   });
@@ -369,6 +394,52 @@ export function registerAuth(
     setSetting(db, PASSWORD_KEY, await hash(newPassword));
     store.revokeAll();
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
+  });
+
+  /** The password once more, for what changes how one signs in. */
+  const confirmPassword = async (request: FastifyRequest, reply: FastifyReply, password: string) => {
+    const stored = getSetting<string>(db, PASSWORD_KEY);
+    if (!stored) throw new HttpError(409, 'setup_required', 'run first-time setup first');
+    assertNotThrottled(request, reply);
+    recordTry(request);
+    if (!(await verify(stored, password)))
+      throw new HttpError(403, 'invalid_password', 'current password is incorrect');
+  };
+  let offered: { secret: string; until: number } | null = null;
+
+  app.get('/api/auth/second-step', async (): Promise<SecondStepStatus> => secondStepStatus(db));
+
+  app.post('/api/auth/second-step/offer', async (request, reply): Promise<SecondStepOffer> => {
+    const { password } = OfferSecondStepBody.parse(request.body);
+    await confirmPassword(request, reply, password);
+    forgetTries(request);
+    if (secondStepOn(db)) throw conflict('the second step is on already');
+    const secret = newSecret();
+    offered = { secret, until: Date.now() + OFFER_MS };
+    const issuer = encodeURIComponent(config.instanceName ? `Emberline ${config.instanceName}` : 'Emberline');
+    return { secret, uri: `otpauth://totp/${issuer}:admin?secret=${secret}&issuer=${issuer}` };
+  });
+
+  // The other browsers signed in without a second step, so they do it again with one.
+  app.post('/api/auth/second-step', async (request): Promise<SecondStepTurnedOn> => {
+    const { code } = TurnOnSecondStepBody.parse(request.body);
+    if (secondStepOn(db)) throw conflict('the second step is on already');
+    if (!offered || offered.until < Date.now())
+      throw new HttpError(409, 'offer_over', 'this took too long: start again');
+    const recoveryCodes = turnOnSecondStep(db, offered.secret, code);
+    if (!recoveryCodes) throw wrongCode(400);
+    offered = null;
+    for (const { id, current } of store.list(sessionToken(request))) if (!current) store.end(id);
+    return { status: secondStepStatus(db), recoveryCodes };
+  });
+
+  app.post('/api/auth/second-step/off', async (request, reply): Promise<SecondStepStatus> => {
+    const { password, code } = TurnOffSecondStepBody.parse(request.body);
+    await confirmPassword(request, reply, password);
+    if (!takeSecondStep(db, code)) throw wrongCode(403);
+    forgetTries(request);
+    turnOffSecondStep(db);
+    return secondStepStatus(db);
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
@@ -390,6 +461,13 @@ export function registerAuth(
 
   return store;
 }
+
+const wrongCode = (status: number) =>
+  new HttpError(
+    status,
+    INVALID_CODE,
+    'this code is not right: check that the clocks of your phone and of the server agree, and take the newest code',
+  );
 
 function hostAllowList(config: CoreConfig): (host: string) => boolean {
   const names = new Set(['localhost', ...config.allowedHosts]);

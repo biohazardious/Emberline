@@ -78,7 +78,7 @@ If core stops at start (and keeps restarting) with "Emberline can't read its sto
 
 ## A forgotten password
 
-Press **Forgot your password?** on the sign-in page. It shows the command for this install, and the page asks for a new password by itself once the command has run. Projects, tasks and settings are kept; Emberline does not restart.
+Press **Forgot your password?** on the sign-in page. It shows the command for this install, and the page asks for a new password by itself once the command has run. Projects, tasks and settings are kept; Emberline does not restart. The same command helps when the phone with the codes of the second step is lost and no recovery code is left: it turns the second step off.
 
 The command is `reset-password`, in the `core` container. Any of these runs it:
 

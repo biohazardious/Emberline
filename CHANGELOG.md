@@ -11,6 +11,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **Start at a time**: a task can start by itself once, for example at night. Set the time in the New task box or in the task, where it can also be changed or taken back. Its card on the board shows it.
 - **Coming up** on Home lists what starts by itself next, in all projects: schedules, and tasks with a time.
 - A schedule can work as any persona. The template for the weekly audit uses Security.
+- **A second step at sign-in**, if you want one: a code from an authenticator app on your phone, under Settings → General. Recovery codes help when the phone is not at hand, and `reset-password` turns the step off.
 - **Costs by project**: Settings → Usage limits shows what each project cost this month, and a project can have a monthly limit of its own, in its settings under Usage. At the limit, only the work of that project on API keys waits.
 - **Agents of this project**: a project can have other agents for a persona than all the others, in its settings under Agents.
 - An MCP server can be given to some projects only.

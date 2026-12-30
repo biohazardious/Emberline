@@ -59,6 +59,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { label: t('Screen reader in terminals'), also: t('accessibility read out') },
       { label: t('Language'), also: 'english turkish türkçe dil' },
       { label: t('Account'), also: t('admin password change sign out sessions logout') },
+      {
+        label: t('Second step at sign-in'),
+        also: t('two factor 2fa totp authenticator app code recovery phone security'),
+      },
       { label: t('Updates'), also: t('version release upgrade github token') },
     ],
   },

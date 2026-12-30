@@ -111,6 +111,10 @@ export function setSetting(db: Db, key: string, plain: unknown): void {
   if (SHOWN_SETTINGS.has(key)) tellChanged('settings');
 }
 
+export function deleteSetting(db: Db, key: string): void {
+  db.delete(schema.settings).where(eq(schema.settings.key, key)).run();
+}
+
 /** What `/api/factory/settings` is made of; the sign-ins are noted when they change. */
 const SHOWN_SETTINGS: ReadonlySet<string> = new Set([
   'factory.settings',

@@ -32,7 +32,14 @@ export const SetupBody = z.object({
 });
 export type SetupBody = z.infer<typeof SetupBody>;
 
-export const LoginBody = z.object({ password: z.string().min(1).max(1024) });
+/** A code from an authenticator app, or a recovery code; spaces and dashes in it do not matter. */
+const SecondStepCode = z.string().trim().min(1).max(32);
+
+export const LoginBody = z.object({
+  password: z.string().min(1).max(1024),
+  /** Asked for with {@link SECOND_STEP_REQUIRED} once the password is right, where the second step is on. */
+  code: SecondStepCode.optional(),
+});
 export type LoginBody = z.infer<typeof LoginBody>;
 
 export const ChangePasswordBody = z.object({
@@ -53,3 +60,30 @@ export const SignIn = z.object({
   userAgent: z.string().nullable(),
 });
 export type SignIn = z.infer<typeof SignIn>;
+
+/** The error of a sign-in whose password is right and that sent no code. */
+export const SECOND_STEP_REQUIRED = 'second_step_required';
+/** The error of a code that is not right. */
+export const INVALID_CODE = 'invalid_code';
+
+/** `GET /api/auth/second-step`. */
+export const SecondStepStatus = z.object({
+  on: z.boolean(),
+  since: z.string().nullable(),
+  recoveryCodesLeft: z.number().int(),
+});
+export type SecondStepStatus = z.infer<typeof SecondStepStatus>;
+
+/** What an authenticator app needs: the address in a QR code, or the secret typed by hand. */
+export const SecondStepOffer = z.object({ secret: z.string(), uri: z.string() });
+export type SecondStepOffer = z.infer<typeof SecondStepOffer>;
+
+export const OfferSecondStepBody = z.object({ password: z.string().min(1).max(1024) });
+export const TurnOnSecondStepBody = z.object({ code: SecondStepCode });
+/** Told once: only their hashes are kept. */
+export const SecondStepTurnedOn = z.object({ status: SecondStepStatus, recoveryCodes: z.array(z.string()) });
+export type SecondStepTurnedOn = z.infer<typeof SecondStepTurnedOn>;
+export const TurnOffSecondStepBody = z.object({
+  password: z.string().min(1).max(1024),
+  code: SecondStepCode,
+});

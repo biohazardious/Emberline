@@ -65,6 +65,11 @@ const tr: Catalog = {
     'çok fazla başarısız deneme, {minutes} dakika sonra yeniden deneyin',
   'too many failed attempts, try again in {minutes} minutes':
     'çok fazla başarısız deneme, {minutes} dakika sonra yeniden deneyin',
+  'enter the code from your authenticator app': 'doğrulama uygulamanızdaki kodu girin',
+  'this code is not right: check that the clocks of your phone and of the server agree, and take the newest code':
+    'bu kod doğru değil: telefonunuzun ve sunucunun saatlerinin aynı olduğuna bakın ve en yeni kodu girin',
+  'the second step is on already': 'ikinci adım zaten açık',
+  'this took too long: start again': 'bu çok uzun sürdü: yeniden başlayın',
   'run first-time setup first': 'önce ilk kurulumu yapın',
   'invalid password': 'parola yanlış',
   'current password is incorrect': 'şu anki parola yanlış',

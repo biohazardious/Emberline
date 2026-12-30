@@ -1,13 +1,13 @@
 /**
  * `reset-password` in the core container (Dockerfile), also `make reset-password`: removes the admin
- * password and every session, so the web UI shows first-run setup again, where the next visitor
+ * password, the second step of the sign-in and every session, so the web UI shows first-run setup again, where the next visitor
  * chooses a new password. Projects, runs and settings are kept. Core needs no restart: it reads the
  * password at every request and closes the connections of sessions that are gone (auth/plugin.ts).
  */
 import { statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
-import { eq } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { containerIdOf, loadConfig } from './config.js';
 import { openDb } from './db/index.js';
 import { sessions, settings } from './db/schema.js';
@@ -32,7 +32,10 @@ if (process.getuid?.() === 0 && uid !== 0) {
   }
 }
 const { db, close } = openDb(path.join(config.dataDir, 'emberline.db'));
-db.delete(settings).where(eq(settings.key, 'auth.passwordHash')).run();
+// The second step goes with it: a lost phone is a reason to be here.
+db.delete(settings)
+  .where(inArray(settings.key, ['auth.passwordHash', 'auth.secondStep']))
+  .run();
 db.delete(sessions).run();
 close();
 process.stdout.write(
