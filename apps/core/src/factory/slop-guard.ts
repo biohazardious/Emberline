@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, statSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -14,7 +14,9 @@ import {
   type SlopIssue,
   selectProviderModelByRank,
 } from '@emberline/protocol';
+import { conflict } from '../errors.js';
 import { execGitFile } from '../git-exec.js';
+import { isRunnerUnavailable } from '../command-exec.js';
 import { SECRET_PATTERNS } from '../secrets/patterns.js';
 import { maskNonCode } from './code-mask.js';
 import { readProjectText, writeProjectText } from './project-text.js';
@@ -220,15 +222,24 @@ async function walkWorkspaceAuditableFiles(rootDir: string, relPrefix = '', dept
   return found;
 }
 
+/** The commit the main workspace has checked out, whatever its branch is called; the workspace comes first in the list. */
+async function workspaceHead(worktreePath: string): Promise<string | undefined> {
+  const list = await execGitFile(['worktree', 'list', '--porcelain'], { cwd: worktreePath }).catch(() => ({
+    stdout: '',
+  }));
+  return /^HEAD ([0-9a-f]+)$/m.exec(list.stdout.split('\n\n')[0]!)?.[1];
+}
+
 /**
- * The commit a run's branch started from (merge-base with main or master), or null when it is the
- * main line itself or has no such branch.
+ * The commit a run's branch started from (merge-base with main or master, or with what the main
+ * workspace has checked out where neither exists), or null when it is the main line itself.
  */
 export async function branchBase(workspacePath: string): Promise<string | null> {
   const head = (
     await execGitFile(['rev-parse', 'HEAD'], { cwd: workspacePath }).catch(() => ({ stdout: '' }))
   ).stdout.trim();
-  for (const candidate of ['main', 'master']) {
+  for (const candidate of ['main', 'master', await workspaceHead(workspacePath)]) {
+    if (!candidate) continue;
     const base = (
       await execGitFile(['merge-base', 'HEAD', candidate], { cwd: workspacePath }).catch(() => ({
         stdout: '',
@@ -238,6 +249,13 @@ export async function branchBase(workspacePath: string): Promise<string | null> 
   }
   return null;
 }
+
+/** The audit's own format, whatever the repository's config says: names with other letters or prefixes would be missed. */
+const DIFF_FORMAT = ['--unified=0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
+const PLAIN_NAMES = ['-c', 'core.quotePath=false'];
+
+/** The file a diff's `+++` line names; null for a deleted one. */
+const addedFileOf = (line: string): string | null => /^\+\+\+ ("?)b\/(.*?)\1\s*$/.exec(line)?.[2] ?? null;
 
 /** Git that reads only the real objects (no replace refs or grafts an agent could plant). */
 const REAL_OBJECTS = {
@@ -252,14 +270,14 @@ const REAL_OBJECTS = {
 async function linesAddedOver(workspacePath: string, upstream: string): Promise<Set<string> | null> {
   try {
     const { stdout } = await execGitFile(
-      [...REAL_OBJECTS.args, 'diff', upstream, '--unified=0', '--no-color', '--no-ext-diff', '--'],
+      [...REAL_OBJECTS.args, ...PLAIN_NAMES, 'diff', upstream, ...DIFF_FORMAT, '--'],
       { cwd: workspacePath, env: REAL_OBJECTS.env, maxBuffer: 8 * 1024 * 1024 },
     );
     const keys = new Set<string>();
     let file: string | null = null;
     let line = 0;
     for (const raw of stdout.split('\n')) {
-      if (raw.startsWith('+++ ')) file = raw.startsWith('+++ b/') ? raw.slice(6).trim() : null;
+      if (raw.startsWith('+++ ')) file = addedFileOf(raw);
       else if (raw.startsWith('@@ ')) line = Number.parseInt(/\+(\d+)(?:,\d+)? @@/.exec(raw)?.[1] ?? '1', 10);
       else if (file && raw.startsWith('+')) keys.add(`${file}\0${line++}`);
     }
@@ -275,12 +293,7 @@ async function linesAddedOver(workspacePath: string, upstream: string): Promise<
  */
 async function nothingCommitted(worktreePath: string): Promise<boolean> {
   const inWorktree = { cwd: worktreePath };
-  const list = await execGitFile(['worktree', 'list', '--porcelain'], inWorktree).catch(() => ({
-    stdout: '',
-  }));
-  // The main workspace comes first.
-  const workspaceHead = /^HEAD ([0-9a-f]+)$/m.exec(list.stdout.split('\n\n')[0]!)?.[1];
-  for (const main of ['main', 'master', workspaceHead]) {
+  for (const main of ['main', 'master', await workspaceHead(worktreePath)]) {
     if (!main) continue;
     const onMain = await execGitFile(['merge-base', '--is-ancestor', 'HEAD', main], inWorktree).then(
       () => true,
@@ -290,6 +303,49 @@ async function nothingCommitted(worktreePath: string): Promise<boolean> {
   }
   return false;
 }
+
+/** One answer of git the audit reads at once. */
+const DIFF_BYTES = 8 * 1024 * 1024;
+
+/**
+ * What the workspace changed since `base`. A diff too large to read at once is read in parts, without
+ * the files the audit leaves out anyway; one file that is too large alone fails it.
+ */
+async function diffSince(workspacePath: string, base: string): Promise<string> {
+  const git = async (...args: string[]) =>
+    (
+      await execGitFile([...PLAIN_NAMES, 'diff', base, ...args], {
+        cwd: workspacePath,
+        maxBuffer: DIFF_BYTES,
+      })
+    ).stdout;
+  const read = async (files: string[]): Promise<string> => {
+    try {
+      return await git(...DIFF_FORMAT, '--', ...files.map((f) => `:(top,literal)${f}`));
+    } catch (error) {
+      if (files.length < 2) throw error;
+      const half = Math.ceil(files.length / 2);
+      return `${await read(files.slice(0, half))}\n${await read(files.slice(half))}`;
+    }
+  };
+  try {
+    return await git(...DIFF_FORMAT);
+  } catch {
+    const files = (await git('--name-only', '-z')).split('\0').filter((f) => f && isAuditableFile(f));
+    const parts: string[] = [];
+    for (let i = 0; i < files.length; i += 200) parts.push(await read(files.slice(i, i + 200)));
+    return parts.join('\n');
+  }
+}
+
+/** Nobody can say what a run changed: its work was not checked, which is no pass. */
+const unreadableDiff = (error: unknown): unknown =>
+  isRunnerUnavailable(error)
+    ? error
+    : conflict(
+        'The changes are too large or could not be read, so they were not checked.',
+        'diff_unreadable',
+      );
 
 async function collectDiffAddedLines(
   workspacePath: string,
@@ -312,17 +368,13 @@ async function collectDiffAddedLines(
       // B18: audit everything the branch changed since it left main (all its commits plus
       // uncommitted work), not just the last commit: a secret committed early stays found.
       const base = await branchBase(workspacePath);
-      const { stdout: wtDiff } = await execGitFile(['diff', base ?? 'HEAD', '--unified=0', '--no-color'], {
-        cwd: workspacePath,
-        maxBuffer: 8 * 1024 * 1024,
-      });
-      rawDiff = wtDiff;
+      rawDiff = await diffSince(workspacePath, base ?? 'HEAD');
       if (!rawDiff.trim() && !(runWorktree && (await nothingCommitted(workspacePath)))) {
         const { stdout: headDiff } = await execGitFile(
-          ['show', '--format=', '--unified=0', '--no-color', 'HEAD'],
+          [...PLAIN_NAMES, 'show', '--format=', ...DIFF_FORMAT, 'HEAD'],
           { cwd: workspacePath, maxBuffer: 8 * 1024 * 1024 },
         ).catch(async () =>
-          execGitFile(['diff', 'HEAD~1..HEAD', '--unified=0', '--no-color'], {
+          execGitFile([...PLAIN_NAMES, 'diff', 'HEAD~1..HEAD', ...DIFF_FORMAT], {
             cwd: workspacePath,
             maxBuffer: 8 * 1024 * 1024,
           }),
@@ -330,7 +382,8 @@ async function collectDiffAddedLines(
         rawDiff = headDiff;
       }
       ownDiffRead = runWorktree;
-    } catch {
+    } catch (error) {
+      if (runWorktree) throw unreadableDiff(error);
       rawDiff = '';
     }
   }
@@ -341,8 +394,8 @@ async function collectDiffAddedLines(
   let currentLine = 0;
 
   for (const rawLine of rawDiff.split('\n')) {
-    if (rawLine.startsWith('+++ b/')) {
-      const candidate = rawLine.slice(6).trim();
+    const candidate = addedFileOf(rawLine);
+    if (candidate !== null) {
       currentFile = isAuditableFile(candidate) ? candidate : null;
       if (currentFile) filesSet.add(currentFile);
       continue;
@@ -385,12 +438,13 @@ async function collectDiffAddedLines(
 
   if (hasGit) {
     try {
-      const { stdout: statusOut } = await execGitFile(['status', '--porcelain', '-uall'], {
+      const { stdout: statusOut } = await execGitFile(['status', '--porcelain', '-uall', '-z'], {
         cwd: workspacePath,
+        maxBuffer: DIFF_BYTES,
       });
-      for (const line of statusOut.split('\n')) {
+      for (const line of statusOut.split('\0')) {
         if (!line.startsWith('?? ')) continue;
-        const relFile = line.slice(3).trim();
+        const relFile = line.slice(3);
         if (!relFile || filesSet.has(relFile) || !isAuditableFile(relFile)) continue;
         const absFile = path.join(workspacePath, relFile);
         if (!existsSync(absFile)) continue;
@@ -406,11 +460,13 @@ async function collectDiffAddedLines(
               content: fileLines[i]!,
             });
           }
-        } catch {
-          // ignore unreadable untracked file
+        } catch (error) {
+          // A link or a pipe brings no lines; a file nobody could read was not checked.
+          if (runWorktree && lstatSync(absFile, { throwIfNoEntry: false })?.isFile()) throw error;
         }
       }
-    } catch {
+    } catch (error) {
+      if (runWorktree) throw unreadableDiff(error);
       // ignore if not a git repo
     }
   }
@@ -486,6 +542,7 @@ function scriptCodeReader(workspacePath: string): (entry: DiffAddedLine) => Prom
   };
 }
 
+/** Throws when what a run's worktree changed cannot be read: that is no pass. */
 export async function auditWorktreeSlop(params: {
   runId: string;
   workspacePath: string;
@@ -824,9 +881,15 @@ export async function runCrossProviderCritic(params: {
     ? { reviewerAgent: 'opencode' as const, reviewerModel: 'auto' }
     : selectRivalCriticAgent(authorAgent, settings, preferredReviewer);
 
-  const slopReport = await auditWorktreeSlop({ runId: run.id, workspacePath });
+  // Changes the audit cannot read hold the run elsewhere (slopGate); the reviewer still looks.
+  let unread: unknown;
+  const slopReport = await auditWorktreeSlop({ runId: run.id, workspacePath }).catch((error: unknown) => {
+    unread = error;
+    return null;
+  });
+  const auditPassed = slopReport?.passed ?? true;
 
-  const auditIssues = slopReport.issues.map((iss) => ({
+  const auditIssues = (slopReport?.issues ?? []).map((iss) => ({
     severity: iss.severity === 'error' ? ('critical' as const) : ('warning' as const),
     category: iss.category,
     file: `${iss.file}:${iss.line}`,
@@ -858,9 +921,11 @@ export async function runCrossProviderCritic(params: {
     ? ('model' in rival && rival.model) || 'a local model'
     : `${reviewerAgent} (${reviewerModel})`;
 
-  const auditSummary = slopReport.passed
-    ? `Deterministic audit passed (Grade ${slopReport.grade}, ${slopReport.score}/100, ${slopReport.filesAudited} file(s)).`
-    : `Deterministic audit flagged ${slopReport.errorCount} blocking error(s) and ${slopReport.warningCount} warning(s) (Grade ${slopReport.grade}, ${slopReport.score}/100).`;
+  const auditSummary = !slopReport
+    ? 'The deterministic audit could not read the changes.'
+    : slopReport.passed
+      ? `Deterministic audit passed (Grade ${slopReport.grade}, ${slopReport.score}/100, ${slopReport.filesAudited} file(s)).`
+      : `Deterministic audit flagged ${slopReport.errorCount} blocking error(s) and ${slopReport.warningCount} warning(s) (Grade ${slopReport.grade}, ${slopReport.score}/100).`;
 
   let verdict: 'PASS' | 'NEEDS_FIX';
   let score: number;
@@ -868,7 +933,7 @@ export async function runCrossProviderCritic(params: {
   let criticIssues: CrossCriticIssue[];
   let header: string;
   if (rival.ok) {
-    verdict = rival.review.verdict === 'NEEDS_FIX' || !slopReport.passed ? 'NEEDS_FIX' : 'PASS';
+    verdict = rival.review.verdict === 'NEEDS_FIX' || !auditPassed ? 'NEEDS_FIX' : 'PASS';
     score = rival.review.score;
     summary = `${reviewer} review: ${rival.review.summary} ${auditSummary}`;
     criticIssues = [...rival.review.issues, ...auditIssues];
@@ -876,6 +941,7 @@ export async function runCrossProviderCritic(params: {
       ? `[Review by ${reviewer} on your own server]`
       : `[Cross-Provider Review · ${reviewerAgent.toUpperCase()} (${reviewerModel}) -> ${authorAgent.toUpperCase()}]`;
   } else {
+    if (!slopReport) throw unread;
     verdict = slopReport.passed ? 'PASS' : 'NEEDS_FIX';
     score = slopReport.score;
     summary = `${auditSummary} Rival review by ${local ? reviewer : reviewerAgent} did not run: ${rival.reason}.`;

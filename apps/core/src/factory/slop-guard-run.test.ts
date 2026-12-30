@@ -54,4 +54,34 @@ describe.each(['main', 'develop'])("auditWorktreeSlop of a run's worktree, off %
     commitFile(run, 'own.ts', SLOP);
     expect(await files()).toEqual(['own.ts']);
   });
+
+  it('reads a new file with a space in its name, and fails on one too large to read', async () => {
+    writeFileSync(path.join(run, 'my file.ts'), SLOP);
+    expect(await files()).toEqual(['my file.ts']);
+    writeFileSync(path.join(run, 'huge.py'), Buffer.alloc(17 * 1024 * 1024, 'a'));
+    await expect(audit()).rejects.toMatchObject({ code: 'diff_unreadable' });
+  });
+
+  it('reads files with letters like ş in their names, whatever prefixes the repository asks for', async () => {
+    git(repo, 'config', 'diff.noprefix', 'true');
+    commitFile(run, 'şifre.ts', SLOP);
+    expect(await files()).toEqual(['şifre.ts']);
+  });
+
+  it('reads all commits of the run, not only the last', async () => {
+    commitFile(run, 'early.ts', SLOP);
+    commitFile(run, 'late.ts', 'export const b = 2;\n');
+    expect(await files()).toEqual(['early.ts']);
+  });
+
+  it('reads work too large for one answer in parts, and never calls it checked when it could not', async () => {
+    const filler = 'value = "a long line that says nothing at all"\n'.repeat(80_000);
+    for (const name of ['a', 'b', 'c']) writeFileSync(path.join(run, `${name}.py`), filler);
+    commitFile(run, 'z.ts', SLOP);
+    const found = (await audit()).issues.filter((i) => i.category !== 'file_bloat');
+    expect(new Set(found.map((i) => i.file))).toEqual(new Set(['z.ts']));
+
+    commitFile(run, 'huge.py', filler.repeat(3));
+    await expect(audit()).rejects.toMatchObject({ code: 'diff_unreadable' });
+  });
 });

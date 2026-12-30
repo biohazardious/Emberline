@@ -159,6 +159,8 @@ export function holdLabelOf(type: string, payload: unknown): string {
   if (check === 'worktree_commands') return 'Worktree commands are missing';
   if (type === 'no_changes' && (payload as { planOnly?: unknown } | null)?.planOnly === true)
     return PLAN_ONLY_HOLD;
+  if (type === 'secret_guard_blocked' && (payload as { unread?: unknown } | null)?.unread === true)
+    return 'The changes could not be checked for secrets';
   if (type === 'browser_check') {
     const outcome = String((payload as { outcome?: unknown } | null)?.outcome);
     if (Object.hasOwn(BROWSER_CHECK_LABELS, outcome)) return BROWSER_CHECK_LABELS[outcome]!;

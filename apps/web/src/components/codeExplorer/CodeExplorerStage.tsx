@@ -195,7 +195,9 @@ export function CodeExplorerStage({
                   type="button"
                   className="btn btn-sm btn-ghost"
                   disabled={saving}
-                  onClick={onRevertActiveFile}
+                  onClick={() => {
+                    if (window.confirm(t('Discard your unsaved changes to this file?'))) onRevertActiveFile();
+                  }}
                 >
                   <Undo2 className="icon" aria-hidden /> {t('Discard')}
                 </button>

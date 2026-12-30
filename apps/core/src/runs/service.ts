@@ -628,7 +628,17 @@ function toolCallOf(payload: unknown): { toolName: string; detail: string } {
 const isWorktreeNote = (payload: unknown): boolean =>
   String((payload as { message?: unknown } | null)?.message).startsWith('Worktree updated: ');
 
-const browserAction = (run: RunRow, event: typeof runEvents.$inferSelect): BrowserAgentAction => {
+/** What {@link RunService.listBrowserAgentActions} keeps of a run up to its event `newest`. */
+interface RunBrowserCalls {
+  newest: number;
+  lastAt: number;
+  started: (typeof runEvents.$inferSelect)[];
+}
+
+const browserAction = (
+  run: Pick<RunRow, 'id' | 'title' | 'persona'>,
+  event: typeof runEvents.$inferSelect,
+): BrowserAgentAction => {
   const { toolName, detail } = toolCallOf(event.payload);
   return {
     id: event.id,
@@ -2885,46 +2895,66 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     };
   }
 
+  /**
+   * The browser calls among a run's last events, kept until it has a newer event: an open live browser
+   * asks about once a second, and most runs have ended long ago.
+   */
+  private readonly browserCalls = new Map<string, Map<string, RunBrowserCalls>>();
+
+  private readBrowserCalls(runId: string, newest: number): RunBrowserCalls {
+    const events = this.db
+      .select()
+      .from(runEvents)
+      .where(eq(runEvents.runId, runId))
+      .orderBy(desc(runEvents.id))
+      .limit(80)
+      .all()
+      .filter((e) => {
+        if (e.type !== 'PreToolUse' && e.type !== 'PostToolUse') return false;
+        const { toolName, detail } = toolCallOf(e.payload);
+        return toolName.startsWith(PLAYWRIGHT_TOOL) || (toolName === 'Bash' && Boolean(detail));
+      });
+    return {
+      newest,
+      lastAt: Math.max(0, ...events.map((e) => e.ts.getTime())),
+      started: events.filter((e) => e.type === 'PreToolUse'),
+    };
+  }
+
   /** Lists recent Playwright MCP and Bash Playwright browser actions across runs for a project. */
   listBrowserAgentActions(projectId: string): {
     actions: BrowserAgentAction[];
     agentActive: boolean;
   } {
     const projectRuns = this.db
-      .select()
+      .select({ id: runs.id, title: runs.title, persona: runs.persona, state: runs.state })
       .from(runs)
       .where(eq(runs.projectId, projectId))
       .orderBy(desc(runs.createdAt))
       .limit(20)
       .all();
-    if (projectRuns.length === 0) return { actions: [], agentActive: false };
-
+    const before = this.browserCalls.get(projectId);
+    const calls = new Map<string, RunBrowserCalls>();
     const actions: BrowserAgentAction[] = [];
     const nowMs = Date.now();
     let agentActive = false;
 
     for (const r of projectRuns) {
-      const evs = this.db
-        .select()
+      const newest = this.db
+        .select({ id: runEvents.id })
         .from(runEvents)
         .where(eq(runEvents.runId, r.id))
         .orderBy(desc(runEvents.id))
-        .limit(80)
-        .all();
-      for (const e of evs) {
-        if (e.type !== 'PreToolUse' && e.type !== 'PostToolUse') continue;
-        const { toolName, detail } = toolCallOf(e.payload);
-        if (!toolName.startsWith(PLAYWRIGHT_TOOL) && !(toolName === 'Bash' && detail)) continue;
-
-        const ageMs = nowMs - e.ts.getTime();
-        if (r.state === 'working' && ageMs < 60_000) {
-          agentActive = true;
-        }
-        if (e.type === 'PreToolUse') {
-          actions.push(browserAction(r, e));
-        }
-      }
+        .limit(1)
+        .get()?.id;
+      if (newest === undefined) continue;
+      const known = before?.get(r.id);
+      const call = known?.newest === newest ? known : this.readBrowserCalls(r.id, newest);
+      calls.set(r.id, call);
+      if (r.state === 'working' && nowMs - call.lastAt < 60_000) agentActive = true;
+      for (const e of call.started) actions.push(browserAction(r, e));
     }
+    this.browserCalls.set(projectId, calls);
 
     actions.sort((a, b) => b.id - a.id);
     return {

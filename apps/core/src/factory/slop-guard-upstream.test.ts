@@ -41,11 +41,11 @@ describe('auditWorktreeSlop with an upstream (the pull ticket merging origin in)
     report.issues.filter((i) => i.category === 'secret_leak').map((i) => i.file);
 
   it("does not judge upstream's lines, and still finds a leak the run wrote", async () => {
-    commitFile('own.ts', `export const mine = '${fakeKey('b')}';\n`, 'own work');
+    commitFile('şifre.ts', `export const mine = '${fakeKey('b')}';\n`, 'own work');
     const without = await auditWorktreeSlop({ runId: 'r1', workspacePath: dir });
-    expect(leaks(without).sort()).toEqual(['fixture.test.ts', 'own.ts']);
+    expect(leaks(without).sort()).toEqual(['fixture.test.ts', 'şifre.ts']);
     const withUpstream = await auditWorktreeSlop({ runId: 'r1', workspacePath: dir, upstream });
-    expect(leaks(withUpstream)).toEqual(['own.ts']);
+    expect(leaks(withUpstream)).toEqual(['şifre.ts']);
     expect(withUpstream.secretGuardPassed).toBe(false);
   });
 

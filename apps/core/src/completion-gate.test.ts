@@ -2102,6 +2102,43 @@ describe('running the checks again', () => {
     return { project, ticket, run, passes };
   }
 
+  it('are not skipped for a run whose agent cannot be asked any more', async () => {
+    const { project, ticket, run } = await factoryTicket();
+    writeFileSync(path.join(run.worktreePath, 'package.json'), '{"name":"app","scripts":{"test":"exit 1"}}');
+    wgit(run.worktreePath, 'add', '-A');
+    wgit(run.worktreePath, 'commit', '-q', '-m', 'work');
+    const passes = trackPipelines();
+    const svc = t.tickets as unknown as { runPipeline(r: Run, o: object, turn?: number): Promise<void> };
+    const original = svc.runPipeline.bind(t.tickets);
+    svc.runPipeline = (r, o, turn) =>
+      original({ ...r, endedAt: new Date().toISOString(), resumable: false }, o, turn);
+    await begin(run);
+    await stop(run, { summary: 'done' });
+    await settled(passes, 1);
+    expect(await eventPayload(run, 'build_gate_failed')).toMatchObject({ autoFix: false });
+    expect(await statusOf(ticket.id)).toBe('review');
+    expect(existsSync(path.join(project.path, 'package.json'))).toBe(false);
+  });
+
+  it('holds work nobody could look through for secrets', async () => {
+    const { project, ticket, run } = await factoryTicket();
+    writeFileSync(path.join(run.worktreePath, 'huge.md.ts'), '// nothing\n'.repeat(900_000));
+    wgit(run.worktreePath, 'add', '-A');
+    wgit(run.worktreePath, 'commit', '-q', '-m', 'work');
+    await api('PATCH', '/api/factory/settings', { holdUncheckedWork: false });
+    const passes = trackPipelines();
+    await begin(run);
+    await stop(run, { summary: 'done' });
+    await settled(passes, 1);
+    expect(await eventPayload(run, 'secret_guard_blocked')).toEqual({ unread: true, autoFix: false });
+    expect(t.runs.get(run.id).attention).toMatchObject({
+      detail: 'The changes could not be checked for secrets',
+    });
+    expect((await recovery(run))?.suggestions.map((s) => s.kind)).toEqual(['open_review']);
+    expect(await statusOf(ticket.id)).toBe('review');
+    expect(existsSync(path.join(project.path, 'huge.md.ts'))).toBe(false);
+  });
+
   it('names the error, not only the exit code, and goes on to the merge once they pass', async () => {
     const { project, ticket, run, passes } = await heldByChecks();
     const held = await recovery(run);

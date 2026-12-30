@@ -21,6 +21,7 @@ import {
   hasVerifiableBuildTarget,
   runCrossProviderCritic,
 } from '../factory/service.js';
+import { isRunnerUnavailable } from '../command-exec.js';
 import { openBlockingCount } from '../review/blocking.js';
 import { approvedChecks, approvedSetup, setupFinishedIn } from '../worktree-config/load.js';
 import { runWorktreeYmlProblems, worktreeCommandsMissing } from '../worktree-config/trust.js';
@@ -328,12 +329,12 @@ async function uncheckedCode(pass: GatePass): Promise<{ files: string[]; propose
 /**
  * The self-healing build, lint and unit test gate: with the setting on and a verifiable target
  * (detected, or the approved worktree.yml's `checks`), every pass builds its own turn's tree. The
- * agent is asked once to fix a failure; when a later turn still fails, the hold is a person's. Code
- * that nothing could check is not merged by itself: a person looks at it.
+ * agent is asked once to fix a failure; when a later turn still fails, or the agent cannot be asked,
+ * the hold is a person's. Code that nothing could check is not merged by itself: a person looks at it.
  */
 export async function buildGate(pass: GatePass): Promise<GateOutcome> {
   const { db, run, settings } = pass;
-  if (!pass.recheck && (!settings.selfHealingBuildGate || !takesPrompt(run))) return PASS;
+  if (!pass.recheck && !settings.selfHealingBuildGate) return PASS;
   const buildRes = await runBuildChecks(pass);
   if (buildRes === null) {
     const { files, proposed } = await uncheckedCode(pass);
@@ -361,7 +362,7 @@ export async function buildGate(pass: GatePass): Promise<GateOutcome> {
   if (pass.stale()) return HALT;
   const errorExcerpt = failureExcerpt(buildRes.output, 2_400);
   const gateNote = { output: holdText(errorExcerpt) };
-  if (askedToFix(db, run.id, 'build')) {
+  if (askedToFix(db, run.id, 'build') || !takesPrompt(run)) {
     pass.note('build_gate_failed', { autoFix: false, ...gateNote });
     await pass.closeAndGoOn();
     return HALT;
@@ -402,7 +403,7 @@ export function pullTicketUpstream(
  * The deterministic secret guard and anti-slop gate over the run's diff: leaked keys and `.env`
  * files, type evasion, unfinished stubs, skipped tests, debug leftovers. The agent is asked once to
  * clean up (held first, so an undelivered request never lets a later dispatch merge the leak); a
- * secret it was already asked about blocks the merge for a person.
+ * secret it was already asked about blocks the merge for a person, and so do changes nobody could read.
  */
 export async function slopGate(pass: GatePass): Promise<GateOutcome> {
   const { db, run, settings } = pass;
@@ -411,12 +412,19 @@ export async function slopGate(pass: GatePass): Promise<GateOutcome> {
     runId: run.id,
     workspacePath: run.worktreePath,
     upstream: pullTicketUpstream(db, run.projectId, pass.ticket?.id),
-  }).catch(() => null);
-  const hasSecretViolation = Boolean(settings.secretGuardGate && slopReport && !slopReport.secretGuardPassed);
+  }).catch((error: unknown) => error as Error);
+  if (slopReport instanceof Error) {
+    if (!settings.secretGuardGate) return PASS;
+    if (pass.stale()) return HALT;
+    if (isRunnerUnavailable(slopReport) && pass.tryAgainLater(slopReport.message)) return HALT;
+    pass.note('secret_guard_blocked', { unread: true, autoFix: false });
+    return { kind: 'merge_blocked', by: 'secret_guard', count: 0 };
+  }
+  const hasSecretViolation = Boolean(settings.secretGuardGate && !slopReport.secretGuardPassed);
   const hasSlopViolation = Boolean(
-    settings.antiSlopGate && slopReport && slopReport.addedLinesAudited > 0 && !slopReport.passed,
+    settings.antiSlopGate && slopReport.addedLinesAudited > 0 && !slopReport.passed,
   );
-  const autoFixPrompt = slopReport?.autoFixPrompt;
+  const autoFixPrompt = slopReport.autoFixPrompt;
   const autoFix = Boolean(
     (hasSecretViolation || hasSlopViolation) &&
     autoFixPrompt &&
@@ -424,7 +432,7 @@ export async function slopGate(pass: GatePass): Promise<GateOutcome> {
     takesPrompt(run),
   );
   const fixNote = autoFixPrompt ? { autoFixPrompt: holdText(autoFixPrompt) } : {};
-  const secretNote = { secretLeakCount: slopReport?.secretLeakCount ?? 0, ...fixNote };
+  const secretNote = { secretLeakCount: slopReport.secretLeakCount, ...fixNote };
   if ((hasSecretViolation || autoFix) && pass.stale()) return HALT;
   if (autoFix && autoFixPrompt) {
     const request = `${autoFixPrompt}${pass.completionReminder('\n\n')}`;

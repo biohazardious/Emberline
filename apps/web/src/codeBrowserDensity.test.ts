@@ -517,7 +517,12 @@ describe('CodeExplorerPage editing, saving and unsaved-change handling', () => {
     expect(beforeUnloadDirty.defaultPrevented).toBe(true);
 
     // Discard reverts to saved content.
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await click(getButton('Discard', container));
+    expect(queryButton('Discard', container)).not.toBeNull();
+    confirm.mockReturnValue(true);
+    await click(getButton('Discard', container));
+    confirm.mockRestore();
     expect(editor.value).toBe('export const x = 1;\n');
     expect(queryButton('Discard', container)).toBeNull();
 

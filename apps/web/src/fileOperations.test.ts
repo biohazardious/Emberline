@@ -345,7 +345,9 @@ describe('unsaved edits', () => {
     await waitFor(() => expect(editor().value).toBe('b.md'));
     await click(row('a.md'));
     await waitFor(() => expect(editor().value).toBe('edited'));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await click(getButton('Discard'));
+    confirm.mockRestore();
     expect(editor().value).toBe('a.md');
     expect(asksBeforeUnload()).toBe(false);
     await cleanup();

@@ -1,6 +1,8 @@
 import type * as Monaco from 'monaco-editor';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { loadMonaco, UNICODE_HIGHLIGHT } from '../monaco';
+import { ViewLoadingState } from './ErrorBoundary';
 
 export function MonacoEditor({
   filePath,
@@ -28,12 +30,15 @@ export function MonacoEditor({
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
 
+  const [load, setLoad] = useState<'loading' | 'done' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     let cancelled = false;
     let model: Monaco.editor.ITextModel | null = null;
     let sub: Monaco.IDisposable | null = null;
 
-    void loadMonaco().then((monaco) => {
+    const show = (monaco: typeof Monaco) => {
       if (cancelled || !containerRef.current) return;
       model = monaco.editor.createModel(valueRef.current, language);
       const editor = monaco.editor.create(containerRef.current, {
@@ -54,7 +59,13 @@ export function MonacoEditor({
         onChangeRef.current(editor.getValue());
       });
       editorRef.current = editor;
-    });
+      setLoad('done');
+    };
+    loadMonaco()
+      .then(show)
+      .catch(() => {
+        if (!cancelled) setLoad('failed');
+      });
 
     return () => {
       cancelled = true;
@@ -63,7 +74,7 @@ export function MonacoEditor({
       editorRef.current = null;
       model?.dispose();
     };
-  }, [filePath, language, theme]);
+  }, [filePath, language, theme, attempt]);
 
   useEffect(() => {
     editorRef.current?.updateOptions({ readOnly });
@@ -76,5 +87,28 @@ export function MonacoEditor({
     }
   }, [value]);
 
-  return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />;
+  return (
+    <>
+      {load === 'loading' && <ViewLoadingState label={t('Loading the editor…')} />}
+      {load === 'failed' && (
+        <div className="banner banner-warn" role="alert">
+          <span>{t('The editor could not be loaded. Nothing in your file changed.')}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              setLoad('loading');
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t('Try again')}
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => window.location.reload()}>
+            {t('Reload page')}
+          </button>
+        </div>
+      )}
+      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+    </>
+  );
 }

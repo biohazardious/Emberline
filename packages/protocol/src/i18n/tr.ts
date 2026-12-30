@@ -1163,6 +1163,12 @@ const tr: Catalog = {
   'The run was stopped, so its work may not be complete.':
     'Çalıştırma durduruldu, bu yüzden işi tamamlanmamış olabilir.',
   'Blocking review comments': 'Engelleyici inceleme yorumları',
+  'The deterministic audit could not read the changes.': 'Kural tabanlı denetim değişiklikleri okuyamadı.',
+  'The changes could not be checked for secrets': 'Değişikliklerde gizli bilgi aranamadı',
+  'the changes are too large or could not be read, so nobody looked for secrets in them; look through them before you merge':
+    'değişiklikler çok büyük ya da okunamadı, bu yüzden içlerinde gizli bilgi aranamadı; birleştirmeden önce gözden geçirin',
+  'The changes are too large or could not be read, so they were not checked.':
+    'Değişiklikler çok büyük ya da okunamadı, bu yüzden denetlenmedi.',
   'Secret found in the diff': 'Farkta gizli bilgi bulundu',
   'Not run on this work': 'Bu işte çalıştırılmadı',
   'Switched off': 'Kapalı',

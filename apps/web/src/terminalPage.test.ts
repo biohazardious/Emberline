@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { cleanup, click, renderDom, waitFor } from './domRender';
+import { ProjectShells } from './components/ProjectShells';
 import { TerminalPage } from './pages/TerminalPage';
 import { pageBefore, rememberPage, terminalTitle } from './terminalPage';
 import { targetLabel } from './components/projectStatus/targetLabel';
@@ -70,6 +71,18 @@ describe('a terminal page', () => {
     expect(deleted()).toBe(false);
     await click(button('#end-terminal-dialog .danger'));
     await waitFor(() => expect(deleted()).toBe(true));
+  });
+
+  it('asks in the list of shells too', async () => {
+    busy = true;
+    await renderDom(createElement(ProjectShells, { projectId: 'p1' }));
+    await waitFor(() => expect(button('.list .icon-btn')).not.toBeNull());
+    await click(button('.list .icon-btn'));
+    await waitFor(() => expect(button('#end-terminal-dialog')).not.toBeNull());
+    expect(deleted()).toBe(false);
+    await click(button('#end-terminal-dialog .danger'));
+    await waitFor(() => expect(deleted()).toBe(true));
+    await waitFor(() => expect(button('#end-terminal-dialog')).toBeNull());
   });
 
   it('says when it was ended in another window', async () => {

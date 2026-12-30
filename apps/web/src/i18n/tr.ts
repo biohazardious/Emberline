@@ -5242,6 +5242,11 @@ const tr: Catalog = {
   'Put it away, or delete it': 'Kenara koyun ya da silin',
   'Archived projects ({count})': 'Arşivlenen projeler ({count})',
   'Archived on {date}': '{date} tarihinde arşivlendi',
+  'Something is still running in it and stops too.': 'İçinde hâlâ bir şey çalışıyor; o da durur.',
+  'Discard your unsaved changes to this file?': 'Bu dosyadaki kaydedilmemiş değişiklikleriniz silinsin mi?',
+  'Loading the editor…': 'Düzenleyici yükleniyor…',
+  'The editor could not be loaded. Nothing in your file changed.':
+    'Düzenleyici yüklenemedi. Dosyanızda hiçbir şey değişmedi.',
 };
 
 export default tr;

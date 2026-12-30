@@ -359,6 +359,11 @@ function worktreeConfig(input: RecoveryInput): { why: string; suggestions: Recov
 }
 
 function secretGuard(input: RecoveryInput): { why: string; suggestions: RecoverySuggestion[] } {
+  if (input.hold.payload?.unread === true)
+    return {
+      why: 'the changes are too large or could not be read, so nobody looked for secrets in them; look through them before you merge',
+      suggestions: [openReview()],
+    };
   const n = count(input.hold.payload, 'secretLeakCount');
   const found = text(input.hold.payload, 'autoFixPrompt');
   const prompt =

@@ -7,6 +7,7 @@ import { useApi } from '../hooks/useApi';
 import { terminalTitle } from '../terminalPage';
 import { timeAgo } from '../time';
 import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
+import { useEndTerminal } from './EndTerminal';
 import { HelpHint } from './ui/HelpHint';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState } from './ui/EmptyState';
@@ -36,6 +37,12 @@ export function ProjectShells({ projectId }: { projectId: string }) {
       setError(errorMessage(e));
     }
   };
+  const {
+    end,
+    ending,
+    error: endError,
+    dialog,
+  } = useEndTerminal(t('Something is still running in it and stops too.'), terminals.refresh);
   const open = (kind: 'shell' | 'claude') =>
     attempt(async () => {
       const terminal = await api<TerminalInfo>('/api/terminals', 'POST', { kind, projectId });
@@ -64,9 +71,9 @@ export function ProjectShells({ projectId }: { projectId: string }) {
           </>
         }
       />
-      {error && (
+      {(error ?? endError) && (
         <div className="banner banner-error" role="alert">
-          {error}
+          {error ?? endError}
         </div>
       )}
       {!terminals.data ? (
@@ -98,12 +105,8 @@ export function ProjectShells({ projectId }: { projectId: string }) {
                 type="button"
                 className="icon-btn"
                 aria-label={t('Close {title}', { title: terminalTitle(shell.title) })}
-                onClick={() =>
-                  void attempt(async () => {
-                    await api(`/api/terminals/${shell.id}`, 'DELETE');
-                    await terminals.refresh();
-                  })
-                }
+                disabled={ending}
+                onClick={() => end(shell.id)}
               >
                 <X className="icon" aria-hidden />
               </button>
@@ -111,6 +114,7 @@ export function ProjectShells({ projectId }: { projectId: string }) {
           ))}
         </ul>
       )}
+      {dialog}
     </>
   );
 }

@@ -57,6 +57,7 @@ beforeEach(() => {
           { id: 's2', kind: 'shell', title: 'Elsewhere', projectId: 'p2' },
           { id: 'a1', kind: 'agent', title: 'An agent', projectId: 'p1' },
         ].map((x) => ({ ...x, status: 'running', createdAt: '2026-12-01T10:00:00.000Z' }) as TerminalInfo),
+      'GET /api/terminals/s1/activity': () => ({ busy: false }),
       'DELETE /api/terminals/s1': () => {
         closed.push('s1');
         return { ok: true };
