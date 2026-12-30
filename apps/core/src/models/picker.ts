@@ -226,8 +226,9 @@ export async function readPicker(
     // Enter runs whatever the command menu has highlighted: a person's own `/model-…` command would
     // send a prompt. Anything but `/model` itself is backed out of with Esc, and the read fails.
     if (!(await typeCommand('type', '/model'))) {
+      const refused = tail(await screenText());
       await client.write(id, ESC).catch(() => undefined);
-      throw new PickerError('type', tail(await screenText()));
+      throw new PickerError('type', refused);
     }
     await client.write(id, ENTER);
     screen = await waitFor('picker', (s) => matches(script.picker, s));

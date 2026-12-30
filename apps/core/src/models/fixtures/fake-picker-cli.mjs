@@ -132,6 +132,7 @@ function apply(name, char) {
   if (screen === 'prompt') {
     if (name === 'enter') submit();
     else if (name === 'backspace') input = input.slice(0, -1);
+    else if (name === 'escape') input = '';
     else if (name === 'char') input += char;
   } else if (screen === 'picker') {
     if (name === 'escape') screen = 'prompt';

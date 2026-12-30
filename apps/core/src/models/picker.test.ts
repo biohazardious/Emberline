@@ -132,6 +132,13 @@ describe('readPicker', () => {
   });
 
   it("backs out with Esc and fails when the command menu has a person's own command on it", async () => {
+    // Esc closes the menu before anything else is read: the error shows the screen that was refused.
+    const write = vi.mocked(client.write).getMockImplementation()!;
+    vi.mocked(client.write).mockImplementation(async (id: string, data: string) => {
+      const written = await write(id, data);
+      if (data === ESC) await new Promise((resolve) => setTimeout(resolve, 300));
+      return written;
+    });
     const error = await pickerError(
       readPicker(client, script({ FAKE_PICKER_MODE: 'own-command' }, 800), { cwd: dir, deadlineMs: 30_000 }),
     );
