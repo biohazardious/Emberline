@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- An analysis writes up to 25 findings for each topic. It stopped at 15, so that some were only seen once others were fixed.
+
 ## [0.24.2] - 2026-12-30
 
 ### Added

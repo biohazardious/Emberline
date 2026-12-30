@@ -33,8 +33,9 @@ const READ_TIMEOUT_MS = 30 * 60_000;
 /** A local model reads more slowly, and may have to be loaded first. */
 const LOCAL_TIMEOUT_MS = 55 * 60_000;
 const LOCAL_STEPS = { least: 15, most: 80 };
-const MAX_FOUND = 15;
-const MAX_TOLD = 60;
+/** What one topic may hold. Every other topic's findings fit into MAX_TOLD, so that none is said twice. */
+const MAX_FOUND = 25;
+const MAX_TOLD = 150;
 /** How often one is asked that answers without having looked, or a local model that rambles. */
 const TRIES = 3;
 /** How much of a small project a local model gets with the question, in bytes. */
