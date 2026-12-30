@@ -8,8 +8,7 @@ import type { Db } from '../db/index.js';
 import { removedRuns, runs, runUsage } from '../db/schema.js';
 import type { RunService } from '../runs/service.js';
 import { turnCost } from './prices.js';
-import type { TurnLogs } from './claude-usage.js';
-import { runTurns } from './run-turns.js';
+import { RunLogs } from './run-logs.js';
 
 /** An agent writes the end of its log around the time it reports that it is done. */
 const SETTLE_MS = 3_000;
@@ -32,8 +31,7 @@ const totalOf = (
 
 export class TicketUsageService {
   private readonly timers = new Map<string, NodeJS.Timeout>();
-  /** The logs of the runs that go on, to read each step only once. */
-  private readonly logs = new Map<string, TurnLogs>();
+  private readonly logs: RunLogs;
   private stopped = false;
   private readonly settleMs: number;
   private readonly log: (message: string, error: unknown) => void;
@@ -41,15 +39,17 @@ export class TicketUsageService {
   constructor(
     private readonly db: Db,
     source: Pick<RunService, 'on'>,
-    private readonly homeDir: string,
-    options: { settleMs?: number; log?: (message: string, error: unknown) => void } = {},
+    homeDir: string,
+    options: { settleMs?: number; log?: (message: string, error: unknown) => void; logs?: RunLogs } = {},
   ) {
     this.settleMs = options.settleMs ?? SETTLE_MS;
     this.log = options.log ?? (() => undefined);
-    source.on('removed', (id) => this.logs.delete(id));
-    source.on('run', ({ id, ticketId, state }) => {
+    this.logs = options.logs ?? new RunLogs(homeDir);
+    source.on('removed', (id) => this.logs.forget(id));
+    source.on('run', ({ id, ticketId, state }, stateChanged) => {
       // Runs still end while core shuts down, and the database closes before a timer would fire.
-      if (this.stopped || !ticketId || (state !== 'done' && state !== 'failed')) return;
+      // Its log grows only while its agent works, whatever else changes on a finished run.
+      if (this.stopped || !stateChanged || !ticketId || (state !== 'done' && state !== 'failed')) return;
       clearTimeout(this.timers.get(id));
       const timer = setTimeout(() => {
         this.timers.delete(id);
@@ -89,10 +89,7 @@ export class TicketUsageService {
       run.ticketId ?? this.db.select().from(runUsage).where(eq(runUsage.runId, run.id)).get()?.ticketId;
     if (!ticketId) return;
     try {
-      const logs = this.logs.get(run.id) ?? new Map();
-      if (run.endedAt) this.logs.delete(run.id);
-      else this.logs.set(run.id, logs);
-      const turns = await runTurns(this.homeDir, run, Date.now(), logs);
+      const turns = await this.logs.turns(run);
       if (this.stopped) return;
       const sum = (of: (turn: NonNullable<typeof turns>[number]) => number) =>
         (turns ?? []).reduce((total, turn) => total + of(turn), 0);

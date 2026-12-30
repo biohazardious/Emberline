@@ -92,7 +92,13 @@ export type UpdateAssistantSettingsBody = z.input<typeof UpdateAssistantSettings
 export const AssistantView = AssistantSettings.extend({
   /** The newest message of all chats, so that a page showing another chat can say so. */
   latest: z
-    .object({ projectId: z.string().nullable(), groupId: z.string().optional(), id: z.number().int() })
+    .object({
+      projectId: z.string().nullable(),
+      groupId: z.string().optional(),
+      id: z.number().int(),
+      /** Its answer is still on the way. */
+      thinking: z.boolean().optional(),
+    })
     .nullable(),
   /** The agents that could answer now: installed and signed in, or with a model on the person's own server. */
   ready: z.array(AgentId),

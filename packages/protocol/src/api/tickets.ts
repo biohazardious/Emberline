@@ -139,6 +139,8 @@ export const Ticket = z.object({
   waitingOn: TicketOverlapWait.nullable().default(null),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** From the board's list: without its description and what its agent wrote at the end. */
+  brief: z.literal(true).optional(),
 });
 export type Ticket = z.infer<typeof Ticket>;
 

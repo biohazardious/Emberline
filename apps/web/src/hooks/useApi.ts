@@ -22,11 +22,14 @@ export interface ApiQuery<T> {
 export function useApi<T>(
   url: string,
   intervalMs: number | false | ((data: T | undefined) => number | false) = 3_000,
+  /** False: nothing is asked for now. */
+  enabled = true,
 ): ApiQuery<T> {
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ['api', url],
     queryFn: () => api<T>(url),
+    enabled,
     refetchInterval: typeof intervalMs === 'function' ? (q) => intervalMs(q.state.data) : intervalMs,
   });
   const { refetch } = query;

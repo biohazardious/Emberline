@@ -260,6 +260,7 @@ const tr: Catalog = {
   'Retrying…': 'Yeniden deneniyor…',
   Retry: 'Yeniden dene',
   'Loading…': 'Yükleniyor…',
+  'Show earlier messages': 'Önceki mesajları göster',
   'Account added.': 'Hesap eklendi.',
   '{accountHost}: the new token works.': '{accountHost}: yeni token çalışıyor.',
   'Git accounts': 'Git hesapları',

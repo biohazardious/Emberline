@@ -15,7 +15,7 @@ import { useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { openAssistantChat } from '../../assistantChat';
-import { assistantChatUrl } from '../../hooks/liveData';
+import { assistantChatUrl, latestInChatUrl, refreshChat } from '../../hooks/liveData';
 import { groupPath, projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
@@ -160,7 +160,7 @@ function GroupChatCard({
     setError(undefined);
     try {
       onChanged(await api<AssistantMessage>(`/api/assistant/messages/${message.id}/start`, 'POST', {}));
-      void queryClient.invalidateQueries({ queryKey: ['api', assistantChatUrl(chat)] });
+      refreshChat(queryClient, chat);
       openAssistantChat(chat);
     } catch (e) {
       setError(errorMessage(e));
@@ -300,9 +300,12 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
       else {
         // The talk went into the chat of the new project, which the list has to know first.
         await Promise.all(
-          ['/api/projects', '/api/project-groups', assistantChatUrl(chatOf(message))].map((url) =>
-            queryClient.invalidateQueries({ queryKey: ['api', url] }),
-          ),
+          [
+            '/api/projects',
+            '/api/project-groups',
+            assistantChatUrl(chatOf(message)),
+            latestInChatUrl(chatOf(message)),
+          ].map((url) => queryClient.invalidateQueries({ queryKey: ['api', url] })),
         );
         openAssistantChat(chatOf(now));
       }

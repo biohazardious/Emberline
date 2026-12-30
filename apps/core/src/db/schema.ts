@@ -407,6 +407,19 @@ export const runs = sqliteTable(
     index('runs_ticket_created_idx').on(t.ticketId, t.createdAt),
     // Scheduler sweeps by state, /metrics counts per state, and event retention's age cut-off.
     index('runs_state_changed_idx').on(t.state, t.stateChangedAt),
+    // The few runs that every look at the open ones wants, among all the finished.
+    index('runs_open_idx')
+      .on(t.createdAt)
+      .where(sql`${t.endedAt} is null`),
+    index('runs_session_idx')
+      .on(t.ptydSessionId)
+      .where(sql`${t.ptydSessionId} is not null`),
+    index('runs_next_message_idx')
+      .on(t.id)
+      .where(sql`${t.nextMessage} is not null`),
+    index('runs_reminder_idx')
+      .on(t.id)
+      .where(sql`${t.reminder} is not null`),
   ],
 );
 

@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { normalizeIp } from './auth/sessions.js';
 import { callInside } from './auth/inside.js';
 import { registerAuth } from './auth/plugin.js';
+import { compressAnswers } from './compress.js';
 import type { CoreConfig } from './config.js';
 import { manualKeep } from './backups/files.js';
 import { BackupService } from './backups/service.js';
@@ -107,6 +108,7 @@ import { ToolchainService } from './toolchain/service.js';
 import { type DeployDeps, DeployService } from './deploy/service.js';
 import { UpdateService } from './updates/service.js';
 import { CostService } from './usage/costs.js';
+import { RunLogs } from './usage/run-logs.js';
 import { TicketUsageService } from './usage/ticket-usage.js';
 import { keepAnswerTokens } from './usage/unsaved-answers.js';
 import { StepWatch } from './usage/step-watch.js';
@@ -248,7 +250,9 @@ export async function buildServer(
   presence.onWatched = markSeen;
   // The transcripts are at `.claude/projects` in the runner's home.
   const runnerHome = path.resolve(deps.config.transcriptsDir, '../..');
+  const runLogs = new RunLogs(runnerHome);
   const ticketUsage = new TicketUsageService(deps.db, deps.runs, runnerHome, {
+    logs: runLogs,
     log: (message, err) => app.log.warn({ err }, message),
   });
   const stopAnswerTokens = keepAnswerTokens(deps.db);
@@ -256,6 +260,7 @@ export async function buildServer(
     log: (message, err) => app.log.warn({ err }, message),
   });
   const costs = new CostService(deps.db, deps.runs, runnerHome, new StepWatch(runnerHome), {
+    logs: runLogs,
     timeZone: deps.config.timeZone,
     changed: () => deps.scheduler.wake(),
     tell: (news) => notifications.notifyCosts(news),
@@ -459,6 +464,7 @@ export async function buildServer(
 
   installErrorHandler(app, deps.onDiskFull);
   installSecurityHeaders(app, deps.config.previewPorts);
+  compressAnswers(app);
   await app.register(cookie);
   // Browsers offer `emberline` plus `emberline.key.<key>` (the per-login key, see auth/plugin.ts);
   // only `emberline` is echoed, so the key never comes back in a response.

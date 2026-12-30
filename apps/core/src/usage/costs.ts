@@ -21,9 +21,9 @@ import { runModel } from '../runs/route.js';
 import type { RunService } from '../runs/service.js';
 import { costHold, holdForCosts, paidPerToken } from './cost-hold.js';
 import { onAnswerCost } from './answer-costs.js';
-import type { TurnLogs } from './claude-usage.js';
 import { turnCost } from './prices.js';
-import { runClock, runTurns } from './run-turns.js';
+import { RunLogs } from './run-logs.js';
+import { runClock } from './run-turns.js';
 import type { StepWatch } from './step-watch.js';
 import { billingOf } from './ticket-usage.js';
 
@@ -49,6 +49,8 @@ export interface CostNews {
 }
 
 export interface CostOptions {
+  /** Shared with whoever else reads them. */
+  logs?: RunLogs;
   timeZone: string;
   /** The limit was reached, or is not any more. */
   changed?: () => void;
@@ -81,7 +83,7 @@ interface Watched {
 
 export class CostService {
   private readonly timers = new Map<string, NodeJS.Timeout>();
-  private readonly logs = new Map<string, TurnLogs>();
+  private readonly logs: RunLogs;
   private readonly watched = new Map<string, Watched>();
   private readonly stopAnswers: () => void;
   private timer: NodeJS.Timeout | undefined;
@@ -94,7 +96,7 @@ export class CostService {
   constructor(
     private readonly db: Db,
     private readonly runService: RunService,
-    private readonly homeDir: string,
+    homeDir: string,
     private readonly steps: Pick<StepWatch, 'look' | 'keep'>,
     private readonly options: CostOptions,
   ) {
@@ -102,7 +104,8 @@ export class CostService {
     this.log = options.log ?? (() => undefined);
     const stored = CostLimitSettingsSchema.safeParse(getSetting(db, SETTINGS_KEY));
     this.limitUsd = stored.success ? stored.data.limitUsd : null;
-    runService.on('removed', (id) => this.logs.delete(id));
+    this.logs = options.logs ?? new RunLogs(homeDir);
+    runService.on('removed', (id) => this.logs.forget(id));
     runService.on('run', ({ id, state }, stateChanged) => {
       // Runs still end while core shuts down, and the database closes before a timer would fire.
       if (this.stopped || !stateChanged || ['queued', 'starting', 'working'].includes(state)) return;
@@ -288,13 +291,10 @@ export class CostService {
     const billing = billingOf({ ...run, model: runModel(run) });
     if (billing === 'own_server' || run.state === 'queued') return;
     try {
-      const logs: TurnLogs = this.logs.get(run.id) ?? new Map();
-      if (run.state === 'working') this.logs.set(run.id, logs);
-      else this.logs.delete(run.id);
       const now = this.now();
       const { from } = runClock(run, now);
       // A run that branched off another one has that one's turns in its log too.
-      const turns = (await runTurns(this.homeDir, run, now, logs))?.filter((turn) => turn.ts >= from);
+      const turns = (await this.logs.turns(run, now))?.filter((turn) => turn.ts >= from);
       if (this.stopped) return;
       const months = new Map<string, { usd: number; unpriced: boolean }>();
       const add = (at: number, usd: number | null) => {

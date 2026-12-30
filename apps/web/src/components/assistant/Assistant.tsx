@@ -30,7 +30,7 @@ import { leftAfterSend } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { onOpenAssistantChat } from '../../assistantChat';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
-import { assistantChatUrl } from '../../hooks/liveData';
+import { assistantChatUrl, CHAT_PART, latestInChatUrl } from '../../hooks/liveData';
 import { useApi } from '../../hooks/useApi';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { ViewLoadingState } from '../ErrorBoundary';
@@ -53,6 +53,7 @@ import { PanelResizer, usePanelSize } from './PanelResizer';
 import { ProposalCard } from './ProposalCard';
 import { ReportText } from './RequestNews';
 import './assistant.css';
+import { toastError } from '../../toast';
 import { t, tServer } from '../../i18n';
 import { dayName } from '../../time';
 
@@ -89,6 +90,8 @@ export function Assistant({
   const [searching, setSearching] = useState(false);
   const files = useChatFiles();
   const [seen, setSeen] = useState<Record<string, number>>({});
+  /** The chats whose older messages were asked for too. */
+  const [wholeChats, setWholeChats] = useState<ReadonlySet<string>>(new Set());
   const button = useRef<HTMLButtonElement>(null);
   // Where a page needs its lower edge, the button stands in the sidebar, on a phone in the project's bar.
   const gitColumns = useMediaQuery(GIT_COLUMNS);
@@ -115,19 +118,26 @@ export function Assistant({
   const chosen = picked && picked.page === page ? picked.chat : page;
   const chatId = nameOf(chosen) === undefined ? null : chosen;
   // An open card says what a yes covers, and that depends on settings which can change meanwhile.
-  const chat = useApi<AssistantMessage[]>(assistantChatUrl(chatId), (list) =>
-    list?.some((m) => m.state === 'thinking' || (open && m.decision === 'open' && !m.gone)) ? 3_000 : false,
+  const key = chatId ?? '';
+  const whole = wholeChats.has(key);
+  const chat = useApi<AssistantMessage[]>(
+    whole ? assistantChatUrl(chatId) : latestInChatUrl(chatId),
+    (list) =>
+      list?.some((m) => m.state === 'thinking' || (m.decision === 'open' && !m.gone)) ? 3_000 : false,
+    open,
   );
+  const client = useQueryClient();
+  const showWhole = async () => {
+    const url = assistantChatUrl(chatId);
+    client.setQueryData(['api', url], await api<AssistantMessage[]>(url));
+    setWholeChats((before) => new Set(before).add(key));
+  };
+  const earlier = !whole && (chat.data?.length ?? 0) >= CHAT_PART;
   const last = chat.data?.at(-1);
   const answered = last?.role === 'assistant' && last.state !== 'thinking' ? last.id : 0;
-  const key = chatId ?? '';
   useEffect(() => {
-    // What was there when the page opened is no news.
-    setSeen((before) =>
-      open || (chat.data && before[key] === undefined) ? { ...before, [key]: answered } : before,
-    );
-  }, [open, key, answered, chat.data]);
-  const unread = !open && answered > (seen[key] ?? answered);
+    if (open && answered > 0) setSeen((before) => ({ ...before, [key]: answered }));
+  }, [open, key, answered]);
 
   // Someone wrote in another chat, here or on another device.
   const latest = view.data?.latest ?? null;
@@ -140,6 +150,11 @@ export function Assistant({
     // What was there when the page opened is no news here either.
     if (loaded) setKnown((before) => (before === undefined || (open && lastHere) ? lastId : before));
   }, [loaded, open, lastHere, lastId]);
+  const newest = latest === null ? 0 : latest.thinking ? latest.id - 1 : latest.id;
+  const [first, setFirst] = useState<number>();
+  // What was there when the page opened is no news.
+  if (loaded && first === undefined) setFirst(newest);
+  const unread = !open && lastHere && newest > Math.max(seen[key] ?? 0, first ?? newest);
   const other =
     elsewhere && elsewhere.id > (known ?? Infinity)
       ? { ...elsewhere, name: nameOf(elsewhere.chat) ?? t('All projects') }
@@ -260,7 +275,10 @@ export function Assistant({
                 aria-label={t('Search this chat')}
                 title={t('Search this chat')}
                 aria-pressed={searching}
-                onClick={() => setSearching(!searching)}
+                onClick={() => {
+                  setSearching(!searching);
+                  if (!searching && earlier) showWhole().catch((e: unknown) => toastError(errorMessage(e)));
+                }}
               >
                 <Search className="icon" aria-hidden />
               </button>
@@ -292,6 +310,7 @@ export function Assistant({
             key={key}
             chat={chatId}
             messages={chat.data}
+            showEarlier={earlier ? showWhole : undefined}
             error={chat.error}
             groups={groups}
             projects={projects}
@@ -300,7 +319,9 @@ export function Assistant({
             draft={draft}
             setDraft={setDraft}
             files={files}
-            setMessages={chat.setData}
+            setMessages={(next) =>
+              chat.setData(Array.isArray(next) && !whole ? next.slice(-CHAT_PART) : next)
+            }
             refresh={chat.refresh}
             ready={view.data.ready.length > 0}
             mode={view.data.mode}
@@ -457,6 +478,7 @@ function ChatMenu({
 function Chat({
   chat,
   messages,
+  showEarlier,
   error: loadError,
   groups,
   projects,
@@ -473,6 +495,8 @@ function Chat({
 }: {
   chat: AssistantChatId;
   messages: AssistantMessage[] | undefined;
+  /** Loads the messages before these, when there may be some. */
+  showEarlier: (() => Promise<void>) | undefined;
   error: unknown;
   groups: readonly ProjectGroup[];
   projects: readonly Project[];
@@ -515,6 +539,27 @@ function Chat({
   useLayoutEffect(() => {
     if (following.current) toEnd();
   }, [messages?.length, last?.state]);
+
+  // The messages that come in above leave what is read where it is.
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const heightBefore = useRef<number | null>(null);
+  const loadEarlier = async () => {
+    setLoadingEarlier(true);
+    setError(undefined);
+    try {
+      await showEarlier?.();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setLoadingEarlier(false);
+  };
+  const firstId = messages?.[0]?.id;
+  useLayoutEffect(() => {
+    const box = log.current;
+    if (box && heightBefore.current !== null && !following.current)
+      box.scrollTop += box.scrollHeight - heightBefore.current;
+    heightBefore.current = null;
+  }, [firstId]);
 
   // What it did without a press shows on every open page, as after one.
   const client = useQueryClient();
@@ -639,6 +684,19 @@ function Chat({
               </Link>
             </p>
           </div>
+        )}
+        {showEarlier && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost assistant-earlier"
+            disabled={loadingEarlier}
+            onClick={() => {
+              heightBefore.current = log.current?.scrollHeight ?? null;
+              void loadEarlier();
+            }}
+          >
+            {loadingEarlier ? t('Loading…') : t('Show earlier messages')}
+          </button>
         )}
         {messages?.map((message, i) => {
           const day = dayName(message.createdAt);

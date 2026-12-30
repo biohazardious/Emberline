@@ -27,9 +27,19 @@ export function registerTicketRoutes(
   usage: TicketUsageService,
   tokenLimit: TokenLimitService,
 ): void {
-  app.get<{ Params: { projectId: string } }>(
+  /** `?brief=1`: without the long texts, which the board needs only of the task that is opened. */
+  app.get<{ Params: { projectId: string }; Querystring: { brief?: string } }>(
     '/api/projects/:projectId/tickets',
-    async (request): Promise<Ticket[]> => tickets.list(request.params.projectId),
+    async (request): Promise<Ticket[]> => {
+      const list = tickets.list(request.params.projectId);
+      if (request.query.brief === undefined) return list;
+      return list.map((ticket) => ({
+        ...ticket,
+        body: '',
+        completion: ticket.completion && { ...ticket.completion, summary: '', handoff: '' },
+        brief: true,
+      }));
+    },
   );
 
   /** `?format=csv|json&status=ready,review`: always a download, never rendered by the browser. */

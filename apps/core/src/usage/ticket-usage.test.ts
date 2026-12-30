@@ -135,6 +135,13 @@ describe('tokens and cost of a task', () => {
     await vi.waitFor(() => expect(t.db.select().from(runUsage).all()).toHaveLength(1));
   });
 
+  it('does not read the log of a finished run again for what else changes on it', async () => {
+    addRun('r', { transcriptPath: claudeLog('r') });
+    t.runs.emit('run', t.runs.getRun('r'), false);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(t.db.select().from(runUsage).all()).toEqual([]);
+  });
+
   it('names agents without counts, and runs cleaned up before figures were kept', async () => {
     addRun('cop', { agent: 'copilot' });
     t.db

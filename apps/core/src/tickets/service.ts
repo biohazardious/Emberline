@@ -50,7 +50,22 @@ import {
   uniqueLabels,
   UpdateTicketBody as UpdateTicketBodySchema,
 } from '@emberline/protocol';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { isArchived } from '../project-archive.js';
 import type { AgentFileRejection } from '../factory/agent-files.js';
@@ -121,7 +136,7 @@ import {
   unblockedSince,
 } from './dependencies.js';
 import { clipCodeUnits, clipText } from '../text/control-chars.js';
-import { includesProjectSummary, projectSummary } from './project-summary.js';
+import { hasProjectSummary, includesProjectSummary, projectSummary } from './project-summary.js';
 import { StartList } from './start-list.js';
 import { groupContext } from '../project-groups/context.js';
 import {
@@ -2511,10 +2526,21 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       !waits &&
       mergeAgreed(this.db, run.ticketId, projectSettings.mergeWhenChecksPass);
     const fSettings = agreed || waits ? { ...projectSettings, mergeWhenChecksPass: agreed } : projectSettings;
-    const projectTickets = this.db.select().from(tickets).where(eq(tickets.projectId, run.projectId)).all();
+    const inPipeline = () =>
+      this.db
+        .select({ id: tickets.id })
+        .from(tickets)
+        .where(
+          and(
+            eq(tickets.projectId, run.projectId),
+            or(eq(tickets.status, 'ready'), sql`substr(${tickets.title}, 1, 9) = '[Factory]'`),
+          ),
+        )
+        .limit(1)
+        .get() !== undefined;
     const hasFactoryPipeline =
       fSettings.autoPickupReady &&
-      (projectTickets.some((t) => t.title.startsWith('[Factory]') || t.status === 'ready') ||
+      (inPipeline() ||
         // The rest of a plan may be in other projects of the group: they wait for this merge.
         this.dependentsElsewhere(run).some((id) => this.row(id).status === 'ready'));
 
@@ -3672,13 +3698,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       }
     }
     // Built before anything changes: a section that cannot be built refuses the start cleanly.
-    const summary = projectSummary(this.db, ticket.projectId, [ticket.id, ...ticket.dependsOn]);
-    const withSummary = summary !== '' && includesProjectSummary(this.db, ticket);
+    const told = [ticket.id, ...ticket.dependsOn];
+    const memory = includesProjectSummary(this.db, ticket);
+    const summary = memory ? projectSummary(this.db, ticket.projectId, told) : '';
     const { prompt, summaryLength } = this.startPrompt(
       ticket,
       opts.extraPromptSection ?? '',
-      withSummary ? summary : '',
-      includesProjectSummary(this.db, ticket),
+      summary,
+      memory,
     );
     // So is a mode the run's agent cannot honour (before an idle run is replaced).
     const request = this.runRequest(ticket, input, opts.unattended, prompt);
@@ -3693,7 +3720,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         await this.runs.stop(active.id, { source: 'system', reason: opts.replaceIdleRun.reason });
       const started = await this.startUnguarded(ticket, input, opts.unattended, prompt);
       // Also when it was left out: only starts that had a summary to give are compared.
-      if (summary) this.runs.note(started.run.id, 'project_summary', { length: summaryLength });
+      if (memory ? summary : hasProjectSummary(this.db, ticket.projectId, told))
+        this.runs.note(started.run.id, 'project_summary', { length: summaryLength });
       return started;
     } finally {
       this.startingTickets.delete(id);
@@ -3723,9 +3751,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const chains = agents.map((choice) => resolveRunRoutes(this.db, persona, choice));
     const heads = chains.map((chain) => chain[0]!) as [Route, Route];
     if (sameRoute(...heads)) throw badRequest('Choose two different agents, or two models of one agent.');
-    const summary = projectSummary(this.db, ticket.projectId, [ticket.id, ...ticket.dependsOn]);
     const memory = includesProjectSummary(this.db, ticket);
-    const { prompt } = this.startPrompt(ticket, '', memory ? summary : '', memory);
+    const summary = memory ? projectSummary(this.db, ticket.projectId, [ticket.id, ...ticket.dependsOn]) : '';
+    const { prompt } = this.startPrompt(ticket, '', summary, memory);
     const requests = (['a', 'b'] as const).map((contender, i) => {
       const { body, origin } = this.runRequest(ticket, start, false, prompt);
       const routes = chains[i]!.filter((route) => !sameRoute(route, heads[1 - i]!));

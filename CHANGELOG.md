@@ -13,6 +13,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - An analysis writes up to 25 findings for each topic. It stopped at 15, so that some were only seen once others were fixed. It is told that this is a limit and no goal: a short or empty list is fine.
 - **The live browser's phone and tablet sizes** lay the page out as such a device does. They only made the picture smaller.
 - **Download archive** on the Code page gives the files of the version that is selected there. It always gave those of main.
+- Emberline stays quick as projects grow. Search uses an index, the larger answers of the server travel compressed, the board loads a task's long texts only when the task is opened or searched, and after a small change only the runs it concerns are read again, not all of them. The assistant's chat is loaded when it is opened, its newest messages first. The server also reads far less for its regular work: each agent's log once instead of twice, and only what is new.
 
 ### Fixed
 

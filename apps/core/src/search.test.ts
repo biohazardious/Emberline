@@ -1,6 +1,8 @@
 import { PROJECT_SUMMARY_HEADING, type SearchHit, type SearchResponse } from '@emberline/protocol';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { projects, runEvents, runs, tickets } from './db/schema.js';
+import { ensureSearchIndex } from './search/index-tables.js';
 import { excerptOf } from './search/service.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
@@ -125,6 +127,35 @@ describe('GET /api/search', () => {
     expect(await find('a')).toEqual([]);
     expect(await find('')).toEqual([]);
     expect(await find("' or 1=1 --")).toEqual([]);
+  });
+});
+
+describe('the index behind it', () => {
+  const sql = (text: string) => t.db.$client.prepare(text);
+
+  it('follows every change, and forgets what is deleted', async () => {
+    t.db.update(tickets).set({ title: 'Add a wardrobe' }).where(eq(tickets.id, 't1')).run();
+    expect(brief(await find('wardrobe'))).toEqual(['task t1']);
+    t.db.update(runs).set({ title: 'The armchair' }).where(eq(runs.id, 'r2')).run();
+    expect(brief(await find('armchair'))).toEqual(['run r2']);
+    t.db.delete(projects).run();
+    for (const table of ['search_entries', 'search_work', 'search_said'])
+      expect(sql(`select count(*) as n from ${table}`).get()).toEqual({ n: 0 });
+  });
+
+  it('is made again when a migration took its triggers with a table', async () => {
+    sql('drop trigger search_task_changed').run();
+    t.db.update(tickets).set({ title: 'Add a wardrobe' }).where(eq(tickets.id, 't1')).run();
+    expect(brief(await find('wardrobe'))).toEqual([]);
+    ensureSearchIndex(t.db.$client);
+    expect(brief(await find('wardrobe'))).toEqual(['task t1']);
+    expect(brief(await find('redis'))).toEqual(['answer r2']);
+  });
+
+  it('takes quotes as letters, and searches words too short for it', async () => {
+    t.db.update(tickets).set({ body: 'Say "hi there" to go' }).where(eq(tickets.id, 't1')).run();
+    expect(brief(await find('"hi go'))).toEqual(['task t1']);
+    expect(brief(await find('go to'))).toEqual(['task t1']);
   });
 });
 

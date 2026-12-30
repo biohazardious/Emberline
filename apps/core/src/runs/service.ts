@@ -96,6 +96,7 @@ import {
   ne,
   notInArray,
   or,
+  type SQL,
   sql,
 } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
@@ -832,6 +833,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   private reconcilePass: Promise<void> | null = null;
   private lastAutoGcAt = 0;
   private lastEventPruneAt = 0;
+  /** The newest run event when the runs over the cap were last looked for (0: not yet). */
+  private prunedUpTo = 0;
   /** Garbage collection's verdicts on worktrees it must keep. */
   private readonly keptWorktrees: KeptWorktrees;
   /** Auto-GC's last verdict on a kept worktree, by run id (the keptWorktrees' cache). */
@@ -1186,14 +1189,30 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   /** All runs, or those of one project, the newest first. */
   list(projectId?: string): Run[] {
+    return this.listed(projectId === undefined ? undefined : eq(runs.projectId, projectId));
+  }
+
+  /** Those of these runs that are still there. */
+  listOf(ids: readonly string[]): Run[] {
+    return this.listed(inArray(runs.id, [...ids]));
+  }
+
+  private listed(which: SQL | undefined): Run[] {
+    const rows = this.db.select().from(runs).where(which).orderBy(desc(runs.createdAt)).all();
+    const telemetry = this.telemetryOfRows(rows);
+    return this.withAttention(rows.map((row) => ({ ...toRun(row), telemetry: telemetry.get(row.id)! })));
+  }
+
+  /** The runs that go on and the newest others, newest first and without their telemetry. */
+  recent(max: number): Run[] {
+    const newest = this.db.select({ id: runs.id }).from(runs).orderBy(desc(runs.createdAt)).limit(max);
     const rows = this.db
       .select()
       .from(runs)
-      .where(projectId === undefined ? undefined : eq(runs.projectId, projectId))
+      .where(or(isNull(runs.endedAt), inArray(runs.id, newest)))
       .orderBy(desc(runs.createdAt))
       .all();
-    const telemetry = this.telemetryOfRows(rows);
-    return this.withAttention(rows.map((row) => ({ ...toRun(row), telemetry: telemetry.get(row.id)! })));
+    return this.withAttention(rows.map((row) => toRun(row)));
   }
 
   private telemetryOfRows(rows: readonly RunRow[]): Map<string, RunTelemetry> {
@@ -4609,35 +4628,37 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * whose worktree still exists (one that is gone cannot run a preview any more).
    */
   private activeComposePreviewPorts(exceptRunId: string | null): Set<number> {
-    const rows = this.db
-      .select({ runId: runEvents.runId, type: runEvents.type, payload: runEvents.payload })
-      .from(runEvents)
-      .where(inArray(runEvents.type, ['preview_started', 'preview_stopped', 'preview_failed']))
-      .orderBy(desc(runEvents.id))
+    const started = this.db
+      .select({ id: runs.id, worktree: runs.worktreePath })
+      .from(runs)
+      .where(
+        inArray(
+          runs.id,
+          this.db
+            .selectDistinct({ id: runEvents.runId })
+            .from(runEvents)
+            .where(eq(runEvents.type, 'preview_started')),
+        ),
+      )
       .all();
-    const seen = new Set<string>();
-    // Runs whose newest event is a `preview_failed` whose down failed: the containers may still run.
-    const held = new Set<string>();
+    const newest = (runId: string, types: string[]) =>
+      this.db
+        .select({ type: runEvents.type, payload: runEvents.payload })
+        .from(runEvents)
+        .where(and(eq(runEvents.runId, runId), inArray(runEvents.type, types)))
+        .orderBy(desc(runEvents.id))
+        .limit(1)
+        .get();
     const ports = new Set<number>();
-    for (const row of rows) {
-      if (seen.has(row.runId)) continue;
-      if (row.type === 'preview_failed') {
-        // Only the newest event decides; a failure older than a held one is skipped.
-        if (held.has(row.runId)) continue;
-        if ((row.payload as { downOk?: boolean } | null)?.downOk === false) held.add(row.runId);
-        else seen.add(row.runId);
-        continue;
-      }
-      seen.add(row.runId);
-      if (row.runId === exceptRunId || row.type !== 'preview_started') continue;
-      const p = (row.payload ?? {}) as PreviewPayload;
-      if (p.kind !== 'compose' || typeof p.port !== 'number') continue;
-      const worktree = this.db
-        .select({ path: runs.worktreePath })
-        .from(runs)
-        .where(eq(runs.id, row.runId))
-        .get()?.path;
-      if (worktree && existsSync(worktree)) ports.add(p.port);
+    for (const { id, worktree } of started) {
+      if (id === exceptRunId || !worktree || !existsSync(worktree)) continue;
+      let last = newest(id, ['preview_started', 'preview_stopped', 'preview_failed']);
+      // Its down failed: the containers of the preview before it may still run.
+      if (last?.type === 'preview_failed' && (last.payload as { downOk?: boolean } | null)?.downOk === false)
+        last = newest(id, ['preview_started', 'preview_stopped']);
+      if (last?.type !== 'preview_started') continue;
+      const p = (last.payload ?? {}) as PreviewPayload;
+      if (p.kind === 'compose' && typeof p.port === 'number') ports.add(p.port);
     }
     return ports;
   }
@@ -5228,21 +5249,23 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     projectId: string,
     requestHost?: string,
   ): Promise<ComposePreviewEnvironmentsResponse> {
-    const started = this.db
-      .select({ runId: runEvents.runId, payload: runEvents.payload, ticketId: runs.ticketId })
+    const owners = this.db
+      .select({ runId: runEvents.runId, ticketId: runs.ticketId })
       .from(runEvents)
       .innerJoin(runs, eq(runs.id, runEvents.runId))
-      .where(and(eq(runs.projectId, projectId), eq(runEvents.type, 'preview_started')))
-      .orderBy(desc(runEvents.id))
+      .where(
+        and(
+          eq(runs.projectId, projectId),
+          eq(runEvents.type, 'preview_started'),
+          sql`json_extract(${runEvents.payload}, '$.kind') = 'compose'`,
+        ),
+      )
+      .groupBy(runEvents.runId)
+      .orderBy(desc(sql`max(${runEvents.id})`))
+      .limit(MAX_LISTED_ENVIRONMENTS)
       .all();
-    const owners = new Map<string, string | null>();
-    for (const row of started) {
-      if (owners.size >= MAX_LISTED_ENVIRONMENTS) break;
-      if (owners.has(row.runId) || (row.payload as PreviewPayload | null)?.kind !== 'compose') continue;
-      owners.set(row.runId, row.ticketId);
-    }
     const environments: ComposePreviewEnvironment[] = [];
-    for (const [runId, ticketId] of owners) {
+    for (const { runId, ticketId } of owners) {
       const status = await this.previewStatus(runId, requestHost);
       if (status.kind !== 'compose') continue;
       environments.push(
@@ -5668,9 +5691,20 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * Returns whether more runs are left over the cap.
    */
   pruneRunEvents(): boolean {
+    const newest =
+      this.db
+        .select({ id: sql<number | null>`max(${runEvents.id})` })
+        .from(runEvents)
+        .get()?.id ?? 0;
+    // Counted again only where something was added since the last look; the first one is at everything.
+    const grown = this.db
+      .selectDistinct({ runId: runEvents.runId })
+      .from(runEvents)
+      .where(gt(runEvents.id, this.prunedUpTo));
     const over = this.db
       .select({ runId: runEvents.runId })
       .from(runEvents)
+      .where(this.prunedUpTo > 0 ? inArray(runEvents.runId, grown) : undefined)
       .groupBy(runEvents.runId)
       .having(sql`count(*) > ${MAX_EVENTS_PER_RUN}`)
       .limit(PRUNE_RUNS_PER_PASS + 1)
@@ -5713,7 +5747,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         )
         .run();
     }
-    return over.length > PRUNE_RUNS_PER_PASS;
+    if (over.length > PRUNE_RUNS_PER_PASS) return true;
+    this.prunedUpTo = newest;
+    return false;
   }
 
   /**
@@ -5880,10 +5916,17 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       // Periodic background garbage collection of old completed runs & worktrees
       if (nowMs - this.lastAutoGcAt > AUTO_GC_INTERVAL_MS) {
         this.lastAutoGcAt = nowMs;
+        // Only what chooses the runs to look at: the prompts of all of them would be megabytes.
         const allFinished = this.db
-          .select()
+          .select({
+            id: runs.id,
+            projectId: runs.projectId,
+            ticketId: runs.ticketId,
+            resolution: runs.resolution,
+            worktreePath: runs.worktreePath,
+          })
           .from(runs)
-          .where(isNotNull(runs.endedAt))
+          .where(and(isNotNull(runs.endedAt), inArray(runs.state, ['done', 'failed'])))
           .orderBy(desc(runs.createdAt))
           .all();
         const projectMap = new Map(
@@ -5893,9 +5936,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             .all()
             .map((p) => [p.id, p]),
         );
-        const byProj = new Map<string, RunRow[]>();
+        const byProj = new Map<string, typeof allFinished>();
         for (const r of allFinished) {
-          if (r.state !== 'done' && r.state !== 'failed') continue;
           const arr = byProj.get(r.projectId) ?? [];
           arr.push(r);
           byProj.set(r.projectId, arr);
@@ -5950,7 +5992,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                   // Teardown commands (and compose downs) may take minutes: they run beside reconcile, and this worktree is
                   // pruned (and its run removed) only once they finished. The guard keeps a later
                   // pass from starting them again meanwhile.
-                  void this.teardowns.teardownThenPrune(stale, proj, () =>
+                  void this.teardowns.teardownThenPrune(this.row(stale.id), proj, () =>
                     existsSync(worktreePath) ? undefined : this.remove(stale.id, { automatic: true }),
                   );
                   return false;

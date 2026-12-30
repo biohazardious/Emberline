@@ -133,6 +133,31 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it('loads a chat only when it opens, its newest part first, and the rest when asked', async () => {
+  const all = Array.from({ length: 60 }, (_, i) => message({ id: i + 1, text: `Answer ${i + 1}.` }));
+  answer({
+    [CHAT]: all,
+    'GET /api/assistant/messages?projectId=p1&last=50': all.slice(-50),
+    'GET /api/assistant': view({ latest: { projectId: 'p1', id: 60 } }),
+  });
+  await show();
+  await waitFor(() => expect(opener()).toBeTruthy());
+  const asked = () =>
+    vi
+      .mocked(api)
+      .mock.calls.map(([url]) => url)
+      .filter((url) => url.includes('/messages'));
+  expect(asked()).toEqual([]);
+  expect(opener()!.getAttribute('data-unread')).toBeNull();
+  await open();
+  await waitFor(() => expect(document.body.textContent).toContain('Answer 60.'));
+  expect(asked()).toEqual(['/api/assistant/messages?projectId=p1&last=50']);
+  expect(document.body.textContent).not.toContain('Answer 10.');
+  await click(getButton('Show earlier messages'));
+  await waitFor(() => expect(document.body.textContent).toContain('Answer 10.'));
+  expect(queryButton('Show earlier messages')).toBeNull();
+});
+
 describe('what it does itself', () => {
   const APP = 'GET /api/projects/p1/preview?app=1';
   const app = (patch: object) => ({

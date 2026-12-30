@@ -37,6 +37,7 @@ import {
   RUN_STATUS_LABELS,
   selectSmallModel,
   type Route,
+  type Run,
   SendAssistantMessageBody,
   type Language,
   StartAssistantProposalBody,
@@ -130,6 +131,8 @@ const ANSWER_TIMEOUT_MS = 10 * 60_000;
 const LOCAL_TIMEOUT_MS = 15 * 60_000;
 /** How often a model may look at something before it answers. */
 const LOOK_ROUNDS = 4;
+/** Beside the ones that go on, this many of the newest runs are looked at for what waits for the person. */
+const RUNS_TOLD_OF = 200;
 /** These end with an app that runs. */
 const RUNS_APP: ReadonlySet<string> = new Set(['run_app', 'run_in_docker']);
 /** An app that was up sooner is seen by the person who waits for it. */
@@ -462,6 +465,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         projectId: assistantMessages.projectId,
         groupId: assistantMessages.groupId,
         id: assistantMessages.id,
+        state: assistantMessages.state,
       })
       .from(assistantMessages)
       // Whoever pressed is in the new project's chat already: that is no news from the old one.
@@ -470,8 +474,12 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       .limit(1)
       .get();
     if (!latest) return assistantView(db, installed, null);
-    const { groupId, ...rest } = latest;
-    return assistantView(db, installed, { ...rest, ...(groupId ? { groupId } : {}) });
+    const { groupId, state, ...rest } = latest;
+    return assistantView(db, installed, {
+      ...rest,
+      ...(groupId ? { groupId } : {}),
+      ...(state === 'thinking' ? { thinking: true } : {}),
+    });
   }
 
   update(patch: UpdateAssistantSettingsBody): AssistantView {
@@ -479,8 +487,10 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return this.view();
   }
 
-  messages(chat: AssistantChatId): AssistantMessage[] {
-    return this.rows(chat).map((row) => this.shown(row));
+  /** `last`: only this many, the newest. */
+  messages(chat: AssistantChatId, last?: number): AssistantMessage[] {
+    const rows = this.rows(chat);
+    return (last ? rows.slice(-last) : rows).map((row) => this.shown(row, rows));
   }
 
   /** Stores the message and answers in the background: the person may close the page meanwhile. */
@@ -1276,10 +1286,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return rows.toReversed().flatMap((row) => knownFiles(row.id, row.files));
   }
 
-  private filesNamed(row: Row, ids: readonly string[] = []): KnownFile[] {
+  /** `rows`: its chat, when that was read already. */
+  private filesNamed(row: Row, ids: readonly string[] = [], rows?: readonly Row[]): KnownFile[] {
     return ids.length === 0
       ? []
-      : this.filesOf(this.rows(chatOf(row))).filter((file) => ids.includes(file.id));
+      : this.filesOf(rows ?? this.rows(chatOf(row))).filter((file) => ids.includes(file.id));
   }
 
   /** The originals, for the agent of a task. */
@@ -1563,6 +1574,9 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     const limit = readAssistantSettings(db).dailyTokenLimit;
     const failures: string[] = [];
     const tried: string[] = [];
+    // The same for each prompt of this answer, also after a look or on another agent.
+    let runsNow: Run[] | undefined;
+    const recentRuns = () => (runsNow ??= this.deps.runs.recent(RUNS_TOLD_OF));
     for (const chosen of routes) {
       // Claude's own default is a large model, so Automatic means its small one there.
       const small = chosen.agent === 'claude' && chosen.model === 'auto';
@@ -1606,7 +1620,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         .filter((f) => fresh.includes(f.id) && f.text === undefined && !f.picture)
         .map((f) => f.name);
       const found: string[] = [];
-      let prompt = await this.promptFor(row, told, scope, contents, unseen);
+      let prompt = await this.promptFor(row, told, scope, contents, unseen, recentRuns);
       let asked: Route = route;
       const read = (output: unknown, guess = false) =>
         readAssistantAnswer(
@@ -1689,7 +1703,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
         // The last question says so: an answer that only wants to look again would tell the person nothing.
         const last =
           round === LOOK_ROUNDS ? ['You have looked often enough: answer now with what you know.'] : [];
-        prompt = await this.promptFor(row, told, scope, contents, unseen, [...found, ...last]);
+        prompt = await this.promptFor(row, told, scope, contents, unseen, recentRuns, [...found, ...last]);
         ({ said, answer, wrongForm } = await ask(prompt));
       }
       if (said.ok && answer?.fix) {
@@ -1775,6 +1789,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     scope: ReturnType<typeof assistantScope>,
     files: readonly FileContent[],
     unseen: readonly string[],
+    recentRuns: () => readonly Run[],
     found: readonly string[] = [],
   ): Promise<string> {
     const { db } = this.deps;
@@ -1800,7 +1815,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       settings: await this.changes.facts(scope, row.projectId),
       unseen,
       found,
-      runs: this.deps.runs.list(),
+      runs: recentRuns(),
       windows: this.deps.windows(),
       languageName: languageName(language),
       mode: readAssistantSettings(db).mode,
@@ -1937,7 +1952,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
     return row;
   }
 
-  private shown(row: Row): AssistantMessage {
+  private shown(row: Row, chat?: readonly Row[]): AssistantMessage {
     const { ticketIds, requestId, requestIds, deploymentId, localOnly: _, createdAt, ...rest } = row;
     const { proposal } = row;
     const requests =
@@ -1959,7 +1974,7 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
             : proposal,
       files: knownFiles(row.id, row.files).map(shownFile),
       unseen: row.unseen ?? [],
-      given: this.filesNamed(row, handedOn(row)).map(shownFile),
+      given: this.filesNamed(row, handedOn(row), chat).map(shownFile),
       aftermath: isOpen && row.proposal?.kind === 'tasks' ? this.aftermath(row.proposal.projectId) : null,
       ...(inGroup.length > 0
         ? { aftermaths: Object.fromEntries(inGroup.map((t) => [t.projectId, this.aftermath(t.projectId)])) }

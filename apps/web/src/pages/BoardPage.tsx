@@ -19,7 +19,7 @@ import { TicketDrawer } from '../components/board/TicketDrawer';
 import { IssueImportDialog } from '../components/IssueImportDialog';
 import { WorktreeConfigBanner } from '../components/ProjectSettingsPanel';
 import { QuotaPanel } from '../components/QuotaPanel';
-import { useRuns, useTickets } from '../hooks/liveData';
+import { useRuns, useTickets, useTicketTexts, useWholeTicket } from '../hooks/liveData';
 import { useOverlayParam } from '../hooks/navigation';
 import { useBoardSelection } from '../hooks/useBoardSelection';
 import { useProject } from '../hooks/useProjects';
@@ -136,7 +136,11 @@ export function BoardPage({ projectId }: { projectId: string }) {
   }, [runs]);
 
   const filterActive = isFiltering(filter);
-  const shown = useMemo(() => filterTickets(tickets ?? [], latestRun, filter), [tickets, latestRun, filter]);
+  const texts = useTicketTexts(projectId, filter.query.trim() !== '');
+  const shown = useMemo(
+    () => filterTickets(tickets ?? [], latestRun, filter, texts),
+    [tickets, latestRun, filter, texts],
+  );
   const allColumns = useMemo(() => byColumn(tickets ?? []), [tickets]);
   const visibleColumns = useMemo(() => byColumn(shown), [shown]);
 
@@ -235,7 +239,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
   };
 
   const canSeed = !ticketsLoading && !ticketsError && (tickets?.length ?? 0) === 0;
-  const open = tickets?.find((x) => x.id === openId);
+  const { ticket: open, error: openError } = useWholeTicket(tickets?.find((x) => x.id === openId));
 
   const ctx: BoardCtx = {
     projectId,
@@ -253,7 +257,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
     updateFilter,
     openImport: () => setImportOpen(true),
     patchTicket: patchLocal,
-    error,
+    error: error ?? (openError ? errorMessage(openError) : undefined),
     setError,
     merging,
     blockedDrop,

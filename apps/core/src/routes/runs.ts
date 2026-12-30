@@ -73,9 +73,11 @@ export function registerRunRoutes(
   reminders: Reminders,
   recheck: (runId: string) => Run,
 ): void {
-  /** Without the prompts, like the run events: they can be long, and a list needs only what the run is about. */
-  app.get('/api/runs', async (): Promise<Run[]> =>
-    runs.list().map((run) => ({ ...run, prompt: isBrowserCheck(run) ? BROWSER_CHECK_TITLE : '' })),
+  /** Without the prompts, like the run events: they can be long, and a list needs only what the run is about. `ids`: only these. */
+  app.get<{ Querystring: { ids?: string } }>('/api/runs', async (request): Promise<Run[]> =>
+    (request.query.ids === undefined ? runs.list() : runs.listOf(request.query.ids.split(','))).map(
+      (run) => ({ ...run, prompt: isBrowserCheck(run) ? BROWSER_CHECK_TITLE : '' }),
+    ),
   );
 
   app.get<{ Params: { id: string } }>('/api/runs/:id', async (request): Promise<RunDetail> =>

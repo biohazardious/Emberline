@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
 import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { ensureSearchIndex } from '../search/index-tables.js';
 import { openSetting, sealSetting } from '../secrets/fields.js';
 import { tellChanged } from '../changes.js';
 import * as schema from './schema.js';
@@ -45,6 +46,7 @@ export function openDb(file: string): OpenedDb {
   const db = drizzle({ client: sqlite, schema });
   if (file !== ':memory:') backupBeforeMigrations(sqlite, file);
   migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  ensureSearchIndex(sqlite);
   return { db, close: () => sqlite.close() };
 }
 
