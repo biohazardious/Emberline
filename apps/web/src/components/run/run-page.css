@@ -533,3 +533,8 @@
     flex: none;
   }
 }
+
+/* In place of the page, which brings its own space at the top. */
+.run-page-error {
+  padding-top: 16px;
+}

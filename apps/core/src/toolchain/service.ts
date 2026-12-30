@@ -457,7 +457,7 @@ export class ToolchainService {
     const busyCli = [...this.state.entries()].find(([, state]) => state.installing);
     if (busyCli)
       throw conflict(
-        `${PROVIDER_REGISTRY[busyCli[0]].label} CLI ${busyCli[1].lastAction ?? 'install'} is still running; wait for it to finish`,
+        `${PROVIDER_REGISTRY[busyCli[0]].label.replace(/ CLI$/, '')} CLI ${busyCli[1].lastAction ?? 'install'} is still running; wait for it to finish`,
       );
     // One in a terminal, which goes on when Emberline restarts.
     const sessions = this.ptyd.status === 'connected' ? (await this.ptyd.get().list()).sessions : [];

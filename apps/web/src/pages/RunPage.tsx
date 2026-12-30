@@ -67,17 +67,23 @@ export function RunPage({
   const run = listed ?? single.data;
   if (run) return <RunView key={run.id} run={run} projectName={projectName(run.projectId)} />;
   if (error !== undefined && !runs)
-    return <ViewErrorBanner label={t('Could not load the run')} error={error} onRetry={refresh} />;
+    return (
+      <div className="run-page-error">
+        <ViewErrorBanner label={t('Could not load the run')} error={error} onRetry={refresh} />
+      </div>
+    );
   if (!runs || single.isPending) return <ViewLoadingState label={t('Loading the run…')} />;
   if (single.error && !(single.error instanceof ApiRequestError && single.error.status === 404))
     return (
-      <ViewErrorBanner
-        label={t('Could not load the run')}
-        error={single.error}
-        onRetry={async () => {
-          await single.refetch();
-        }}
-      />
+      <div className="run-page-error">
+        <ViewErrorBanner
+          label={t('Could not load the run')}
+          error={single.error}
+          onRetry={async () => {
+            await single.refetch();
+          }}
+        />
+      </div>
     );
   return (
     <div className="empty">

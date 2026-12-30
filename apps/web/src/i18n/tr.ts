@@ -5174,18 +5174,18 @@ const tr: Catalog = {
   'Back to progress': 'İlerlemeye dön',
   'Could not load the schedules': 'Zamanlanmış işler yüklenemedi',
   '{key} is being merged. Move this task when that is done.':
-    '{key} birleştiriliyor. Bu görevi o bitince taşı.',
+    '{key} birleştiriliyor. Bu görevi o bitince taşıyın.',
   'Merging {key}…': '{key} birleştiriliyor…',
   'Priority: {level}': 'Öncelik: {level}',
   'Page. Move the mark with the arrow keys, select with Enter.':
-    'Sayfa. İşareti ok tuşlarıyla taşı, Enter ile seç.',
+    'Sayfa. İşareti ok tuşlarıyla taşıyın, Enter ile seçin.',
   'With the keyboard: go to the picture, move the mark with the arrow keys and press Enter.':
-    'Klavyeyle: resme geç, işareti ok tuşlarıyla taşı ve Enter tuşuna bas.',
+    'Klavyeyle: resme geçin, işareti ok tuşlarıyla taşıyın ve Enter tuşuna basın.',
   'Connection lost. Trying again… What you type now is not sent.':
-    'Bağlantı koptu. Tekrar deneniyor… Şimdi yazdıkların gönderilmez.',
+    'Bağlantı koptu. Tekrar deneniyor… Şimdi yazdıklarınız gönderilmez.',
   'Screen reader in terminals': 'Terminallerde ekran okuyucu',
   'Reads out what a terminal shows. On this device, for terminals you open from now on.':
-    'Terminalde görünenleri okur. Yalnızca bu cihazda, bundan sonra açtığın terminaller için geçerlidir.',
+    'Terminalde görünenleri okur. Yalnızca bu cihazda, bundan sonra açtığınız terminaller için geçerlidir.',
   'accessibility read out': 'erişilebilirlik sesli okuma',
   'The full view of the changes could not be loaded. This is a simple one.':
     'Değişikliklerin tam görünümü yüklenemedi. Bu, sade bir görünüm.',
