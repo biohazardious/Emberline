@@ -9,6 +9,7 @@ import { execCommand, type HowToRun, lastWords, withInput } from '../command-exe
 import { inJson, jsonIn } from '../endpoints/local-only.js';
 import { signInFor } from '../sign-ins.js';
 import type { Tokens } from '../usage/claude-usage.js';
+import { noteAnswerCost } from '../usage/answer-costs.js';
 import { noteAnswerTokens } from '../usage/unsaved-answers.js';
 
 /** Codex's tools. Its newest models reach all of them through the code mode host. */
@@ -251,6 +252,9 @@ export async function askInWords(
   if (result.timedOut) return { ok: false, reason: `${name} timed out` };
   const codex = agent === 'codex' ? readCodexEvents(result.stdout) : null;
   if (codex?.used) noteAnswerTokens('codex', codex.used);
+  // A question that failed before it was asked used nothing.
+  if (codex ? codex.used : result.exitCode === 0)
+    noteAnswerCost(agent, question.env, { tokens: codex?.used ?? null, model: question.model });
   const [stderr = '', usage = ''] = result.stderr.split(`\n${USAGE_LINE}\n`);
   const tokens =
     agent === 'copilot'

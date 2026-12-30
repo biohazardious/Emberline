@@ -14,6 +14,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { formatAgentDisplayName } from '../../agentLabel';
 import { api } from '../../api';
+import { pausedAtLimit } from '../../homeGroups';
 import { localUsage, switchedFrom } from '../../localModels';
 import { runPath } from '../../projectPaths';
 import { failedSteps, unreadableText } from '../../runTurns';
@@ -88,8 +89,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
     if (el && following.current && !onlyFailed) el.scrollTop = el.scrollHeight;
   }, [data, onlyFailed]);
 
-  // A pause at the token limit closes the session too.
-  const closed = !run.terminalId && (Boolean(run.endedAt) || run.status.reason === 'token_limit');
+  const closed = !run.terminalId && (Boolean(run.endedAt) || pausedAtLimit(run));
   const detail = useQuery({
     queryKey: ['run-last-screen', run.id, run.stateChangedAt],
     queryFn: () => api<RunDetail>(`/api/runs/${run.id}`),

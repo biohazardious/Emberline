@@ -21,6 +21,8 @@ export interface StatusFacts {
   cause?: RunCause | null;
   /** The open window that blocks the run's lane: a usage limit, or its model server not answering. */
   window: { resumeAt: Date; resetsAt: Date | null; message?: string | null } | null;
+  /** Until when it waits for the monthly cost limit; null when it does not. */
+  costsUntil: Date | null;
   /** The model server the run is for, when every place on it is taken; null for a run in the cloud. */
   serverBusy: string | null;
   /** A person let the agents finish: nothing new starts. */
@@ -41,6 +43,7 @@ export const NO_STATUS_FACTS: StatusFacts = {
   ticketRemoved: false,
   failure: null,
   window: null,
+  costsUntil: null,
   serverBusy: null,
   finishing: false,
   waitsForDisk: false,
@@ -183,6 +186,8 @@ export function computeStatus(run: StatusRun, facts: StatusFacts = NO_STATUS_FAC
   if (facts.finishing && (run.state === 'queued' || run.state === 'rate_limited'))
     return make('waiting', 'finishing');
   if (facts.waitsForDisk) return make('waiting', 'disk');
+  if (facts.costsUntil && (run.state === 'queued' || run.state === 'rate_limited'))
+    return make('waiting', 'cost_limit', { until: facts.costsUntil.toISOString() });
   const until = facts.window ? facts.window.resumeAt.toISOString() : null;
   const limited = () =>
     isLocalModel(run.model)

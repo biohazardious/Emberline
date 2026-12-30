@@ -18,6 +18,7 @@ import { notificationLog, runEvents, runs, scheduledJobs } from '../db/schema.js
 import { badRequest } from '../errors.js';
 import { speakerOf } from '../i18n.js';
 import { providerAdapter } from '../runs/providers.js';
+import type { CostNews } from '../usage/costs.js';
 import { minutesOf, type RunService, WAITING_INPUT_TIMEOUT_MS } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 import type { PresenceRegistry } from './presence.js';
@@ -55,6 +56,7 @@ export interface NotificationMessage {
     | 'release_finished'
     | 'schedule_failed'
     | 'backup_failed'
+    | 'cost_limit'
     | 'quiet_hours_over'
     | 'test';
   title: string;
@@ -195,7 +197,7 @@ export class NotificationService {
     this.held = new HeldPages(db, this.now);
     this.push = new PushDevices(db, { fetch: options.pushFetch, now: this.now });
     if (scheduler) {
-      this.lastWindows = scheduler.state().windows;
+      this.lastWindows = scheduler.state().windows.filter((w) => w.resetSource !== 'cost_limit');
       scheduler.on('state', (state) => {
         void this.onSchedulerState(state);
       });
@@ -355,6 +357,33 @@ export class NotificationService {
       });
     } catch (error) {
       this.log('notification: paging about a backup failed', error);
+    }
+  }
+
+  /** The month's estimated cost came near its limit, or reached it: once each for a month and limit. */
+  notifyCosts({ kind, month, paidUsd, limitUsd }: CostNews): void {
+    try {
+      const cfg = this.getSettings();
+      if (!cfg.onRateLimited || !this.anyone(cfg)) return;
+      const cost = `$${paidUsd.toFixed(2)}`;
+      const limit = `$${limitUsd.toFixed(2)}`;
+      this.send(cfg, {
+        occurrence: `costs:${month}:${limitUsd}:${kind}`,
+        on: 'onRateLimited',
+        message: {
+          event: 'cost_limit',
+          title: kind === 'reached' ? 'Monthly cost limit reached' : 'The monthly cost limit is near',
+          body:
+            kind === 'reached'
+              ? `This month's work on API keys cost about ${cost}, and your limit is ${limit}. That work waits until next month, or until you raise the limit. Everything else goes on.`
+              : `This month's work on API keys cost about ${cost} so far, and your limit is ${limit}.`,
+          priority: kind === 'reached' ? 'high' : 'default',
+          tags: ['warning', 'emberline'],
+          path: '/settings?tab=quota',
+        },
+      });
+    } catch (error) {
+      this.log('notification: paging about the cost limit failed', error);
     }
   }
 
@@ -705,7 +734,8 @@ export class NotificationService {
    */
   private async onSchedulerState(state: SchedulerState): Promise<void> {
     const prev = this.lastWindows;
-    const next = state.windows;
+    // The cost limit has a message of its own (notifyCosts), one for all agents.
+    const next = state.windows.filter((w) => w.resetSource !== 'cost_limit');
     this.lastWindows = next;
     const known = (windows: QuotaWindow[]) => {
       const ids = new Set(windows.map((w) => w.id));

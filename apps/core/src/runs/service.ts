@@ -183,6 +183,7 @@ import {
   type RunEventCompaction,
   storedUsage,
 } from './event-retention.js';
+import { refuseAtCostLimit } from '../usage/cost-hold.js';
 import { BEING_DELETED, badRequest, conflict, HttpError, notFound } from '../errors.js';
 import { writingInstruction } from '../i18n.js';
 import { accountForGitRemote } from '../forge/account-store.js';
@@ -227,6 +228,7 @@ import {
   exitTransition,
   hookTransition,
   isPaused,
+  isPausedForCosts,
   minutesOf,
   openRunStep,
   type RunEventInput,
@@ -490,6 +492,7 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'token_limit_reached',
   // What a person allowed the task so far (usage/token-limit.ts).
   'token_limit_raised',
+  'cost_limit_reached',
   'waiting_input_timeout',
   // previewStatus reads the latest of these.
   'preview_started',
@@ -1438,6 +1441,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * is not at work any more.
    */
   async pauseAtTokenLimit(id: string, pause: TokenLimitPause): Promise<boolean> {
+    return this.pause(id, { type: 'token_limit_reached', state: 'waiting_input', payload: pause });
+  }
+
+  /** The same at the monthly cost limit, only that the scheduler continues the run, or hands it over. */
+  async pauseAtCostLimit(id: string): Promise<boolean> {
+    return this.pause(id, { type: 'cost_limit_reached', state: 'rate_limited' });
+  }
+
+  private async pause(
+    id: string,
+    event: Pick<RunEventInput, 'type' | 'state' | 'payload'>,
+  ): Promise<boolean> {
     return this.sessionLock.run(id, async () => {
       const sessionId = this.row(id).ptydSessionId;
       if (!sessionId || this.ptyd.status !== 'connected') return false;
@@ -1449,9 +1464,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       this.stuckWatch.forget(id);
       this.record(id, {
         source: 'system',
-        type: 'token_limit_reached',
-        state: 'waiting_input',
-        payload: pause,
+        ...event,
         // The closing agent's last hooks (SessionEnd) must not finish the run: they no longer get in.
         patch: { ptydSessionId: null, hookTokenHash: sha256(randomBytes(32).toString('base64url')) },
       });
@@ -2058,6 +2071,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       throw conflict(`this run was handed off to run ${row.handedOffTo.slice(0, 8)}; continue that one`);
     // After those two: a stopped or handed-off run cannot be handed off, so it is not told to.
     refuseRemovedAgent(row);
+    refuseAtCostLimit(this.db, { ...row, model: runModel(row) });
     if (this.settingUp.has(id))
       throw conflict('the worktree is still being set up; the agent starts once setup is done');
     // A pending automatic retry is taken now (by the scheduler or the user's own resume).
@@ -2084,7 +2098,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       if (live) return live;
       row = this.row(id);
     }
-    const paused = isPaused(row);
+    const costPaused = isPausedForCosts(row) && !cutOff;
+    const paused = isPaused(row) || costPaused;
     let mode = PROVIDER_RUNTIME[row.agent as AgentId]?.resumeMode ?? 'session';
     // agy notes a conversation as the folder's latest only when it ends, and a pause cut it off.
     if ((paused || cutOff) && mode === 'continue_latest') mode = 'fresh';
@@ -2121,7 +2136,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     let respawnPrompt = text;
     if (mode === 'fresh') {
       const reason = paused
-        ? 'it was paused at its token limit'
+        ? `it was paused at ${costPaused ? 'the monthly cost limit' : 'its token limit'}`
         : stuck
           ? 'it got stuck'
           : cutOff
@@ -3434,6 +3449,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       await this.points.settled(id);
       const row = this.row(id);
       refuseRemovedAgent(row);
+      // Emberline's own prompts go in: the run is then paused with them, and goes on with them.
+      if (!opts.automatic) refuseAtCostLimit(this.db, { ...row, model: runModel(row) });
       if (!row.ptydSessionId || row.endedAt) throw conflict('the agent session has ended; start a new run');
       if (row.cancelledAt) throw conflict('this run was stopped; start a new run');
       // A one-shot CLI exits after its turn: typed into it, the prompt would be lost with no one told.

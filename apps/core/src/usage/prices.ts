@@ -3,7 +3,7 @@
  * searches and other extras of an account are not in an agent's log. A model that is not listed has
  * no price here, rather than a guessed one.
  */
-import type { Turn } from './claude-usage.js';
+import type { Tokens, Turn } from './claude-usage.js';
 
 /** US dollars per million tokens. */
 interface Rates {
@@ -98,14 +98,24 @@ const baseName = (model: string): string =>
     .replace(/-\d{8}$/, '')
     .replace(/^(gemini-.+)-(?:minimal|low|medium|high|xhigh|max)$/, '$1');
 
-/** US dollars for the turn; null when its model has no known price. */
-export function turnCost({ model, tokens, ts, cacheHour = 0, fast }: Turn): number | null {
+function priceAt(model: string | null, ts: number): Price | null {
   const name = model === null ? '' : baseName(model);
   const listed = Object.hasOwn(PRICES, name) ? PRICES[name] : undefined;
   if (!listed) return null;
-  const price: Price = listed.from && ts >= listed.from.at ? listed.from.price : listed;
+  return listed.from && ts >= listed.from.at ? listed.from.price : listed;
+}
+
+/** US dollars for the turn; null when its model has no known price. */
+export function turnCost({ model, tokens, ts, cacheHour = 0, fast }: Turn): number | null {
+  const price = priceAt(model, ts);
+  if (!price) return null;
   const prompt = tokens.input + tokens.cacheRead + tokens.cacheCreation;
   const rates = price.over && prompt > price.over.tokens ? price.over.rates : price;
+  // Claude's fast mode costs twice the standard rates.
+  return costAt(rates, tokens, cacheHour) * (fast ? 2 : 1);
+}
+
+function costAt(rates: Rates, tokens: Tokens, cacheHour = 0): number {
   const hour = Math.min(cacheHour, tokens.cacheCreation);
   const cost =
     tokens.input * rates.input +
@@ -113,6 +123,14 @@ export function turnCost({ model, tokens, ts, cacheHour = 0, fast }: Turn): numb
     tokens.cacheRead * rates.cacheRead +
     (tokens.cacheCreation - hour) * rates.cacheWrite +
     hour * rates.cacheWriteHour;
-  // Claude's fast mode costs twice the standard rates.
-  return (cost * (fast ? 2 : 1)) / 1e6;
+  return cost / 1e6;
+}
+
+/**
+ * US dollars for several requests known only by their sum, at the rates of short prompts: nothing says
+ * whether one of them was long.
+ */
+export function listCost(model: string, tokens: Tokens, ts: number): number | null {
+  const price = priceAt(model, ts);
+  return price && costAt(price, tokens);
 }

@@ -32,6 +32,8 @@ export const RunStatusReason = z.enum([
   /** The server's disk is almost full; it starts by itself once there is room. */
   'disk',
   'usage_limit',
+  /** The monthly cost limit is reached, and it works on an API key. */
+  'cost_limit',
   'server_away',
   'server_busy',
   'retry',

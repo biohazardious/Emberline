@@ -451,7 +451,14 @@ export function buildAssistantPrompt(
         `- \`${slugOf.get(run.projectId)}\` ${oneLine(run.title ?? 'a run', 120)}: ${run.status.kind === 'ready' ? 'ready to review' : `needs the person (${run.status.reason}${run.status.detail ? `: ${oneLine(run.status.detail, 160)}` : ''})`}`,
     );
   facts.push(`Waits for the person:\n${list(waiting, 'nothing')}`);
-  const limits = input.windows.map((w) => `- ${w.agent}, until ${w.resetsAt ?? 'an unknown time'}`);
+  const limits = input.windows
+    .filter((w) => w.resetSource !== 'cost_limit')
+    .map((w) => `- ${w.agent}, until ${w.resetsAt ?? 'an unknown time'}`);
+  const costs = input.windows.find((w) => w.resetSource === 'cost_limit');
+  if (costs)
+    facts.push(
+      `The person's monthly cost limit is reached: work on an API key waits until ${costs.resetsAt}, or until they raise the limit (setting cost_limit). Agents signed in to a plan go on.`,
+    );
   if (limits.length > 0) facts.push(`Agents at their usage limit:\n${limits.join('\n')}`);
   if (input.workers) facts.push(input.workers);
   if (input.settings) facts.push(input.settings);

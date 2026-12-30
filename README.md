@@ -36,7 +36,7 @@ Emberline runs the real command-line agents (Claude Code, Codex, Antigravity, Gi
 - **Home** lists what needs you, what is ready to review and what runs now, in all projects.
 - **The assistant** turns a request in your own words into tasks, and starts them when you agree. It runs your app, merges, pushes, schedules and changes settings the same way.
 - **Deploy to your own server** over SSH, and get the version from before back when the new one does not start.
-- Each task shows its tokens and, for API keys, an estimated cost. Home shows how much of your limits is used.
+- Each task shows its tokens and, for API keys, an estimated cost. Home shows how much of your limits is used and what the month cost. A monthly limit pauses work on API keys.
 - Notifications reach your browser or phone, with quiet hours. The interface is in English and Turkish.
 
 | The board                                                      | Reviewing a change                                               | On a phone                                                          |

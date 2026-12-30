@@ -4,6 +4,11 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **What a month costs, and a limit on it**, under Settings, Usage limits, and on **Home**. The cost of work on API keys is estimated from the agents' logs and list prices. Work that your plans cover is shown apart, as what it would have cost.
+- **At the monthly limit**, work on API keys waits and goes on by itself in the next month, or as soon as you raise the limit. Agents signed in to a plan and your own models go on. A notification tells you at 80 % and at the limit. Aider and work paid with AI credits report no costs, so the limit does not see them, and the page says so.
+
 ## [0.23.1] - 2026-12-30
 
 ### Fixed

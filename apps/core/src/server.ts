@@ -86,6 +86,7 @@ import { registerReviewRoutes } from './routes/review.js';
 import { registerBuildOutputRoutes } from './routes/build-outputs.js';
 import { registerRunRoutes } from './routes/runs.js';
 import type { probeEndpoint } from './endpoints/probe.js';
+import { registerCostRoutes } from './routes/costs.js';
 import { registerSchedulerRoutes } from './routes/scheduler.js';
 import { registerTerminalRoutes } from './routes/terminals.js';
 import { registerTicketRoutes } from './routes/tickets.js';
@@ -104,6 +105,7 @@ import type { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
 import { type DeployDeps, DeployService } from './deploy/service.js';
 import { UpdateService } from './updates/service.js';
+import { CostService } from './usage/costs.js';
 import { TicketUsageService } from './usage/ticket-usage.js';
 import { keepAnswerTokens } from './usage/unsaved-answers.js';
 import { StepWatch } from './usage/step-watch.js';
@@ -250,6 +252,12 @@ export async function buildServer(
   const tokenLimit = new TokenLimitService(deps.db, deps.runs, ticketUsage, new StepWatch(runnerHome), {
     log: (message, err) => app.log.warn({ err }, message),
   });
+  const costs = new CostService(deps.db, deps.runs, runnerHome, new StepWatch(runnerHome), {
+    timeZone: deps.config.timeZone,
+    changed: () => deps.scheduler.wake(),
+    tell: (news) => notifications.notifyCosts(news),
+    log: (message, err) => app.log.warn({ err }, message),
+  });
   const away = new AwayService(deps.db, () => deps.runs.list());
   deps.runs.on('removed', () => away.runRemoved());
   presence.onActive = () => {
@@ -370,6 +378,7 @@ export async function buildServer(
   notifications.start();
   void ticketUsage.start();
   tokenLimit.start();
+  costs.start();
   nextMessages.start();
   reminders.start();
   review.start();
@@ -431,6 +440,7 @@ export async function buildServer(
     cron.stop();
     notifications.stop();
     tokenLimit.stop();
+    costs.stop();
     nextMessages.stop();
     reminders.stop();
     ticketUsage.stop();
@@ -525,6 +535,7 @@ export async function buildServer(
   );
   registerTicketRoutes(app, deps.db, deps.tickets, ticketUsage, tokenLimit);
   registerSchedulerRoutes(app, deps.scheduler);
+  registerCostRoutes(app, costs);
   registerNotificationRoutes(app, notifications);
   registerForgeRoutes(app, deps.db, forge, prFeedback);
   registerForgeAccountRoutes(app, forge.accounts, deps.db);
@@ -599,6 +610,7 @@ export async function buildServer(
       repository,
       gitPage,
       updates,
+      costs,
       accounts: forge.accounts,
       deploy,
     },

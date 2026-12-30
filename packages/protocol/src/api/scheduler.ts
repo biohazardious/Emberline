@@ -1,8 +1,8 @@
 /** API contracts: quota scheduler. */
 import { z } from 'zod';
 
-/** How the reset time of an exhausted window was determined. */
-export const ResetSource = z.enum(['hook', 'screen', 'probe']);
+/** How the reset time of an exhausted window was determined; `cost_limit`: the monthly cost limit closed the lane. */
+export const ResetSource = z.enum(['hook', 'screen', 'probe', 'cost_limit']);
 export type ResetSource = z.infer<typeof ResetSource>;
 
 export const QuotaWindow = z.object({

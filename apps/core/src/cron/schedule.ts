@@ -161,7 +161,7 @@ export function assertTimeZone(timeZone: string): void {
 }
 
 /** Local wall-clock time of `instantMs` in `timeZone`, as epoch ms of the same fields in UTC. */
-function wallClockMs(instantMs: number, timeZone: string): number {
+export function wallClockMs(instantMs: number, timeZone: string): number {
   const parts: Record<string, number> = {};
   for (const part of formatterFor(timeZone).formatToParts(new Date(instantMs))) {
     if (part.type !== 'literal') parts[part.type] = Number(part.value);
@@ -174,7 +174,7 @@ function wallClockMs(instantMs: number, timeZone: string): number {
  * does not exist (skipped by a daylight-saving jump). DST shifts are far below 3 hours, so the
  * offsets on either side of the wall time cover both the normal and the ambiguous case.
  */
-function wallClockToInstant(wallMs: number, timeZone: string): number | null {
+export function wallClockToInstant(wallMs: number, timeZone: string): number | null {
   const candidates = [wallMs - 3 * 3_600_000, wallMs + 3 * 3_600_000]
     .map((probe) => wallMs - (wallClockMs(probe, timeZone) - probe))
     .filter((instant) => wallClockMs(instant, timeZone) === wallMs);

@@ -4,6 +4,7 @@ import {
   type ClaudeUsageWindow,
   type FactorySettings,
   LOCAL_MODELS_USAGE,
+  type MonthlyCosts,
   PROVIDER_REGISTRY,
   type ProviderTokenTelemetry,
 } from '@emberline/protocol';
@@ -11,6 +12,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { useApi } from '../../hooks/useApi';
 import { dateLocale, t } from '../../i18n';
+import { costText, dollars } from '../../money';
 import { shortResetText } from '../../time';
 import { ProviderMark } from '../ProviderMark';
 import { formatClaudePlanLabel, formatTokensCompact, QuotaMeterBar } from '../quota/QuotaUsageDetails';
@@ -86,6 +88,22 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
       </dd>
     </div>
   );
+}
+
+/** What the month cost on API keys; for someone who only uses plans, what that work was worth. */
+function CostFigure({ costs: { paidUsd, planUsd, limitUsd } }: { costs: MonthlyCosts }) {
+  if (paidUsd > 0 || limitUsd !== null)
+    return (
+      <Figure
+        label={t('Cost this month')}
+        value={costText(paidUsd)}
+        note={
+          limitUsd === null ? t('estimated') : t('estimated, limit {limit}', { limit: dollars(limitUsd) })
+        }
+      />
+    );
+  if (planUsd === 0) return null;
+  return <Figure label={t('Worth this month')} value={costText(planUsd)} note={t('covered by your plans')} />;
 }
 
 /** One column for each day; the one pointed at, focused or tapped is told in words above them. */
@@ -171,6 +189,7 @@ function Limit({ label, window, now }: { label: string; window: ClaudeUsageWindo
 export function UsageCard({ now }: { now: number }) {
   const { data: usage } = useApi<Usage>('/api/factory/claude-usage', 60_000);
   const { data: settings } = useApi<FactorySettings>('/api/factory/settings', false);
+  const { data: costs } = useApi<MonthlyCosts>('/api/costs', 60_000);
   const agents = agentUsage(usage);
   if (agents.length === 0) return null;
 
@@ -218,6 +237,7 @@ export function UsageCard({ now }: { now: number }) {
                 note={timed.name}
               />
             )}
+            {costs && <CostFigure costs={costs} />}
           </dl>
           <WeekChart agents={agents} />
         </div>

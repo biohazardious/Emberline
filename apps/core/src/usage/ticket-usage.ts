@@ -17,7 +17,8 @@ const SETTLE_MS = 3_000;
 type RunRow = typeof runs.$inferSelect;
 type UsageRow = typeof runUsage.$inferSelect;
 
-function billingOf(run: Pick<RunRow, 'agent' | 'model' | 'credential'>): RunBilling {
+/** Who pays for the run. */
+export function billingOf(run: Pick<RunRow, 'agent' | 'model' | 'credential'>): RunBilling {
   if (isLocalModel(run.model)) return 'own_server';
   // Aider has no sign-in of its own, whatever an old row says.
   if (run.agent === 'aider') return 'api_key';

@@ -91,6 +91,10 @@ export function askLabel({ status, attention }: Run): string {
     : t('Fix');
 }
 
+/** Paused at the token or the cost limit, which closed its session. */
+export const pausedAtLimit = ({ status, state }: Run): boolean =>
+  status.reason === 'token_limit' || (status.reason === 'cost_limit' && state !== 'queued');
+
 /** Whether a waiting run can be told to go on now instead of at its time. */
 export const canResumeNow = (run: Run): boolean =>
   run.status.kind === 'waiting' &&

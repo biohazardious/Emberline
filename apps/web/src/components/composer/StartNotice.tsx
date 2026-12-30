@@ -12,7 +12,7 @@ import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
 import { clockTime } from '../../runStatus';
 import './composer.css';
-import { t } from '../../i18n';
+import { dateLocale, t } from '../../i18n';
 
 export interface StartChoice {
   persona: AgentPersona;
@@ -57,6 +57,11 @@ export function startProblemText({ route, problem }: StartCheck, now = Date.now(
         : t('This task will wait. {name} has reached its usage limit and has not said when it resets.', {
             name,
           });
+    case 'cost_limit':
+      return t(
+        'This task will wait until {day}: it would run on an API key, and the monthly cost limit is reached.',
+        { day: new Date(problem.until).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' }) },
+      );
     case 'no_local_model':
       return problem.localOnly
         ? t("This project uses only local models, and none is ready, so this task can't run yet.")
@@ -154,6 +159,11 @@ export function StartNotice({
         {(problem.kind === 'no_local_model' || problem.kind === 'server_away') && (
           <button type="button" className="btn btn-sm" onClick={() => navigate('/settings?tab=local-models')}>
             {t('Local models')}
+          </button>
+        )}
+        {problem.kind === 'cost_limit' && (
+          <button type="button" className="btn btn-sm" onClick={() => navigate('/settings?tab=quota')}>
+            {t('Change the limit')}
           </button>
         )}
         {problem.kind === 'finishing' && (

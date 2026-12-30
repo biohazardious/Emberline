@@ -10,6 +10,7 @@ import {
 } from '@emberline/protocol';
 import { RotateCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
 import { useRuns, useScheduler } from '../hooks/liveData';
 import { TOLD_MS, useApi } from '../hooks/useApi';
@@ -28,7 +29,8 @@ import {
 import './settings/settings-panels.css';
 import { HelpHint } from './ui/HelpHint';
 import { Select } from './ui/Select';
-import { t, tServer } from '../i18n';
+import { settingsPath } from './settings/sections';
+import { t, tServer, tx } from '../i18n';
 
 export { formatClaudePlanLabel, formatTokensCompact };
 
@@ -114,7 +116,9 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   }, [settingsPoll.data, runs, usage]);
 
   if (!scheduler) return null;
-  const windows = scheduler.windows;
+  // The cost limit closes several lanes at once; it is told once.
+  const windows = scheduler.windows.filter((w) => w.resetSource !== 'cost_limit');
+  const atCostLimit = windows.length < scheduler.windows.length;
   const window = windows.length > 0 ? windows[0] : undefined;
 
   const call = async (fn: () => Promise<SchedulerState>) => {
@@ -155,13 +159,21 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   const sevenPct = Math.min(100, Math.max(0, Math.round(usage?.sevenDay?.utilizationPercent ?? 0)));
 
   if (compact) {
-    if (!window) return null;
+    if (!window && !atCostLimit) return null;
     return (
       <section id="quota-panel" className="quota quota-paused quota-compact" aria-label={t('Usage limits')}>
         <div className="quota-main">
           <span className="quota-orb" aria-hidden="true" />
           <div className="quota-text">
-            <strong>{t('Usage limit reached')}</strong>
+            {atCostLimit && (
+              <span>
+                <strong>{t('Monthly cost limit reached')}</strong>{' '}
+                {tx('Work on API keys waits. <a>Change the limit</a>', {
+                  a: <Link href={settingsPath('quota')} />,
+                })}
+              </span>
+            )}
+            {window && <strong>{t('Usage limit reached')}</strong>}
             <QuotaLanes windows={windows} compact />
           </div>
         </div>

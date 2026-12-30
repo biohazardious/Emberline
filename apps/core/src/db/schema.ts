@@ -518,6 +518,32 @@ export const runUsage = sqliteTable(
 );
 
 /**
+ * What the agents cost in each month, from list prices (usage/costs.ts): a row for each run and month,
+ * and one for the answers Emberline asks an agent for without a run. Kept when the run or its project
+ * is deleted: the money is spent.
+ */
+export const costs = sqliteTable(
+  'costs',
+  {
+    /** The run's id, or `answers`. */
+    source: text('source').notNull(),
+    /** YYYY-MM, by core's time zone. */
+    month: text('month').notNull(),
+    agent: text('agent').notNull(),
+    billing: text('billing').$type<RunBilling>().notNull(),
+    /** Also for work a plan covers: what it would have cost. */
+    usd: real('usd').notNull(),
+    /** Some of it has no token counts, or a model without a known price. */
+    unpriced: integer('unpriced', { mode: 'boolean' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.source, t.month, t.agent, t.billing] }),
+    index('costs_month_idx').on(t.month),
+  ],
+);
+
+/**
  * Exhausted usage windows per lane (agent + credential + pool). A window with `resumedAt` null
  * pauses dispatch on its lane until `resumeAt`; timers are derived from these rows, so they
  * survive restarts.

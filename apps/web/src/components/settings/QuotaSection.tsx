@@ -4,6 +4,7 @@ import { useClaudeUsage } from '../../hooks/useSettingsQueries';
 import { QuotaPanel } from '../QuotaPanel';
 import { SectionState } from '../SectionState';
 import { SettingRow } from '../ui/SettingRow';
+import { CostSection } from './CostSection';
 import { SettingsGroup } from './fields';
 import './settings-panels.css';
 import type { SettingsForm } from './useSettingsForm';
@@ -93,6 +94,7 @@ export function QuotaSection({ form }: { form: SettingsForm }) {
   return (
     <>
       <QuotaPanel />
+      <CostSection />
       <LimitPolicy form={form} />
     </>
   );
