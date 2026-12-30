@@ -140,7 +140,11 @@ afterEach(async () => {
 
 const row = (path: string) => document.querySelectorAll<HTMLElement>('.code-tree-row')[rowIndex(path)]!;
 const names = () =>
-  [...document.querySelectorAll('.code-tree-row-name')].map((n) => n.textContent?.trim() ?? '');
+  [...document.querySelectorAll('.code-tree-row-name')].map((n) => {
+    const shown = n.cloneNode(true) as Element;
+    shown.querySelector('.sr-only')?.remove();
+    return shown.textContent?.trim() ?? '';
+  });
 const rowIndex = (name: string) => {
   const at = names().indexOf(name);
   if (at < 0) throw new Error(`no row ${name} in ${names().join(', ')}`);
@@ -203,6 +207,10 @@ describe('picking files', () => {
     expect(pickedNames()).toEqual(['a.md']);
     await click(labelled('Open src'));
     expect(names()).toContain('lib');
+    // A screen reader does not see how far a row is moved in.
+    expect(document.querySelectorAll('.code-tree-row-name')[rowIndex('lib')]!.textContent).toMatch(
+      /lib\s+in the folder src$/,
+    );
     expect(pickedNames()).toEqual(['a.md']);
   });
 

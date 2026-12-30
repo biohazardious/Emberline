@@ -3,7 +3,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { afterSocketClose, signalSignedOut } from '../liveAuth';
 import { sessionProtocols } from '../sessionKey';
 import { terminalReader } from '../terminalReader';
@@ -63,6 +63,8 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
   const containerRef = useRef<HTMLDivElement>(null);
   const sendInputRef = useRef<(data: string) => void>(() => {});
   const pasteRef = useRef<(text: string) => void>(() => {});
+  const wayOutRef = useRef<HTMLParagraphElement>(null);
+  const wayOutId = useId();
   const fitWindowRef = useRef<() => void>(() => {});
   const [state, setState] = useState<ConnectionState>('connecting');
   const [size, setSize] = useState<{ cols: number; rows: number }>();
@@ -83,6 +85,13 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
     term.loadAddon(fit);
     term.loadAddon(new WebLinksAddon());
     term.open(container);
+    // Tab goes to the program, so the keyboard needs another way out.
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.key !== 'Enter' || !e.ctrlKey || !e.shiftKey) return true;
+      e.preventDefault();
+      if (e.type === 'keydown') wayOutRef.current?.focus();
+      return false;
+    });
 
     let ws: WebSocket | undefined;
     let disposed = false;
@@ -266,7 +275,21 @@ export function TerminalView({ terminalId, compact = false, autoFocus = true, wa
           {t('Connecting…')}
         </p>
       )}
-      <div className="term-container" ref={containerRef} role="group" aria-label={t('Terminal')} />
+      <div
+        className="term-container"
+        ref={containerRef}
+        role="group"
+        aria-label={t('Terminal')}
+        aria-describedby={wayOutId}
+      />
+      <p
+        id={wayOutId}
+        ref={wayOutRef}
+        tabIndex={-1}
+        className={compact ? 'sr-only' : 'term-way-out wide-only'}
+      >
+        {t('Tab goes to the program. Ctrl+Shift+Enter leaves the terminal.')}
+      </p>
       {watch && !compact && state === 'live' && size && (
         <div className="term-size">
           <span>{t('{cols} columns, {rows} lines', { cols: size.cols, rows: size.rows })}</span>

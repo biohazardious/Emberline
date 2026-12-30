@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadDraft } from './answer';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { MessageBox } from './components/run/MessageBox';
@@ -43,6 +44,20 @@ describe('a message for the next turn', () => {
     await click(getButton('Send when finished'));
     await settle();
     expect(calls().map(([url]) => url)).toEqual(['/api/runs/r1/next-message', '/api/runs/r1/prompt']);
+  });
+
+  it('keeps what is typed while a message is on its way', async () => {
+    let arrived = () => {};
+    vi.mocked(api).mockReturnValueOnce(new Promise<void>((resolve) => (arrived = resolve)));
+    await renderDom(createElement(MessageBox, { run: working, onTask: false }));
+    await typeInto(document.querySelector('textarea')!, 'add B');
+    await click(getButton('Send'));
+    await typeInto(document.querySelector('textarea')!, 'add B\nand C');
+    arrived();
+    await settle();
+    expect(calls()[0]?.[2]).toEqual({ text: 'add B' });
+    expect(document.querySelector('textarea')!.value).toBe('and C');
+    expect(loadDraft('r1')).toBe('and C');
   });
 
   it('can be changed and taken back, and says why it was not sent', async () => {

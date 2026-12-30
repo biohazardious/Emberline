@@ -954,7 +954,6 @@ const tr: Catalog = {
   'Loading workspace metadata…': 'Çalışma alanı bilgileri yükleniyor…',
   'Could not load project workspace': 'Projenin çalışma alanı yüklenemedi',
   'Download archive': 'Arşivi indir',
-  'Export workspace as .tar.gz': 'Çalışma alanını .tar.gz olarak dışa aktar',
   'Workspace path: {workspacePath}': 'Çalışma alanı yolu: {workspacePath}',
   'No workspace path available': 'Çalışma alanı yolu yok',
   'Workspace target': 'Çalışma alanı hedefi',
@@ -1496,8 +1495,30 @@ const tr: Catalog = {
   'Run QA check': 'QA kontrolü çalıştır',
   'Start an agent that tests the app, and watch it here':
     'Uygulamayı test eden bir ajan başlatır; burada izlersiniz',
-  'Take screenshot': 'Ekran görüntüsü al',
-  'Refresh viewport frame now': 'Görüntüyü şimdi yenile',
+  'Renew the secret? The old one stops working at once, and every service that uses it must get the new one.':
+    'Gizli anahtar yenilensin mi? Eskisi hemen çalışmaz olur ve onu kullanan her hizmete yenisi verilmelidir.',
+  'Turn off the web address? Services that call it can no longer start this job. Turning it on again makes a new secret.':
+    'Web adresi kapatılsın mı? Onu çağıran hizmetler bu işi artık başlatamaz. Yeniden açmak yeni bir gizli anahtar oluşturur.',
+  'Loading the question…': 'Soru yükleniyor…',
+  'What the agent asks could not be loaded. Its terminal shows it.':
+    'Ajanın sorduğu şey yüklenemedi. Terminalinde görülebilir.',
+  'The files of the version chosen here, as .tar.gz': 'Burada seçili sürümün dosyaları, .tar.gz olarak',
+  'Tab goes to the program. Ctrl+Shift+Enter leaves the terminal.':
+    'Tab tuşu programa gider. Ctrl+Shift+Enter terminalden çıkar.',
+  'Nightly test and lint maintenance': 'Gecelik test ve lint bakımı',
+  'Weekly security and dependency audit': 'Haftalık güvenlik ve bağımlılık denetimi',
+  'Run the test suite and linter. If any tests or lint checks fail, investigate the root cause and commit a minimal fix.':
+    'Testleri ve lint denetimini çalıştır. Başarısız olan varsa asıl nedenini bul ve küçük bir düzeltmeyi commit et.',
+  'Audit project dependencies and recent changes for security vulnerabilities or outdated packages, and summarize findings.':
+    'Projenin bağımlılıklarını ve son değişiklikleri güvenlik açıkları ve eskimiş paketler için incele, bulduklarını özetle.',
+  'Replace the name, time and instructions you typed with this template?':
+    'Yazdığınız ad, saat ve talimatların yerine bu şablon konsun mu?',
+  'in the folder {folder}': '{folder} klasöründe',
+  'Refresh the picture': 'Görüntüyü yenile',
+  'Fix a browser console error': 'Bir tarayıcı konsol hatasını düzelt',
+  'The live browser reported this on {page}:': 'Canlı tarayıcı {page} sayfasında şunu bildirdi:',
+  "Find and fix the cause, then run the project's build.":
+    'Nedenini bulup düzelt, sonra projenin derlemesini çalıştır.',
   'Download screenshot': 'Ekran görüntüsünü indir',
   'Hide console': 'Konsolu gizle',
   'Show console ({consoleCount})': 'Konsolu göster ({consoleCount})',

@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { projects } from './db/schema.js';
+import { projects, runs } from './db/schema.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 let t: TestApp;
@@ -35,6 +36,49 @@ describe('project file download', () => {
     expect(res.headers['content-disposition']).toContain(
       `filename*=UTF-8''${encodeURIComponent('çıktı-🚀.txt')}`,
     );
+  });
+});
+
+describe('the archive', () => {
+  it('holds the files of the version that was chosen', async () => {
+    const dir = path.join(t.dir, 'p1');
+    const worktree = path.join(t.dir, '.worktrees', 'p1', 'r1');
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(worktree, { recursive: true });
+    t.db
+      .insert(projects)
+      .values({ id: 'p1', name: 'p1', slug: 'p1', path: dir, createdAt: new Date() })
+      .run();
+    t.db
+      .insert(runs)
+      .values({
+        id: 'r1',
+        projectId: 'p1',
+        agent: 'claude',
+        state: 'done',
+        worktreePath: worktree,
+        hookTokenHash: 'x',
+        createdAt: new Date(),
+        stateChangedAt: new Date(),
+      })
+      .run();
+    writeFileSync(path.join(dir, 'main.txt'), 'main');
+    writeFileSync(path.join(worktree, 'agent.txt'), 'agent');
+    const names = async (query: string) => {
+      const res = await t.app.inject({
+        method: 'GET',
+        url: `/api/projects/p1/export.tar.gz${query}`,
+        headers: { cookie },
+      });
+      expect(res.statusCode).toBe(200);
+      const list = execFileSync('tar', ['-tzf', '-'], { input: res.rawPayload }).toString();
+      return [String(res.headers['content-disposition']), list] as const;
+    };
+    expect(await names('')).toEqual([expect.stringContaining('p1.tar.gz'), './\n./main.txt\n']);
+    expect(await names('?targetId=r1')).toEqual([
+      expect.stringContaining('p1-r1.tar.gz'),
+      './\n./agent.txt\n',
+    ]);
   });
 });
 

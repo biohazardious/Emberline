@@ -21,9 +21,12 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type Dispatch,
+  type SetStateAction,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
+import { leftAfterSend } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { onOpenAssistantChat } from '../../assistantChat';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
@@ -476,7 +479,7 @@ function Chat({
   searching: boolean;
   stopSearching: () => void;
   draft: string;
-  setDraft: (text: string) => void;
+  setDraft: Dispatch<SetStateAction<string>>;
   files: ChatFiles;
   setMessages: (
     next: AssistantMessage[] | ((before: AssistantMessage[] | undefined) => AssistantMessage[] | undefined),
@@ -535,7 +538,8 @@ function Chat({
 
   const send = async (text: string) => {
     const own = text === draft;
-    const attached = own && files.files.length > 0;
+    const sentFiles = own ? files.files : [];
+    const attached = sentFiles.length > 0;
     if (busy || thinking || !(text.trim() || attached)) return;
     setBusy(true);
     setError(undefined);
@@ -551,8 +555,8 @@ function Chat({
         }),
       );
       if (own) {
-        setDraft('');
-        files.clear();
+        setDraft((now) => leftAfterSend(text, now));
+        for (const file of sentFiles) files.remove(file.id);
       }
     } catch (e) {
       setError(errorMessage(e));

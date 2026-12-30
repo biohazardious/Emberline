@@ -466,6 +466,10 @@ export type BrowserAgentAction = z.infer<typeof BrowserAgentAction>;
 /** The browser daemon's answer when another project's Auto-Interact keeps this one from starting or stopping it. */
 export const PLAYTEST_HELD_MESSAGE = 'Auto-Interact is running for another project.';
 
+/** A size of the live browser's page. */
+export const BrowserDevice = z.enum(['desktop', 'tablet', 'mobile']);
+export type BrowserDevice = z.infer<typeof BrowserDevice>;
+
 export const BrowserViewportSnapshot = z.object({
   available: z.boolean(),
   source: z.enum(['cdp_live', 'x11', 'headless_browser', 'none']),
@@ -518,6 +522,8 @@ export const BrowserViewportSnapshot = z.object({
    * older than this action.
    */
   picked: BrowserPickedElement.nullable().optional(),
+  /** The size the shown page was given; absent when it is the usual one. */
+  device: BrowserDevice.optional().catch(undefined),
   imageDataUrl: z.string().nullable(),
   capturedAt: z.string(),
   message: z.string().nullable(),
@@ -550,7 +556,10 @@ export const BrowserActionBody = z.object({
     'follow_agent',
     // Describes the element at x and y without clicking it.
     'inspect',
+    // Gives the project's own page the size of `device`.
+    'resize',
   ]),
+  device: BrowserDevice.optional(),
   url: z.string().optional(),
   tabId: z.string().optional(),
   /** A click's or an inspected element's place, in pixels of the screenshot. */

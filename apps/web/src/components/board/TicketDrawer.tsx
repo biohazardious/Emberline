@@ -46,6 +46,7 @@ export function TicketDrawer({
   onMove,
   onStep,
   place,
+  moveError,
   onDiscard,
 }: {
   ticket: Ticket;
@@ -60,6 +61,8 @@ export function TicketDrawer({
   /** One place up (-1) or down (1) in its column. */
   onStep: (by: -1 | 1) => void;
   place: { first: boolean; last: boolean };
+  /** Why the last move from here failed. */
+  moveError?: string | undefined;
   /** Moves the ticket to Done without merging its branch. */
   onDiscard: () => Promise<void>;
 }) {
@@ -332,9 +335,9 @@ export function TicketDrawer({
           </section>
         )}
 
-        {error && (
+        {(error ?? moveError) && (
           <p className="form-error" role="alert">
-            {error}
+            {error ?? moveError}
           </p>
         )}
       </aside>

@@ -91,6 +91,10 @@ export function clearDraft(runId: string): void {
   saveDraft(runId, '');
 }
 
+/** What stays in a box whose text was sent: only what was typed while it was on its way. */
+export const leftAfterSend = (sent: string, now: string): string =>
+  now === sent ? '' : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now;
+
 const ANSWERABLE: ReadonlySet<RunAttentionReason> = new Set(['question', 'permission', 'held', 'blocked']);
 
 /**

@@ -91,6 +91,8 @@ export function BoardPage({ projectId }: { projectId: string }) {
 
   const [importOpen, setImportOpen] = useState(false);
   const [error, setError] = useState<string>();
+  /** The task that was moved from its open details: what went wrong shows there. */
+  const [movedInDrawer, setMovedInDrawer] = useState<string>();
   const [blockedDrop, setBlockedDrop] = useState<BoardCtx['blockedDrop']>();
   const [leftFilesDrop, setLeftFilesDrop] = useState<BoardCtx['leftFilesDrop']>();
   const [missingDrop, setMissingDrop] = useState<{ ticket: Ticket; target: DropTarget; why: Unmergeable }>();
@@ -298,6 +300,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
           run={latestRun.get(open.id)}
           onClose={() => {
             setArmedStart(undefined);
+            setMovedInDrawer(undefined);
             closeTicket();
           }}
           onChanged={patchLocal}
@@ -306,18 +309,21 @@ export function BoardPage({ projectId }: { projectId: string }) {
             if (status === open.status) return;
             // What a merge answers shows on the board, behind this.
             if (status === 'done') closeTicket();
+            setMovedInDrawer(open.id);
             void move(open, { status, beforeId: status === 'done' ? topOfDone() : null });
           }}
           onStep={(by) => {
             const column = allColumns.get(open.status) ?? [];
             const at = column.findIndex((x) => x.id === open.id);
             const before = column[by < 0 ? at - 1 : at + 2];
+            setMovedInDrawer(open.id);
             void move(open, { status: open.status, beforeId: before?.id ?? null });
           }}
           place={{
             first: allColumns.get(open.status)?.[0]?.id === open.id,
             last: allColumns.get(open.status)?.at(-1)?.id === open.id,
           }}
+          moveError={movedInDrawer === open.id ? error : undefined}
           onDiscard={async () => {
             closeTicket();
             await move(open, { status: 'done', beforeId: topOfDone() }, { skipMerge: true });

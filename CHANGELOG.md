@@ -7,6 +7,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Changed
 
 - An analysis writes up to 25 findings for each topic. It stopped at 15, so that some were only seen once others were fixed. It is told that this is a limit and no goal: a short or empty list is fine.
+- **The live browser's phone and tablet sizes** lay the page out as such a device does. They only made the picture smaller.
+- **Download archive** on the Code page gives the files of the version that is selected there. It always gave those of main.
 
 ### Fixed
 
@@ -24,6 +26,16 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - File names with letters such as ş, ü and é are shown and found as they are.
 - A message about a usage limit that did not get through is sent again, like the others.
 - The estimate of the usage of a long run counts all its steps, not only the last 200.
+- **Renew secret** and **Turn off** for the web address of a schedule ask first, as they cut off every service that uses it.
+- What you type while a message to an agent or the assistant is being sent stays in the field.
+- A move from the open details of a task that fails says so there. The message only showed on the board behind them.
+- Ctrl+Shift+Enter leaves a terminal with the keyboard, and a line below it says so.
+- Escape leaves the full screen of the live browser, and Tab stays in it meanwhile.
+- A template for a schedule asks before it replaces what you typed.
+- While the question of an agent loads, the page says that. It said that the agent did not say what it needs.
+- **Download screenshot** in the live browser saves a file, and **Take screenshot**, which kept nothing, is called **Refresh the picture**. **Open terminal** there opens the terminal.
+- A screen reader hears that a file was saved on the Code page, and in which folder a file of the list is.
+- The templates for schedules and the task that fixes a console error are in the language of the interface.
 
 ## [0.24.2] - 2026-12-30
 

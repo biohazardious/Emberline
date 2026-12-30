@@ -531,6 +531,12 @@ export function CodeExplorerTree({
                 {filterText.trim() && entry.path !== entry.name && (
                   <span className="muted"> {folderOf(entry.path)}</span>
                 )}
+                {!filterText.trim() && entry.path !== entry.name && (
+                  <span className="sr-only">
+                    {' '}
+                    {t('in the folder {folder}', { folder: folderOf(entry.path) })}
+                  </span>
+                )}
               </button>
               {!isDir && (
                 <span className="muted mono code-tree-row-size">{formatBytes(entry.sizeBytes)}</span>

@@ -32,6 +32,9 @@ export function JobHookDialog({
       setBusy(false);
     }
   };
+  const ask = (question: string, then: () => void) => {
+    if (window.confirm(question)) then();
+  };
   const issue = () =>
     void send(async () => {
       const issued = await api<JobHookSecret>(`/api/cron/${job.id}/hook`, 'POST');
@@ -98,10 +101,34 @@ export function JobHookDialog({
               : t('No call was accepted yet.')}
           </p>
           <div className="modal-actions">
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={issue}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              onClick={() =>
+                ask(
+                  t(
+                    'Renew the secret? The old one stops working at once, and every service that uses it must get the new one.',
+                  ),
+                  issue,
+                )
+              }
+            >
               {t('Renew secret')}
             </button>
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={turnOff}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              onClick={() =>
+                ask(
+                  t(
+                    'Turn off the web address? Services that call it can no longer start this job. Turning it on again makes a new secret.',
+                  ),
+                  turnOff,
+                )
+              }
+            >
               {t('Turn off')}
             </button>
           </div>

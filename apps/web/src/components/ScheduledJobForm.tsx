@@ -19,19 +19,23 @@ import { AgentModelFields } from './composer/AgentModelFields';
 const PRESETS = [
   {
     label: t('Use nightly check'),
-    name: 'Nightly test and lint maintenance',
+    name: t('Nightly test and lint maintenance'),
     cronExpr: '0 2 * * *',
-    prompt:
+    prompt: t(
       'Run the test suite and linter. If any tests or lint checks fail, investigate the root cause and commit a minimal fix.',
+    ),
   },
   {
     label: t('Use weekly audit'),
-    name: 'Weekly security and dependency audit',
+    name: t('Weekly security and dependency audit'),
     cronExpr: '0 4 * * 1',
-    prompt:
+    prompt: t(
       'Audit project dependencies and recent changes for security vulnerabilities or outdated packages, and summarize findings.',
+    ),
   },
 ];
+
+const DEFAULT_CRON = '0 2 * * *';
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -61,7 +65,7 @@ export function ScheduledJobForm({
     projectId: job?.projectId ?? projects[0]?.id ?? '',
     name: job?.name ?? '',
     onSchedule: job?.onSchedule ?? true,
-    cronExpr: job?.cronExpr ?? '0 2 * * *',
+    cronExpr: job?.cronExpr ?? DEFAULT_CRON,
     timeZone: job?.timeZone ?? browserTimeZone(),
     prompt: job?.prompt ?? '',
     agent: (job?.agent ?? undefined) as AgentId | undefined,
@@ -86,6 +90,10 @@ export function ScheduledJobForm({
   } = form.values;
   const [preview, setPreview] = useState<{ runs: string[]; error: string | null }>({ runs: [], error: null });
   const [saving, setSaving] = useState(false);
+  /** What a template would replace is the person's own, and not another template's. */
+  const typed =
+    Boolean(name.trim() || prompt.trim() || cronExpr !== DEFAULT_CRON) &&
+    !PRESETS.some((p) => p.name === name && p.prompt === prompt && p.cronExpr === cronExpr);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -128,7 +136,7 @@ export function ScheduledJobForm({
     try {
       const saved = job
         ? await api<ScheduledJob>(`/api/cron/${job.id}`, 'PATCH', body)
-        : await api<ScheduledJob>('/api/cron', 'POST', { cronExpr: '0 2 * * *', ...body, projectId });
+        : await api<ScheduledJob>('/api/cron', 'POST', { cronExpr: DEFAULT_CRON, ...body, projectId });
       form.forget();
       onSaved(saved);
     } catch (err) {
@@ -148,8 +156,12 @@ export function ScheduledJobForm({
               type="button"
               className="btn btn-sm btn-ghost"
               onClick={() => {
-                const { name, cronExpr, prompt } = preset;
-                form.set({ name, cronExpr, prompt });
+                if (
+                  typed &&
+                  !window.confirm(t('Replace the name, time and instructions you typed with this template?'))
+                )
+                  return;
+                form.set({ name: preset.name, cronExpr: preset.cronExpr, prompt: preset.prompt });
               }}
             >
               {preset.label}

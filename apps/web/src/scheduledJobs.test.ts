@@ -174,11 +174,38 @@ describe('Project settings → Schedules', () => {
 
     await click(getButton('Web address', page));
     expect(dialog()!.textContent).not.toContain(SECRET);
+    // Each cuts off the services that use it, so each asks first.
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await click(getButton('Renew secret', dialog()!));
+    await click(getButton('Turn off', dialog()!));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(sent).toHaveLength(1);
+    confirm.mockReturnValue(true);
     await click(getButton('Renew secret', dialog()!));
     await waitFor(() => expect(dialog()!.textContent).toContain(SECRET));
     await click(getButton('Turn off', dialog()!));
     await waitFor(() => expect(getButton('Turn on', dialog()!)).toBeTruthy());
     expect(sent.map((s) => s.route)).toEqual(['secret', 'secret', 'off']);
+    confirm.mockRestore();
+  });
+
+  it('a template replaces what a person typed only after a yes, and another template at once', async () => {
+    const page = await open();
+    await click(getButton('Add schedule', page));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const prompt = () => page.querySelector('textarea')!.value;
+    await click(getButton('Use nightly check', page));
+    await click(getButton('Use weekly audit', page));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(prompt()).toContain('Audit');
+    await typeInto(page.querySelector('textarea')!, 'My own words.');
+    await click(getButton('Use nightly check', page));
+    expect(prompt()).toBe('My own words.');
+    confirm.mockReturnValue(true);
+    await click(getButton('Use nightly check', page));
+    expect(prompt()).toContain('Run the test suite');
+    confirm.mockRestore();
+    await click(getButton('Cancel', page));
   });
 
   it('adds a job without a schedule and leads to its web address', async () => {
