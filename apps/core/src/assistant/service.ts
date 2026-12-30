@@ -38,6 +38,7 @@ import {
   selectSmallModel,
   type Route,
   SendAssistantMessageBody,
+  type Language,
   StartAssistantProposalBody,
   staysInChat,
   type UpdateAssistantSettingsBody,
@@ -82,6 +83,8 @@ import {
   shownFile,
   type StoredFile,
 } from './files.js';
+import { inAnotherLanguage, namesALanguage } from './language.js';
+import { tasksOf, translationPrompt, withTranslation } from './translate.js';
 import {
   ANSWER_SCHEMA,
   type AssistantAnswer,
@@ -1714,6 +1717,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
                 refused: answer.refused ?? INVENTED_ADDRESS.refused,
               };
       }
+      if (answer && this.strays(answer, told) && mayAskAgain()) {
+        const text = translationPrompt(answer, languageName(this.language()));
+        const translated = await this.askRoute(asked, waiting, text, [], small && asked === route);
+        if (translated.ok) answer = withTranslation(answer, translated.output, prompt) ?? answer;
+      }
       if (!answer) {
         failures.push(said.ok ? `${name} did not answer in the form asked for` : said.reason);
         continue;
@@ -1729,6 +1737,20 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       return { ...rest, by: name, unseen, readFiles, localOnly };
     }
     throw conflict(`No answer came: ${[...new Set(failures)].join('; ')}.`);
+  }
+
+  private language(): Language {
+    return getFactorySettings(this.deps.db).language;
+  }
+
+  /** Whether the person would read something in a language they did not choose. */
+  private strays(answer: AssistantAnswer, told: readonly Pick<Row, 'role' | 'text'>[]): boolean {
+    const said = told.filter((m) => m.role === 'person').map((m) => m.text);
+    if (said.some(namesALanguage)) return false;
+    const tasks = tasksOf(answer).map((task) => `${task.title}\n${task.body}`);
+    return [answer.reply, tasks.join('\n')].some((text) =>
+      inAnotherLanguage(text, this.language(), said.at(-1) ?? ''),
+    );
   }
 
   /** The messages a model is told of, the person's question last. */

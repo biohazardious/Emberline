@@ -1091,6 +1091,8 @@ describe('the chat', () => {
       const last = asked().slice(asked().lastIndexOf('\n# '));
       expect(last).toContain('# Which language to write');
       expect(last).toContain('in Türkçe: the person reads Emberline in it');
+      expect(last).toContain('too short to show another language, so it is Türkçe');
+      expect(last).toMatch(/Yanıtın tamamını Türkçe yaz/);
     }
     // The rules above it name no other language to follow.
     expect(asked()).not.toContain('language of their last message');

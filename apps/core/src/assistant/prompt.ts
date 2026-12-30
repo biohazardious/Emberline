@@ -33,6 +33,7 @@ import { specialistLines } from '../factory/orchestration.js';
 import { effectiveFactorySettings } from '../factory/settings.js';
 import { TARGET_SYSTEM_RULES } from '../factory/target-system.js';
 import { getGroup } from '../project-groups/store.js';
+import { languageName } from '../i18n.js';
 import { slugify } from '../routes/projects.js';
 import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
@@ -43,6 +44,7 @@ import { actionRules, APP_ACTIONS, DraftAction, DraftLook, LOOKS } from './actio
 import { CHANGE_KINDS, type Changes, DraftChange } from './changes.js';
 import type { FileContent } from './files.js';
 import { groupOfNewProject, newProjectsOf, projectsNamed } from './grouping.js';
+import { tooShortForALanguage } from './language.js';
 import { ALL_PROJECTS, type AssistantScope, leftOutText, ownGroup } from './scope.js';
 import type { Workers } from './workers.js';
 
@@ -378,13 +380,30 @@ const EARLIER = `# Your earlier messages
 
 They can be from before Emberline was updated. Where they say that you cannot do something that the rules above allow, such as creating a project, running the app or looking into a file, they are wrong: do it now. Where they say that you do not know the address of an app, or show another one than you know now, they are wrong too. The card is not in your words: it comes only from the fields, so when "reply" speaks of a new project or a task, "new_project" and "tasks" are filled in with it, and when it says what you do yourself, "actions" is.`;
 
+/** Said in the language itself: a small model goes on in the language it read last. */
+const IN_ITS_OWN_WORDS: Readonly<Record<string, string>> = {
+  [languageName('en')]: 'Write the whole answer in English, every sentence and every point of a list.',
+  [languageName('tr')]:
+    'Yanıtın tamamını Türkçe yaz: her cümleyi, listelerdeki her maddeyi ve görev başlıklarını.',
+};
+
 /**
  * The very last part: told only to follow the person's last message, a model answered a short one in
- * the language of the project or of its own earlier words, and then stayed in it.
+ * the language of the project or of its own earlier words, and then stayed in it. After a short one
+ * the rule therefore has no exception to weigh but the wish for a language.
  */
-const languagePart = (languageName: string): string => `# Which language to write
+function languagePart(language: string, last: string): string {
+  const short = tooShortForALanguage(last);
+  return [
+    `# Which language to write
 
-Write "reply", and "title", "body" and "description" of what you propose, in ${languageName}: the person reads Emberline in it. Only when the person's last message is itself clearly written in another language, in whole sentences of their own, write in that one instead. A short or mixed message, names, technical words, and text or errors they pasted do not count: then it is ${languageName}. Nor does the language of the project, its tasks, files and agents, of anything you looked at, or of your own earlier messages: when those are in another language, do not go on in it. When the person asks for a certain language for these texts, use that one. This is about what the person reads here; the language the app or its code is to have stands in "body" when they say one.`;
+Write "reply", and "title", "body" and "description" of what you propose, in ${language}: the person reads Emberline in it. The language of the project, its tasks, files and agents, and of anything you looked at, changes nothing about that. Where your own earlier messages are in another language, that was a mistake: do not go on in it, and do not mix the two. When the person asks for a certain language for these texts, use that one. This is about what the person reads here; the language the app or its code is to have stands in "body" when they say one.`,
+    short
+      ? `The person's last message is too short to show another language, so it is ${language}.`
+      : `Only when the person's last message is itself clearly written in another language, in whole sentences of their own, write in that one instead. A mixed message, names, technical words, and text or errors they pasted do not count: then it is ${language}.`,
+    ...(short && IN_ITS_OWN_WORDS[language] ? [IN_ITS_OWN_WORDS[language]] : []),
+  ].join('\n\n');
+}
 
 export function buildAssistantPrompt(
   db: Db,
@@ -516,7 +535,7 @@ export function buildAssistantPrompt(
     ...(input.found?.length ? [foundPart(input.found)] : []),
     ...(scope.group ? [groupPart(scope.group.name)] : []),
     ...(MODES[input.mode ?? 'plan'] ? [MODES[input.mode ?? 'plan']] : []),
-    languagePart(input.languageName),
+    languagePart(input.languageName, input.history.at(-1)?.text ?? ''),
   ].join('\n\n');
   const passwords = scope.projects.flatMap((p) => projectPasswords(db, p.id));
   return maskSecrets(passwordMask(passwords)(prompt), knownSecrets(db));

@@ -19,6 +19,7 @@ import {
   type ScheduledJob,
 } from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { updateFactorySettings } from './factory/settings.js';
 import { appPath } from './assistant/actions.js';
 import { appFixTask } from './assistant/app-fix.js';
 import { appService } from './assistant/in-docker.js';
@@ -226,6 +227,37 @@ describe('what the assistant does itself', () => {
     answers({ actions });
     expect(await say()).toMatchObject({ proposal: null, refused: expect.any(String) });
     expect(asked(2)).toContain('Your answer could not be used');
+  });
+
+  it('has an answer in a language nobody chose translated, with its card', async () => {
+    updateFactorySettings(h.t.db, { language: 'tr' });
+    const saying = (reply: string, title: string, body: string) => ({
+      reply,
+      tasks: [{ id: 'a', kind: 'task', project: 'shop-web', persona: 'coder', title, body, after: [] }],
+    });
+    const german = saying(
+      'Ich lege eine Aufgabe an, die für das Projekt Tests schreibt und ausführt.',
+      'Tests schreiben',
+      'Schreibe Tests für das Projekt und führe sie aus.',
+    );
+    const turkish = saying('Test yazan bir görev açıyorum.', 'Testler ekle', 'Testler yaz ve çalıştır.');
+    const card = { kind: 'tasks', tasks: [{ title: 'Testler ekle' }] };
+    answers(german, turkish);
+    expect(await say(shop, 'testler için görev')).toMatchObject({ text: turkish.reply, proposal: card });
+    expect(asked(2)).toContain('Translate the texts in this JSON into Türkçe');
+    expect(asked(2)).not.toContain('# The chat so far');
+    // One that lost a task says less than the first.
+    answers(german, { reply: turkish.reply, tasks: [] });
+    expect(await say(shop, 'testler için görev')).toMatchObject({
+      text: german.reply,
+      proposal: { kind: 'tasks' },
+    });
+    // Written to in German, or asked for it, it may answer in German.
+    answers(german, turkish);
+    const message = 'Bitte lege eine Aufgabe für die Tests an und starte sie nicht.';
+    expect((await say(shop, message)).text).toBe(german.reply);
+    answers(german, turkish);
+    expect((await say(shop, 'auf Deutsch bitte')).text).toBe(german.reply);
   });
 
   it('asks which project when two have a task with the same key', async () => {
