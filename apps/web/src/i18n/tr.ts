@@ -5347,6 +5347,24 @@ const tr: Catalog = {
     'Önem sırasına da koyar, yanlış alarmları ayırır.',
   'It reads every result, which uses tokens: several hundred thousand in a large project.':
     'Her sonucu okur, bu da token harcar: büyük bir projede birkaç yüz bin.',
+  'Enter what is missing': 'Eksik değeri gir',
+  'Name of the variable': 'Değişkenin adı',
+  Value: 'Değer',
+  'The file says: {text}': 'Dosyada yazan: {text}',
+  'Create a random value': 'Rastgele değer üret',
+  'Emberline keeps it encrypted, outside Git, and gives it to the containers of the preview. You cannot see it here again. Agents can reach those containers, so use values made for testing.':
+    "Emberline bunu şifreli ve Git'in dışında saklar, önizlemenin konteynerlerine verir. Burada bir daha göremezsiniz. Ajanlar o konteynerlere erişebilir, bu yüzden test için hazırlanmış değerler kullanın.",
+  'Values for the containers': 'Konteynerler için değerler',
+  'Add a value': 'Değer ekle',
+  'The containers cannot start yet: the project asks for a value that nobody has entered.':
+    'Konteynerler henüz başlayamıyor: proje, kimsenin girmediği bir değer istiyor.',
+  'The containers cannot start yet: the project asks for {n} values that nobody has entered.':
+    'Konteynerler henüz başlayamıyor: proje, kimsenin girmediği {n} değer istiyor.',
+  'Passwords, tokens and other values that the compose file asks for and that do not belong in Git.':
+    "Compose dosyasının istediği ve Git'e girmemesi gereken parolalar, token'lar ve diğer değerler.",
+  Saved: 'Kaydedildi',
+  'Replace the value of {name}': '{name} değerini değiştir',
+  'Remove the value of {name}': '{name} değerini kaldır',
 };
 
 export default tr;

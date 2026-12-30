@@ -4,6 +4,7 @@
  */
 import {
   CONTAINER_PREVIEW_CODES,
+  type ComposeValuesResponse,
   type ContainerPreviewChoice,
   type ContainerPreviewDiffResponse,
   type ContainerPreviewOptionsResponse,
@@ -22,6 +23,7 @@ import { isMap, isScalar, isSeq, parseDocument, type YAMLSeq } from 'yaml';
 import type { Db } from '../db/index.js';
 import type { ComposeConfigReader } from '../docker/compose-config.js';
 import { findHeadComposeFile } from '../docker/compose-config.js';
+import { composeValuesEnv, savedComposeValues } from '../docker/compose-values.js';
 import type { DockerEngine } from '../docker/engine.js';
 import { conflict, HttpError } from '../errors.js';
 import { unifiedDiff } from './diff.js';
@@ -96,11 +98,40 @@ async function optionsWithStatus(
       status,
     };
   }
-  const read = await deps.reader.read(project.id, project.path, head.entry);
+  const read = await deps.reader.read(
+    project.id,
+    project.path,
+    head.entry,
+    composeValuesEnv(deps.db, project.id),
+  );
   const options: ContainerPreviewOptionsResponse = read.ok
     ? { available: true, reason: null, file, services: read.services, commandPreview }
-    : { available: false, reason: read.reason, file, services: [], commandPreview };
+    : {
+        available: false,
+        reason: read.reason,
+        file,
+        services: [],
+        commandPreview,
+        ...(read.missing ? { needsValues: true } : {}),
+      };
   return { options, status };
+}
+
+/**
+ * The values entered for the compose file, and those it still requires. Also once the preview is set up:
+ * a later commit can ask for another one.
+ */
+export async function composeValuesStatus(
+  deps: ContainerPreviewDeps,
+  project: { id: string; path: string },
+): Promise<ComposeValuesResponse> {
+  const saved = savedComposeValues(deps.db, project.id);
+  await deps.docker.ready();
+  const head = deps.docker.status.available ? await findHeadComposeFile(project.path) : null;
+  if (head?.kind !== 'present') return { file: null, saved, missing: [] };
+  const values = composeValuesEnv(deps.db, project.id);
+  const read = await deps.reader.read(project.id, project.path, head.entry, values);
+  return { file: head.entry.file, saved, missing: read.ok ? [] : (read.missing ?? []) };
 }
 
 export const CONTAINER_PREVIEW_CHANGED_TEXT =

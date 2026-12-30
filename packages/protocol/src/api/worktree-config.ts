@@ -268,6 +268,8 @@ export const ContainerPreviewOptionsResponse = z.object({
   file: ComposeFileName.nullable(),
   services: z.array(ContainerPreviewService),
   commandPreview: z.boolean(),
+  /** The file only waits for values: Project settings asks for them instead of showing this box. */
+  needsValues: z.boolean().optional(),
 });
 export type ContainerPreviewOptionsResponse = z.infer<typeof ContainerPreviewOptionsResponse>;
 

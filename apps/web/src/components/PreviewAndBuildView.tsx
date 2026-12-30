@@ -37,6 +37,7 @@ import {
   readHintDismissed,
   writeHintDismissed,
 } from '../containerPreviewSetup';
+import { composeValuesPath } from '../composeValues';
 import { useApi } from '../hooks/useApi';
 import { projectPath } from '../projectPaths';
 import { DEMO_IFRAME_SANDBOX } from '../sandbox';
@@ -210,6 +211,7 @@ function ContainerPreview({
   const [reloading, setReloading] = useState(false);
   const badge = previewBadge(status);
   const problem = previewProblem(status);
+  const valuesPath = problem && composeValuesPath(projectId, status.error);
   const active = status.status === 'running' || status.status === 'starting';
   const unavailable = 'unavailable' in status ? status.unavailable : undefined;
   const frameMode = status.url ? previewFrameMode(window.location.protocol, status.url) : null;
@@ -345,6 +347,11 @@ function ContainerPreview({
             <strong>{problem.title}:</strong> {problem.detail}
           </div>
           {problem.hint && <div className="container-preview-hint">{problem.hint}</div>}
+          {valuesPath && (
+            <Link className="btn btn-sm container-preview-alone" href={valuesPath}>
+              {t('Enter what is missing')}
+            </Link>
+          )}
           {status.logs && (
             <details>
               <summary>

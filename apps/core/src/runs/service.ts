@@ -119,6 +119,7 @@ import {
   runComposePreview,
   settlesWithin,
 } from '../docker/compose-preview.js';
+import { composeValuesEnv } from '../docker/compose-values.js';
 import {
   composeProjectName,
   DOCKER_PROMPT_PARAGRAPH,
@@ -5010,6 +5011,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       engineHost: engineHostName(this.config.dockerHost ?? ''),
       env,
       urls,
+      values: composeValuesEnv(this.db, row.projectId),
       limits: this.config.previewLimits,
       memory: service.compose.memory,
     };

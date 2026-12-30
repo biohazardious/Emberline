@@ -125,6 +125,10 @@ const tr: Catalog = {
   '{file} has no services.': '{file} hiç servis içermiyor.',
   "{file} fixes names that every worktree's preview would share: {list}. Remove them so compose names each stack after its own project ({project}).":
     "{file}, her worktree önizlemesinin paylaşacağı sabit adlar kullanıyor: {list}. Compose'un her projeyi kendi adıyla ({project}) adlandırması için bunları kaldırın.",
+  '{file} needs a value for {name}.': '{file} dosyası {name} için bir değer istiyor.',
+  '{file} needs values for {names}.': '{file} dosyası şunlar için değer istiyor: {names}.',
+  'A project can have up to {max} values for its containers.':
+    'Bir projenin konteynerleri için en fazla {max} değer olabilir.',
   'docker compose config failed ({reason})': 'docker compose config başarısız ({reason})',
   '"{service}" is not a service in {file}': '"{service}", {file} içinde bir servis değil',
   'memory names "{name}", which is not a service in {file}':

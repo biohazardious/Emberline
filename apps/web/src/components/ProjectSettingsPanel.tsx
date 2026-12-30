@@ -12,6 +12,7 @@ import {
 } from '../projectSettingsSections';
 import { BudgetPanel } from './BudgetPanel';
 import { ContainerPreviewBox } from './ContainerPreviewBox';
+import { ComposeValuesSection } from './projectSettings/ComposeValuesSection';
 import './project-settings-ux.css';
 import { LocalOnlySection } from './projectSettings/LocalOnlySection';
 import { PrFeedbackSection } from './projectSettings/PrFeedbackSection';
@@ -106,6 +107,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
   preview: (project) => (
     <>
       <ContainerPreviewBox project={project} />
+      <ComposeValuesSection project={project} />
       <TestAccountsSection project={project} />
     </>
   ),

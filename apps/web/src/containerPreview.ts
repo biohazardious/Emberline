@@ -29,7 +29,7 @@ export const PREVIEW_WAIT_MS = 125_000;
 export const PREVIEW_POLL_MS = 2_000;
 
 /** Core's prefix of a main preview whose refresh after a merge failed (it is then down). */
-const REFRESH_FAILED = 'the refresh after a merge failed: ';
+export const REFRESH_FAILED = 'the refresh after a merge failed: ';
 
 /**
  * The view a target opens with: its container preview when the approved worktree.yml previews a

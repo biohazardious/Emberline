@@ -2,7 +2,7 @@
  * Starting and watching a compose preview: every step runs the Docker CLI (or curl) in the ops container
  * through command-exec, with the engine's client variables. RunService records the outcome.
  */
-import type { ComposePreviewLimits } from '@emberline/protocol';
+import { type ComposePreviewLimits, missingComposeValuesText } from '@emberline/protocol';
 import { dockerCommand, execCommand, type ExecResult, RUNNER_BIN, systemCommand } from '../command-exec.js';
 import { clipText, stripControlChars } from '../text/control-chars.js';
 import {
@@ -27,6 +27,7 @@ import {
   reclaimArgs,
 } from './compose.js';
 import { inspectComposeStack } from './compose-isolation.js';
+import { composeValuesMask, missingComposeValues } from './compose-values.js';
 
 export interface ComposePreviewTiming {
   /** `up -d --build`: builds can take minutes. */
@@ -75,6 +76,8 @@ export interface ComposePreviewTarget {
   env: Record<string, string>;
   /** Addresses of other projects, for the compose file and for every service. */
   urls?: Record<string, string>;
+  /** What a person entered for the variables of the compose file (compose-values.ts). */
+  values?: Record<string, string>;
   /** Caps on every container of the stack (config.previewLimits). */
   limits: ComposePreviewLimits;
   /** Memory in MB for single services of the stack, from the approved worktree.yml. */
@@ -94,15 +97,29 @@ export type ComposePreviewOutcome =
 export async function runComposePreview(
   target: ComposePreviewTarget,
   timing: ComposePreviewTiming,
-  control: {
-    execId: string;
-    cancelled: () => boolean;
-    /** Another free port for the preview (never `taken`), recorded as the preview's port. */
-    reallocate: (taken: ReadonlySet<number>) => Promise<number>;
-  },
+  control: ComposePreviewControl,
+): Promise<ComposePreviewOutcome> {
+  const outcome = await startComposeStack(target, timing, control);
+  if (outcome.ok || outcome.cancelled) return outcome;
+  // Compose and the app can print a value: it stays out of what is stored and shown.
+  const mask = composeValuesMask(target.values ?? {});
+  return { ...outcome, error: mask(outcome.error), logs: outcome.logs && mask(outcome.logs) };
+}
+
+interface ComposePreviewControl {
+  execId: string;
+  cancelled: () => boolean;
+  /** Another free port for the preview (never `taken`), recorded as the preview's port. */
+  reallocate: (taken: ReadonlySet<number>) => Promise<number>;
+}
+
+async function startComposeStack(
+  target: ComposePreviewTarget,
+  timing: ComposePreviewTiming,
+  control: ComposePreviewControl,
 ): Promise<ComposePreviewOutcome> {
   const { project, file, service } = target;
-  const env = { ...target.env, ...target.urls };
+  const env = { ...target.values, ...target.env, ...target.urls };
   const listed = await run(
     composeStackConfigArgs(project, file),
     target.worktreePath,
@@ -111,6 +128,16 @@ export async function runComposePreview(
     { maxOutputBytes: STACK_CONFIG_MAX_BYTES },
   );
   if (control.cancelled()) return { ok: false, cancelled: true };
+  const missing = listed.ok ? [] : missingComposeValues(listed.result?.stderr ?? '');
+  if (missing.length > 0)
+    return {
+      ok: false,
+      error: missingComposeValuesText(
+        file,
+        missing.map((m) => m.name),
+      ),
+      logs: null,
+    };
   if (!listed.ok)
     return { ok: false, error: `docker compose config failed (${listed.how})`, logs: listed.output };
   if (listed.result!.truncated)
