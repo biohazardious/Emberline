@@ -353,6 +353,8 @@ export const WorkspaceFileContentResponse = z.object({
   content: z.string(),
   binary: z.boolean(),
   sizeBytes: z.number().int().nonnegative(),
+  /** Stands for what the file holds; a save sends it back. Missing for a file that is not shown as text. */
+  version: z.string().optional(),
 });
 export type WorkspaceFileContentResponse = z.infer<typeof WorkspaceFileContentResponse>;
 
@@ -360,12 +362,17 @@ export const WriteWorkspaceFileBody = z.object({
   targetId: z.string().default('main'),
   path: z.string().trim().min(1).max(1024),
   content: z.string().max(2_000_000),
+  /** What the text was made from: the save is refused when the file holds something else by now. */
+  version: z.string().max(128).optional(),
 });
 export type WriteWorkspaceFileBody = z.input<typeof WriteWorkspaceFileBody>;
 
 const WorkspacePath = z.string().min(1).max(1024);
 /** As many entries as the explorer lists at most. */
 const WorkspacePaths = z.array(WorkspacePath).min(1).max(2500);
+
+/** Why a save of a file was refused: something else is in it than the person saw, or it is gone. */
+export const FILE_CHANGED_CODES = { changed: 'file_changed', gone: 'file_gone' } as const;
 
 /** What the explorer does with files and folders, besides writing a file's content. */
 export const WorkspaceFileOperation = z.discriminatedUnion('action', [
@@ -417,12 +424,16 @@ export type UploadWorkspaceFileItem = z.infer<typeof UploadWorkspaceFileItem>;
 export const UploadWorkspaceFilesBody = z.object({
   targetId: z.string().default('main'),
   files: z.array(UploadWorkspaceFileItem).min(1).max(50),
+  /** For names that are taken. `ask` uploads nothing and answers with them. */
+  onConflict: z.enum(['ask', 'replace', 'keep_both']).default('ask'),
 });
 export type UploadWorkspaceFilesBody = z.input<typeof UploadWorkspaceFilesBody>;
 
 export const UploadWorkspaceFilesResponse = z.object({
   targetId: z.string(),
   uploadedPaths: z.array(z.string()),
+  /** The names that are taken: nothing was uploaded. */
+  conflicts: z.array(z.string()),
 });
 export type UploadWorkspaceFilesResponse = z.infer<typeof UploadWorkspaceFilesResponse>;
 

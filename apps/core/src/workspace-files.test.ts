@@ -159,6 +159,47 @@ describe('workspace file explorer containment', () => {
     expect(readFileSync(path.join(outside, 'app.ts'), 'utf8')).toBe('not yours');
   });
 
+  it('saves over a file only while it is as the person saw it', async () => {
+    const file = path.join(root, 'src', 'app.ts');
+    const { version } = await readWorkspaceFileContent(root, 'main', 'src/app.ts');
+    writeFileSync(file, 'from an agent, and longer than before\n');
+    const save = (content: string, seen?: string) =>
+      writeWorkspaceFileContent(root, 'main', 'src/app.ts', content, seen);
+    await expect(save('mine\n', version)).rejects.toMatchObject({ statusCode: 409, code: 'file_changed' });
+    expect(readFileSync(file, 'utf8')).toBe('from an agent, and longer than before\n');
+    const seen = await readWorkspaceFileContent(root, 'main', 'src/app.ts');
+    const saved = await save('mine\n', seen.version);
+    expect(readFileSync(file, 'utf8')).toBe('mine\n');
+    // What it answers goes with the next save.
+    await save('mine again\n', saved.version);
+    rmSync(path.join(root, 'src'), { recursive: true });
+    await expect(save('mine\n', saved.version)).rejects.toMatchObject({ code: 'file_gone' });
+    expect(existsSync(path.join(root, 'src'))).toBe(false);
+    await save('mine\n');
+    expect(readFileSync(file, 'utf8')).toBe('mine\n');
+  });
+
+  it('uploads over a file only when told to', async () => {
+    const item = (rel: string, text: string) => ({
+      path: rel,
+      dataBase64: Buffer.from(text).toString('base64'),
+    });
+    const files = [item('src/new.ts', 'new'), item('src/app.ts', 'other')];
+    const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8');
+    expect(await uploadWorkspaceFiles(root, 'main', files)).toEqual({
+      targetId: 'main',
+      uploadedPaths: [],
+      conflicts: ['src/app.ts'],
+    });
+    expect(existsSync(path.join(root, 'src/new.ts'))).toBe(false);
+    const both = await uploadWorkspaceFiles(root, 'main', files, 'keep_both');
+    expect(both.uploadedPaths).toEqual(['src/new.ts', 'src/app-copy.ts']);
+    expect([read('src/app.ts'), read('src/app-copy.ts')]).toEqual(['export {};\n', 'other']);
+    const over = await uploadWorkspaceFiles(root, 'main', files, 'replace');
+    expect(over.uploadedPaths).toEqual(['src/new.ts', 'src/app.ts']);
+    expect(read('src/app.ts')).toBe('other');
+  });
+
   it('saving over a file keeps the file itself and leaves none of its old text', async () => {
     const file = path.join(root, 'src', 'app.ts');
     chmodSync(file, 0o755);

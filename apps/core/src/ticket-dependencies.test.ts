@@ -14,7 +14,11 @@ import { CONFLICT_ATTEMPT_CAP, TicketService } from './tickets/service.js';
 
 /** A critic verdict for the next pipelines to get instead of running the real critic (null: the real one). */
 const critic = vi.hoisted(() => ({
-  result: null as null | { verdict: 'PASS' | 'NEEDS_FIX'; followUpPrompt: string | null },
+  result: null as null | {
+    verdict: 'PASS' | 'NEEDS_FIX';
+    followUpPrompt: string | null;
+    reviewFailed?: string;
+  },
   calls: 0,
   /** The next call never answers (core goes down meanwhile). */
   hang: false,
@@ -1588,6 +1592,45 @@ describe('factory chain robustness', () => {
     expect(await statusOf(a.id)).toBe('review');
     expect(await eventTypes(run)).not.toContain('merged_to_main');
     await settle(project.id);
+  });
+
+  it('a review that failed is no review: tried again, then held for a person, who can have it tried again', async () => {
+    await api('PATCH', '/api/factory/settings', { crossProviderCritic: true });
+    critic.result = { verdict: 'PASS', followUpPrompt: null, reviewFailed: 'antigravity timed out' };
+    const service = t.tickets as unknown as { checkRetryDelaysMs: number[] };
+    const delays = service.checkRetryDelaysMs;
+    service.checkRetryDelaysMs = [50];
+    try {
+      const project = await createProject();
+      const a = await createTicket(project.id, { title: 'A', status: 'ready' });
+      const passes = trackPipelines();
+      await t.tickets.dispatchNextReadyTicket(project.id);
+      const run = runsFor(a.id)[0] as Run;
+      await finish(run);
+      await expect.poll(() => passes.length, { timeout: 10_000 }).toBe(2);
+      await Promise.all(passes);
+      expect(critic.calls).toBe(2);
+      expect(await noteOf(run, 'critic_blocked')).toEqual([
+        { unread: true, reason: 'antigravity timed out', autoFix: false },
+      ]);
+      expect(await eventTypes(run)).not.toContain('critic_reviewed');
+      expect(await eventTypes(run)).not.toContain('merged_to_main');
+      expect(await statusOf(a.id)).toBe('review');
+      expect(t.runs.getRun(run.id).attention).toMatchObject({
+        reason: 'held',
+        detail: 'The review by another agent failed',
+      });
+
+      critic.result = { verdict: 'PASS', followUpPrompt: null };
+      t.tickets.recheck(run.id);
+      await expect.poll(() => passes.length, { timeout: 10_000 }).toBe(3);
+      await Promise.all(passes);
+      expect(await eventTypes(run)).toContain('merged_to_main');
+      expect(await statusOf(a.id)).toBe('done');
+      await settle(project.id);
+    } finally {
+      service.checkRetryDelaysMs = delays;
+    }
   });
 
   it('a request longer than 64 KB goes out whole, and its hold keeps the first 64 KB, marked as cut', async () => {

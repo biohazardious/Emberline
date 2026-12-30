@@ -670,12 +670,14 @@ export async function serveWorkspaceDemoAsset(params: {
     }
   }
 
-  // The lexical check above does not see symlinks; resolve them and stay inside the demo root.
-  const realRoot = await realpath(demoRootDir).catch(() => null);
-  const realTarget = await realpath(targetFile).catch(() => null);
-  if (!realRoot || !realTarget || (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep))) {
-    return notFound;
-  }
+  // The lexical check above does not see symlinks; resolve them and stay inside the demo root, which
+  // may itself be a link the agent made: it has to lead to a place in the workspace.
+  const [realWorkspace, realRoot, realTarget] = await Promise.all(
+    [workspacePath, demoRootDir, targetFile].map((place) => realpath(place).catch(() => null)),
+  );
+  if (!realWorkspace || !realRoot || !realTarget) return notFound;
+  const within = (root: string, place: string) => place === root || place.startsWith(root + path.sep);
+  if (!within(realWorkspace, realRoot) || !within(realRoot, realTarget)) return notFound;
   targetFile = realTarget;
   // A link put there since the check above is refused: the agent owns this folder.
   const opened = await openVerifiedFile(realTarget, realTarget).catch(() => null);

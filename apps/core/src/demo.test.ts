@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { CreateProjectResponse } from '@emberline/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -66,6 +66,22 @@ describe('live demo isolation', () => {
     });
     expect(res.statusCode).toBe(302);
     expect(String(res.headers.location)).toMatch(/\/assets\/app\.js$/);
+  });
+
+  it('serves nothing from outside the project when its build folder is a link', async () => {
+    const base = await demoBase();
+    const outside = path.join(path.dirname(projectPath), 'other');
+    mkdirSync(outside);
+    writeFileSync(path.join(outside, 'index.html'), 'other project');
+    writeFileSync(path.join(outside, 'data.json'), '{}');
+    renameSync(path.join(projectPath, 'dist'), path.join(projectPath, 'out'));
+    symlinkSync(outside, path.join(projectPath, 'dist'));
+    for (const file of ['', 'index.html', 'data.json'])
+      expect((await t.app.inject({ url: `${base}${file}` })).statusCode, file).toBe(404);
+    // One that stays in the project works.
+    rmSync(path.join(projectPath, 'dist'));
+    symlinkSync('out', path.join(projectPath, 'dist'));
+    expect((await t.app.inject({ url: `${base}assets/app.js` })).statusCode).toBe(200);
   });
 
   it('rejects tampered and expired tokens', async () => {

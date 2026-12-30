@@ -1175,6 +1175,8 @@ const tr: Catalog = {
   'The changes could not be checked for secrets': 'Değişikliklerde gizli bilgi aranamadı',
   'the changes are too large or could not be read, so nobody looked for secrets in them; look through them before you merge':
     'değişiklikler çok büyük ya da okunamadı, bu yüzden içlerinde gizli bilgi aranamadı; birleştirmeden önce gözden geçirin',
+  'Nothing was committed or pushed: the changes are too large or could not be read, so nobody looked for secrets in them. This check can be switched off in the settings.':
+    'Hiçbir şey kaydedilmedi ya da gönderilmedi: değişiklikler çok büyük ya da okunamadı, bu yüzden içlerinde gizli bilgi aranamadı. Bu denetim ayarlardan kapatılabilir.',
   'The changes are too large or could not be read, so they were not checked.':
     'Değişiklikler çok büyük ya da okunamadı, bu yüzden denetlenmedi.',
   'Secret found in the diff': 'Farkta gizli bilgi bulundu',
@@ -1418,6 +1420,12 @@ const tr: Catalog = {
     'Ajandan {mainBranch} dalını birleştirip {n} çakışmayı çözmesini isteyin.',
   'Ask the agent to merge {mainBranch} and resolve {n} conflicts.':
     'Ajandan {mainBranch} dalını birleştirip {n} çakışmayı çözmesini isteyin.',
+  'the review by another agent did not come about: {reason}':
+    'başka bir ajanın incelemesi yapılamadı: {reason}',
+  'the review by another agent did not come about': 'başka bir ajanın incelemesi yapılamadı',
+  'The review by another agent failed': 'Başka bir ajanın incelemesi başarısız oldu',
+  '{path} was changed since you opened it.': '{path} siz açtıktan sonra değişti.',
+  '{path} was deleted since you opened it.': '{path} siz açtıktan sonra silindi.',
   'the checks could not run: {last}': 'kontroller çalıştırılamadı: {last}',
   'the checks failed: {last}': 'kontroller başarısız oldu: {last}',
   '{n} blocking review comment is open': '{n} engelleyici inceleme yorumu açık',

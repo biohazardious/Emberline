@@ -2,6 +2,8 @@ import { NARROW, useMediaQuery } from '../hooks/mediaQuery';
 import { useOverlayParam } from '../hooks/navigation';
 import { useScrollTurns } from '../hooks/scrollTurns';
 import type {
+  UploadWorkspaceFileItem,
+  UploadWorkspaceFilesBody,
   UploadWorkspaceFilesResponse,
   WorkspaceFileContentResponse,
   WorkspaceFileEntry,
@@ -9,9 +11,9 @@ import type {
   WorkspaceFileOperationResponse,
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
-import { isWorktreeYmlPath } from '@emberline/protocol';
+import { FILE_CHANGED_CODES, isWorktreeYmlPath } from '@emberline/protocol';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, errorMessage } from '../api';
+import { api, ApiRequestError, errorMessage } from '../api';
 import { CloseDialog } from '../components/codeExplorer/CloseDialog';
 import { CodeExplorerStage } from '../components/codeExplorer/CodeExplorerStage';
 import { ColumnResizer } from '../components/ui/ColumnResizer';
@@ -20,6 +22,7 @@ import { foldersOf, rankFiles, readCodeMemory, writeCodeMemory } from '../codeMe
 import { useNewTask } from '../newTask';
 import { CodeExplorerToolbar } from '../components/codeExplorer/CodeExplorerToolbar';
 import { CodeExplorerTree, FILE_SEARCH_ID } from '../components/codeExplorer/CodeExplorerTree';
+import { OutdatedDialog, UploadDialog } from '../components/codeExplorer/ConflictDialogs';
 import { type FileDialog, FileDialogs } from '../components/codeExplorer/FileDialogs';
 import { type FileChanges, fileName, folderOf, pathAfter, topmost } from '../fileSelection';
 import { type OpenTab, readFileAsBase64 } from '../components/codeExplorer/fileTypes';
@@ -96,6 +99,10 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickedPaths, setPicked] = useState<ReadonlySet<string> | null>(null);
+  /** A file that could not be saved, as it is another one than was opened. */
+  const [outdated, setOutdated] = useState<{ path: string; gone: boolean } | null>(null);
+  /** An upload whose names are taken: asked about first. */
+  const [waiting, setWaiting] = useState<{ files: UploadWorkspaceFileItem[]; taken: string[] } | null>(null);
   /** Files to close of which some have unsaved changes: asked about first. */
   const [closing, setClosing] = useState<string[] | null>(null);
   const [dialog, setDialog] = useState<FileDialog | null>(null);
@@ -123,6 +130,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
                   unloaded: false,
                   binary: res.binary,
                   sizeBytes: res.sizeBytes,
+                  version: res.version,
                   error: undefined,
                 }
               : t,
@@ -246,14 +254,19 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   useEffect(() => keepCodeDrafts(projectId, targetId, tabs), [projectId, targetId, tabs]);
 
   const saveTab = useCallback(
-    async ({ path, content }: OpenTab) => {
+    async ({ path, content, version }: OpenTab, overwrite = false) => {
       const res = await api<WorkspaceFileContentResponse>(`/api/projects/${projectId}/files/content`, 'PUT', {
         targetId,
         path,
         content,
+        ...(overwrite || !version ? {} : { version }),
       });
       const saved = (all: OpenTab[]) =>
-        all.map((t) => (t.path === path ? { ...t, savedContent: res.content, sizeBytes: res.sizeBytes } : t));
+        all.map((t) =>
+          t.path === path
+            ? { ...t, savedContent: res.content, sizeBytes: res.sizeBytes, version: res.version }
+            : t,
+        );
       setTabs(saved);
       // Also when another page was opened before the answer came.
       keepCodeDrafts(projectId, targetId, saved(readCodeDrafts(projectId, targetId)));
@@ -261,21 +274,33 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     [projectId, targetId],
   );
 
+  const saveOne = useCallback(
+    async (tab: OpenTab, overwrite = false) => {
+      setSaving(true);
+      setError(null);
+      setStatusMessage(null);
+      try {
+        await saveTab(tab, overwrite);
+        setStatusMessage(t('Saved {path}', { path: tab.path }));
+        await fileList.refresh();
+      } catch (err) {
+        const code = err instanceof ApiRequestError ? err.code : null;
+        if (code === FILE_CHANGED_CODES.changed || code === FILE_CHANGED_CODES.gone)
+          setOutdated({ path: tab.path, gone: code === FILE_CHANGED_CODES.gone });
+        else setError(errorMessage(err));
+      } finally {
+        setSaving(false);
+      }
+    },
+    [saveTab, fileList],
+  );
+
   const saveActiveFile = useCallback(async () => {
-    if (!activeTab || activeTab.binary || isWorktreeYmlPath(activeTab.path)) return;
-    setSaving(true);
-    setError(null);
-    setStatusMessage(null);
-    try {
-      await saveTab(activeTab);
-      setStatusMessage(t('Saved {path}', { path: activeTab.path }));
-      await fileList.refresh();
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }, [activeTab, saveTab, fileList]);
+    // Until it has loaded, the text shown is not the file's.
+    if (!activeTab || activeTab.loading || saving || !isDirty(activeTab)) return;
+    if (isWorktreeYmlPath(activeTab.path)) return;
+    await saveOne(activeTab);
+  }, [activeTab, saving, saveOne]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -288,33 +313,19 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [saveActiveFile]);
 
-  const handleUploadFiles = useCallback(
-    async (fileItems: FileList | File[]) => {
-      const list = Array.from(fileItems);
-      if (list.length === 0) return;
+  const upload = useCallback(
+    async (files: UploadWorkspaceFileItem[], onConflict: UploadWorkspaceFilesBody['onConflict']) => {
       setUploading(true);
       setError(null);
       setStatusMessage(null);
       try {
-        const cleanPrefix = uploadTargetDir
-          .trim()
-          .replace(/\\/g, '/')
-          .replace(/^\/+|\/+$/g, '');
-        const payloadFiles = await Promise.all(
-          list.map(async (file) => {
-            const dataBase64 = await readFileAsBase64(file);
-            const relName = file.name.replace(/\\/g, '/').replace(/^\/+/, '');
-            return {
-              path: cleanPrefix ? `${cleanPrefix}/${relName}` : relName,
-              dataBase64,
-            };
-          }),
-        );
         const res = await api<UploadWorkspaceFilesResponse>(
           `/api/projects/${projectId}/files/upload`,
           'POST',
-          { targetId, files: payloadFiles },
+          { targetId, files, onConflict },
         );
+        if (res.conflicts.length > 0) return setWaiting({ files, taken: res.conflicts });
+        setWaiting(null);
         setStatusMessage(
           t('Uploaded {count} file(s): {uploadedPaths}', {
             count: res.uploadedPaths.length,
@@ -328,12 +339,41 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           await openFile(firstUploaded, true);
         }
       } catch (err) {
+        setWaiting(null);
         setError(errorMessage(err));
       } finally {
         setUploading(false);
       }
     },
-    [projectId, targetId, uploadTargetDir, fileList, openFile],
+    [projectId, targetId, fileList, openFile],
+  );
+
+  const handleUploadFiles = useCallback(
+    async (fileItems: FileList | File[]) => {
+      const list = Array.from(fileItems);
+      if (list.length === 0) return;
+      const cleanPrefix = uploadTargetDir
+        .trim()
+        .replace(/\\/g, '/')
+        .replace(/^\/+|\/+$/g, '');
+      setUploading(true);
+      let files: UploadWorkspaceFileItem[];
+      try {
+        files = await Promise.all(
+          list.map(async (file) => {
+            const dataBase64 = await readFileAsBase64(file);
+            const relName = file.name.replace(/\\/g, '/').replace(/^\/+/, '');
+            return { path: cleanPrefix ? `${cleanPrefix}/${relName}` : relName, dataBase64 };
+          }),
+        );
+      } catch (err) {
+        setError(errorMessage(err));
+        setUploading(false);
+        return;
+      }
+      await upload(files, 'ask');
+    },
+    [uploadTargetDir, upload],
   );
 
   const showNext = (tab: OpenTab | undefined) => {
@@ -510,6 +550,8 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           setActivePath(null);
           setPicked(null);
           setNotice(null);
+          setOutdated(null);
+          setWaiting(null);
           closedAll.current = false;
         }}
         projectRuns={projectRuns}
@@ -621,6 +663,34 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
             setClosing(null);
           }}
           onCancel={() => setClosing(null)}
+        />
+      )}
+      {outdated && (
+        <OutdatedDialog
+          path={outdated.path}
+          gone={outdated.gone}
+          onOverwrite={() => {
+            const tab = tabs.find((tab) => tab.path === outdated.path);
+            setOutdated(null);
+            if (tab) void saveOne(tab, true);
+          }}
+          onLoad={() => {
+            setOutdated(null);
+            void openFile(outdated.path, true);
+          }}
+          onCancel={() => setOutdated(null)}
+        />
+      )}
+      {waiting && (
+        <UploadDialog
+          taken={waiting.taken}
+          unsaved={tabs
+            .filter((tab) => isDirty(tab) && waiting.taken.includes(tab.path))
+            .map((tab) => tab.path)}
+          agentWorking={agentWorking}
+          busy={uploading}
+          onUpload={(onConflict) => void upload(waiting.files, onConflict)}
+          onCancel={() => setWaiting(null)}
         />
       )}
       {dialog && (

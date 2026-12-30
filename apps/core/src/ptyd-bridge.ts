@@ -404,6 +404,8 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
           break;
         }
         delay = 250;
+        // Listened for from the start: a connection that ends while it is set up says so only once.
+        const closed = new Promise<void>((resolve) => client.once('close', resolve));
         // Handed out only once its protocol and mode are known, so nothing starts in an outdated
         // ptyd, and a ptyd of the other mode is never used.
         const hello = await client.hello().catch(() => null);
@@ -419,11 +421,12 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
         this._reportsSecured = hello?.secured;
         this._confines = hello?.confines;
         await this.giveCertificates(client);
+        if (client.isClosed) throw new Error('ptyd went away while the connection was set up');
         this.client = this.confineFor
           ? confining(client, this.confineFor, () => this._confines === true, this.sdkEnv)
           : client;
         this.setStatus('connected');
-        await new Promise<void>((resolve) => client.once('close', resolve));
+        await closed;
       } catch {
         // Not reachable yet, or not the ptyd this bridge is for; retry below.
       }

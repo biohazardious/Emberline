@@ -73,6 +73,8 @@ export const CrossCriticResult = z.object({
   followUpPrompt: z.string().nullable(),
   /** `rival`: the reviewer CLI actually reviewed the diff; `deterministic`: only the local audit ran. */
   reviewSource: z.enum(['rival', 'deterministic']).default('deterministic'),
+  /** Why the review did not come about, though its agent is signed in and can review. */
+  reviewFailed: z.string().optional(),
   reviewedAt: z.string(),
 });
 export type CrossCriticResult = z.infer<typeof CrossCriticResult>;

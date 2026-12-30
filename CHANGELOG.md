@@ -4,6 +4,28 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A save on the Code page asks first** when an agent or another page changed or deleted the file since you opened it. You can go on editing, replace it with yours, or take the new version.
+- **An upload asks first** when a file with that name is there already: keep both, or replace it.
+
+### Changed
+
+- With the review by another agent switched on, work whose review failed no longer counts as reviewed. The review is tried again a few times by itself. Then the task waits for you, with the reason and a button that runs the checks again. A second agent that was never signed in still changes nothing.
+- A commit from the page of a run, and the push of an agent's answer to a pull request, stop when the changes could not be read to look for secrets. Until now they went on without a word.
+- The search for secrets also reads Java, Kotlin, C#, Dart, PHP, Ruby, Swift, C and C++ and more configuration files.
+
+### Fixed
+
+- A backup that Emberline made before an update can be restored from the page. It always failed.
+- Ctrl+S while a file on the Code page was still loading saved it empty.
+- When the runner went away while Emberline was connecting to it, the connection could stay lost until Emberline was restarted.
+- The search for secrets missed one that came after 40 other findings, and lines that begin with `++`.
+
+### Security
+
+- The demo page served files from outside the project when an agent put a link in place of the build folder.
+
 ## [0.24.0] - 2026-12-30
 
 ### Added

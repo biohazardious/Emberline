@@ -248,6 +248,14 @@ function criticCheck(on: boolean, saved: CrossCriticResult | null): MergeCheckRe
     return on
       ? { id: 'critic', state: 'pending', summary: 'Not run on this work', output: null, fixPrompt: null }
       : null;
+  if (saved.verdict === 'PASS' && saved.reviewFailed)
+    return {
+      id: 'critic',
+      state: 'pending',
+      summary: 'Could not be checked',
+      output: saved.summary,
+      fixPrompt: null,
+    };
   return {
     id: 'critic',
     state: saved.verdict === 'PASS' ? 'passed' : 'failed',

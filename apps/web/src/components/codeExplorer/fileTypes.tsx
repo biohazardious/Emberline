@@ -21,6 +21,8 @@ export interface OpenTab {
   loading: boolean;
   binary: boolean;
   sizeBytes: number;
+  /** What `savedContent` is to the server; a save sends it back. */
+  version?: string;
   error?: string;
   /** Open since the last visit, and read only when it is looked at. */
   unloaded?: boolean;

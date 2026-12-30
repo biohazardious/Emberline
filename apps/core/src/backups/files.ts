@@ -75,7 +75,7 @@ export function listBackups(dataDir: string): BackupFile[] {
  * The files of the assistant's chats as they were with this backup. Only the one a restore makes of the
  * state before it has them: going back to it brings the files of its newer messages back too.
  */
-export const chatFilesOf = (backup: string) => backup.replace(/\.db$/, '.files');
+export const chatFilesOf = (backup: string) => `${backup.replace(/\.(db|bak)$/, '')}.files`;
 
 /** Copies a folder of files that are never changed in place, so a second name for each is enough. */
 export function linkFolder(from: string, to: string): void {

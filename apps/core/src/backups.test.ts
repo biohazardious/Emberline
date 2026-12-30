@@ -251,6 +251,24 @@ describe('restoring', () => {
     expect(readdirSync(path.join(dir, 'backups'))).toEqual([]);
   });
 
+  it('brings back what was there before an update, and leaves the files of the assistant alone', async () => {
+    addProject('old');
+    const name = 'emberline.db.pre-migration-1766400000000.bak';
+    live.db.$client.exec(`VACUUM INTO '${path.join(dir, name)}'`);
+    addProject('new');
+    const chat = path.join(dir, 'assistant-files', '1', '1.original');
+    mkdirSync(path.dirname(chat), { recursive: true });
+    writeFileSync(chat, 'hello');
+    await service.restore(name);
+    expect(reopen()).toBe(true);
+    expect(projectIds()).toEqual(['old']);
+    expect(readFileSync(chat, 'utf8')).toBe('hello');
+    // Still there for another try, until it is deleted.
+    expect(service.get().backups.map((b) => b.name)).toContain(name);
+    await service.remove(name);
+    expect(existsSync(path.join(dir, name))).toBe(false);
+  });
+
   it('waits until nothing is being deployed, and lets no deploy begin', async () => {
     addProject('p');
     await service.create();

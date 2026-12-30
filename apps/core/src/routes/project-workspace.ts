@@ -18,7 +18,7 @@ import {
 import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { projects } from '../db/schema.js';
-import { badRequest, conflict, notFound } from '../errors.js';
+import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import {
   browserFilesFor,
   isBrowsableUrl,
@@ -231,9 +231,15 @@ export function registerProjectWorkspaceRoutes(
         throw conflict(WORKTREE_YML_EDIT_IN_SETTINGS, WORKTREE_CONFIG_CODES.editInSettings);
       }
       try {
-        return await writeWorkspaceFileContent(workspacePath, body.targetId, body.path, body.content);
+        return await writeWorkspaceFileContent(
+          workspacePath,
+          body.targetId,
+          body.path,
+          body.content,
+          body.version,
+        );
       } catch (err) {
-        throw badRequest((err as Error).message);
+        throw err instanceof HttpError ? err : badRequest((err as Error).message);
       }
     },
   );
@@ -289,9 +295,9 @@ export function registerProjectWorkspaceRoutes(
         throw conflict(WORKTREE_YML_EDIT_IN_SETTINGS, WORKTREE_CONFIG_CODES.editInSettings);
       }
       try {
-        return await uploadWorkspaceFiles(workspacePath, body.targetId, body.files);
+        return await uploadWorkspaceFiles(workspacePath, body.targetId, body.files, body.onConflict);
       } catch (err) {
-        throw badRequest((err as Error).message);
+        throw err instanceof HttpError ? err : badRequest((err as Error).message);
       }
     },
   );

@@ -583,7 +583,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const hold = isHeldRun(run)
       ? currentHold(this.runs.loadAttentionFacts([run.id]).get(run.id)?.pipeline ?? [])
       : null;
-    if (run.state !== 'done' || (hold?.type !== 'build_gate_failed' && hold?.type !== 'build_gate_error'))
+    const failedChecks =
+      hold?.type === 'build_gate_failed' ||
+      hold?.type === 'build_gate_error' ||
+      (hold?.type === 'critic_blocked' && hold.payload?.unread === true);
+    if (run.state !== 'done' || !failedChecks)
       throw new HttpError(409, 'not_held', 'no failed checks hold this run any more');
     if (!run.worktreePath || !existsSync(run.worktreePath))
       throw new HttpError(409, 'worktree_missing', "this run's worktree was removed; start a new run");
@@ -2527,6 +2531,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     //     that asked the agent for a fix or handed the hold to a person ends this pass: the agent's
     //     next stop runs the pipeline again (see HOLD_EVENTS). The secret guard, review feedback and
     //     code that nothing could check only block the merge; the rest of the pass (and the queue) goes on.
+    const blockedBy = new Set<'secret_guard' | 'review' | 'unchecked'>();
     const gatePass: GatePass = {
       db: this.db,
       run,
@@ -2540,11 +2545,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       closeAndGoOn: () => this.closeAndGoOn(run),
       completionReminder: (separator) => this.completionReminder(run, separator),
       dockerEnv: () => this.runs.dockerEnvFor(run),
-      // A factory step stays one, also when the queue ends meanwhile.
-      tryAgainLater: (message) => this.tryChecksAgain(run, { finalizing: true }, message),
+      // A factory step stays one, also when the queue ends meanwhile. Work that waits for a person
+      // already is not checked again by itself.
+      tryAgainLater: (message) =>
+        blockedBy.size === 0 && this.tryChecksAgain(run, { finalizing: true }, message),
       recheck: this.recheckAsked(run.id),
     };
-    const blockedBy = new Set<'secret_guard' | 'review' | 'unchecked'>();
     for (const gate of [worktreeYmlGate, worktreeCommandsGate, buildGate, slopGate, criticGate]) {
       const outcome = await gate(gatePass);
       if (outcome.kind === 'halt') return;

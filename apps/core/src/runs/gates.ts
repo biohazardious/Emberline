@@ -461,13 +461,26 @@ export async function criticGate(pass: GatePass): Promise<GateOutcome> {
     workspacePath: run.worktreePath,
     settings,
     local: localReviewer(db, run),
-  }).catch(() => null);
+  }).catch((error: unknown) => error as Error);
   // The agent worked again meanwhile: the pass of its newer turn asks the critic about that tree.
   if (pass.stale()) return HALT;
+  // A review that did not come about is none: it is asked for again, and in the end a person decides.
+  const failed =
+    criticRes instanceof Error
+      ? criticRes.message
+      : criticRes.verdict === 'PASS'
+        ? criticRes.reviewFailed
+        : undefined;
+  if (criticRes instanceof Error || failed !== undefined) {
+    const reason = holdText(failed || 'unknown error');
+    if (pass.tryAgainLater(reason)) return HALT;
+    pass.note('critic_blocked', { unread: true, reason, autoFix: false });
+    return { kind: 'merge_blocked', by: 'unchecked', count: 0 };
+  }
   // Noted once its verdict is in, so a pass a restart cut off while the critic ran asks it again
   // instead of merging without one.
-  pass.note('critic_reviewed', { verdict: criticRes?.verdict ?? null });
-  if (!criticRes || criticRes.verdict !== 'NEEDS_FIX' || !criticRes.followUpPrompt) return PASS;
+  pass.note('critic_reviewed', { verdict: criticRes.verdict });
+  if (criticRes.verdict !== 'NEEDS_FIX' || !criticRes.followUpPrompt) return PASS;
   const criticNote = { followUpPrompt: holdText(criticRes.followUpPrompt) };
   if (criticFixRequested(db, run.id) || !takesPrompt(run)) {
     pass.note('critic_blocked', { autoFix: false, ...criticNote });
@@ -493,15 +506,23 @@ export function reviewGate(pass: Pick<GatePass, 'db' | 'run' | 'note'>): GateOut
   return { kind: 'merge_blocked', by: 'review', count };
 }
 
-/** The pre-commit secret guard of a person's commit from the run's page: 409 naming the first leak. */
+const UNREAD_FOR_COMMIT =
+  'Nothing was committed or pushed: the changes are too large or could not be read, so nobody looked for secrets in them. This check can be switched off in the settings.';
+
+/**
+ * The pre-commit secret guard of a person's commit from the run's page: 409 naming the first leak, or
+ * saying that the changes could not be read, since nobody looked for secrets in them then.
+ */
 export async function assertCommitSecretFree(
   settings: Pick<FactorySettings, 'secretGuardGate'>,
   runId: string,
   worktreePath: string,
 ): Promise<void> {
   if (!settings.secretGuardGate || !worktreePath) return;
-  const report = await auditWorktreeSlop({ runId, workspacePath: worktreePath }).catch(() => null);
-  if (!report || report.secretGuardPassed) return;
+  const report = await auditWorktreeSlop({ runId, workspacePath: worktreePath }).catch((error: unknown) => {
+    throw isRunnerUnavailable(error) ? error : conflict(UNREAD_FOR_COMMIT, 'diff_unreadable');
+  });
+  if (report.secretGuardPassed) return;
   const first = report.issues.find((i) => i.category === 'secret_leak');
   throw conflict(
     `Pre-Commit Secret Guard blocked commit (${report.secretLeakCount} secret leak(s) detected)${

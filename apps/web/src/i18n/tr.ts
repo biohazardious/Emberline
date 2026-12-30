@@ -970,6 +970,20 @@ const tr: Catalog = {
   'Close {name}': 'Kapat: {name}',
   'Actions for {name}': '{name} için işlemler',
   'Unsaved changes are lost: {list}': 'Kaydedilmemiş değişiklikler kaybolur: {list}',
+  'Unsaved changes are lost if you replace: {list}':
+    'Değiştirirseniz kaydedilmemiş değişiklikler kaybolur: {list}',
+  'Nothing was uploaded yet. What you replace cannot be brought back here.':
+    'Henüz hiçbir şey yüklenmedi. Üzerine yazdığınız dosya buradan geri getirilemez.',
+  '{name} was deleted since you opened it': '{name} siz açtıktan sonra silindi',
+  '{name} was changed since you opened it': '{name} siz açtıktan sonra değişti',
+  'An agent or another page deleted it. Your text is not saved yet.':
+    'Bir ajan ya da başka bir sayfa onu sildi. Sizin metniniz henüz kaydedilmedi.',
+  'An agent or another page saved it. Your text is not saved yet, and only one of the two can stay.':
+    'Bir ajan ya da başka bir sayfa onu kaydetti. Sizin metniniz henüz kaydedilmedi ve ikisinden yalnızca biri kalabilir.',
+  'Go on editing': 'Düzenlemeye devam et',
+  'Save it again': 'Yeniden kaydet',
+  'Replace it with mine': 'Benimkiyle değiştir',
+  'Drop mine and show the new one': 'Benimkini bırak, yenisini göster',
   'An agent is working in these files right now.': 'Şu anda bir ajan bu dosyalarda çalışıyor.',
   'Delete {count} items?': '{count} öğe silinsin mi?',
   'Everything in the folder goes with it. You can undo this right after.':

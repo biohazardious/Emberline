@@ -1,15 +1,19 @@
 /** Code explorer: symlink-safe listing, reading, uploading, editing and deleting workspace files. */
+import { createHash } from 'node:crypto';
 import { constants as fsConstants, existsSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, realpath, rm, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import {
   ADOPT_FILE_PATHS,
+  FILE_CHANGED_CODES,
+  type UploadWorkspaceFilesBody,
   type UploadWorkspaceFileItem,
   type UploadWorkspaceFilesResponse,
   type WorkspaceFileContentResponse,
   type WorkspaceFileEntry,
 } from '@emberline/protocol';
+import { conflict } from '../errors.js';
 import {
   createExclusiveFile,
   fdPath,
@@ -203,6 +207,9 @@ async function resolveContainedWorkspaceFile(
 
 /** Opens what is there, without following a link or waiting at a pipe; nothing is emptied yet. */
 const WRITE_NO_FOLLOW = fsConstants.O_WRONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK;
+const READ_WRITE_NO_FOLLOW = fsConstants.O_RDWR | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK;
+
+const versionOf = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex');
 
 /** The folder of a contained file, made when missing: its real path, which must still be inside. */
 async function containedFolder(workspacePath: string, absFile: string): Promise<string> {
@@ -220,19 +227,39 @@ async function containedFolder(workspacePath: string, absFile: string): Promise<
  * be the one in its folder's real path before a byte of it changes: a folder an agent swaps for a link
  * after the check is refused. Written in place, so the file keeps its owner and mode.
  */
-async function writeWorkspaceFile(workspacePath: string, relPath: string, data: Uint8Array): Promise<void> {
+async function writeWorkspaceFile(
+  workspacePath: string,
+  relPath: string,
+  data: Uint8Array,
+  { version, onlyNew = false }: { version?: string; onlyNew?: boolean } = {},
+): Promise<void> {
   const absFile = await resolveContainedWorkspaceFile(workspacePath, relPath, { write: true });
+  const gone = () => conflict(`${relPath} was deleted since you opened it.`, FILE_CHANGED_CODES.gone);
+  if (version !== undefined && !existsSync(absFile)) throw gone();
   const realDir = await containedFolder(workspacePath, absFile);
   const target = path.join(realDir, path.basename(absFile));
-  const handle = await open(target, WRITE_NO_FOLLOW).catch((error: unknown) => {
-    if (isMissing(error)) return createExclusiveFile(realDir, path.basename(absFile));
-    throw error;
-  });
+  const create = () =>
+    createExclusiveFile(realDir, path.basename(absFile)).catch((error: unknown) => {
+      throw (error as { code?: string }).code === 'EEXIST' ? conflict(`${relPath} is already there`) : error;
+    });
+  const handle = onlyNew
+    ? await create()
+    : await open(target, version === undefined ? WRITE_NO_FOLLOW : READ_WRITE_NO_FOLLOW).catch(
+        (error: unknown) => {
+          if (!isMissing(error)) throw error;
+          if (version !== undefined) throw gone();
+          return create();
+        },
+      );
   try {
     if ((await fdPath(handle)) !== target || !(await handle.stat()).isFile())
       throw new Error('Path resolves outside the workspace through a symlink');
+    if (version !== undefined && versionOf(await handle.readFile()) !== version)
+      throw conflict(`${relPath} was changed since you opened it.`, FILE_CHANGED_CODES.changed);
     await handle.truncate(0);
-    await handle.writeFile(data);
+    // From the start, wherever reading it left off.
+    for (let at = 0; at < data.length;)
+      at += (await handle.write(data, at, data.length - at, at)).bytesWritten;
   } finally {
     await handle.close();
   }
@@ -344,6 +371,7 @@ export async function readWorkspaceFileContent(
     content: binary ? '' : buf.toString('utf-8'),
     binary,
     sizeBytes: size,
+    ...(binary ? {} : { version: versionOf(buf) }),
   };
 }
 
@@ -379,22 +407,45 @@ export async function readWorkspaceFileRaw(
   };
 }
 
+/** The name itself when it is free, else `notes-copy.md`, then `notes-copy-2.md`. */
+async function freeCopyName(rel: string, taken: (rel: string) => Promise<boolean>): Promise<string> {
+  if (!(await taken(rel))) return rel;
+  const { dir, name, ext } = path.posix.parse(rel);
+  for (let n = 1; ; n++) {
+    const next = path.posix.join(dir, `${name}-copy${n > 1 ? `-${n}` : ''}${ext}`);
+    if (!(await taken(next))) return next;
+  }
+}
+
 export async function uploadWorkspaceFiles(
   workspacePath: string,
   targetId: string,
   files: UploadWorkspaceFileItem[],
+  onConflict: UploadWorkspaceFilesBody['onConflict'] = 'ask',
 ): Promise<UploadWorkspaceFilesResponse> {
+  const taken = async (rel: string) =>
+    (await lstat(await resolveContainedWorkspaceFile(workspacePath, rel)).catch((error: unknown) => {
+      if (isMissing(error)) return null;
+      throw error;
+    })) !== null;
+  const items = files.map((item) => ({ ...item, rel: item.path.replace(/\\/g, '/').replace(/^\/+/, '') }));
+  if (onConflict === 'ask') {
+    const conflicts: string[] = [];
+    for (const { rel } of items) if (await taken(rel)) conflicts.push(rel);
+    if (conflicts.length > 0) return { targetId, uploadedPaths: [], conflicts };
+  }
   const uploadedPaths: string[] = [];
-  for (const item of files) {
-    const cleanRel = item.path.replace(/\\/g, '/').replace(/^\/+/, '');
+  for (const item of items) {
+    const cleanRel = onConflict === 'keep_both' ? await freeCopyName(item.rel, taken) : item.rel;
     const rawBase64 = item.dataBase64.includes(',') ? (item.dataBase64.split(',')[1] ?? '') : item.dataBase64;
     const buf = Buffer.from(rawBase64, 'base64');
-    await writeWorkspaceFile(workspacePath, cleanRel, buf);
+    await writeWorkspaceFile(workspacePath, cleanRel, buf, { onlyNew: onConflict !== 'replace' });
     uploadedPaths.push(cleanRel);
   }
   return {
     targetId,
     uploadedPaths,
+    conflicts: [],
   };
 }
 
@@ -403,15 +454,17 @@ export async function writeWorkspaceFileContent(
   targetId: string,
   relPath: string,
   content: string,
+  version?: string,
 ): Promise<WorkspaceFileContentResponse> {
   const data = Buffer.from(content, 'utf-8');
-  await writeWorkspaceFile(workspacePath, relPath, data);
+  await writeWorkspaceFile(workspacePath, relPath, data, { version });
   return {
     targetId,
     path: relPath,
     content,
     binary: false,
     sizeBytes: data.length,
+    version: versionOf(data),
   };
 }
 

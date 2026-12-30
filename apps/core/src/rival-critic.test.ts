@@ -177,6 +177,21 @@ describe('cross-provider critic', () => {
     expect(res.summary).toMatch(
       /Rival review by antigravity did not run: antigravity exited 1: not logged in/,
     );
+    expect(res.reviewFailed).toBe('antigravity exited 1: not logged in');
+    // One that was never signed in is not missed.
+    const without = {
+      ...settings,
+      enabledProviders: ['claude', 'antigravity'],
+      providerAuth: {},
+    } as unknown as FactorySettings;
+    const alone = await runCrossProviderCritic({
+      run: run('claude'),
+      workspacePath: repo,
+      settings: without,
+      local: null,
+    });
+    expect(alone).toMatchObject({ reviewerAgent: 'antigravity', reviewSource: 'deterministic' });
+    expect(alone.reviewFailed).toBeUndefined();
   });
 
   it('rejects an answer that does not match the review schema', async () => {

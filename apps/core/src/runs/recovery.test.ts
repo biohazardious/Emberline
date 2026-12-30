@@ -320,6 +320,13 @@ describe('buildRecovery: the other holds', () => {
     expect(r.suggestions[0]!.prompt).toMatch(/^Deterministic code audit: handle the null case/);
   });
 
+  it('critic_blocked by a review that failed: why, and the checks again', () => {
+    const r = buildRecovery(input('critic_blocked', { unread: true, reason: 'claude timed out' }));
+    expect(r.why).toBe('the review by another agent did not come about: claude timed out');
+    expect(r.label).toBe('The review by another agent failed');
+    expect(r.suggestions.map((s) => s.kind)).toEqual(['run_checks', 'open_review']);
+  });
+
   it('critic_blocked without a stored prompt: generic text', () => {
     const r = buildRecovery(input('critic_blocked', {}));
     expect(r.suggestions[0]!.prompt).toMatch(/^Address the code audit's findings/);

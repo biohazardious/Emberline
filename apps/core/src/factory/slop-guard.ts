@@ -40,6 +40,34 @@ const IGNORED_PATH_SEGMENTS = [
 
 const IGNORED_FILENAMES = new Set(['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb']);
 
+/** Languages only looked through for secrets, whose tests are told by their folder and name. */
+const LATER_LANGUAGES = new Set([
+  '.java',
+  '.kt',
+  '.kts',
+  '.groovy',
+  '.gradle',
+  '.scala',
+  '.cs',
+  '.fs',
+  '.vb',
+  '.dart',
+  '.php',
+  '.rb',
+  '.swift',
+  '.m',
+  '.mm',
+  '.c',
+  '.h',
+  '.cc',
+  '.cpp',
+  '.hpp',
+  '.lua',
+  '.pl',
+  '.ex',
+  '.exs',
+]);
+
 const SOURCE_EXTENSIONS = new Set([
   '.ts',
   '.tsx',
@@ -63,6 +91,24 @@ const SOURCE_EXTENSIONS = new Set([
   '.env',
   '.pem',
   '.key',
+  '.mts',
+  '.cts',
+  '.astro',
+  '.json5',
+  '.jsonc',
+  '.ini',
+  '.cfg',
+  '.conf',
+  '.config',
+  '.properties',
+  '.xml',
+  '.plist',
+  '.tf',
+  '.tfvars',
+  '.bash',
+  '.zsh',
+  '.ps1',
+  ...LATER_LANGUAGES,
 ]);
 
 const SAFE_ENV_TEMPLATES = new Set([
@@ -152,7 +198,7 @@ export function detectSecretLeakInLine(
 
   // Generic high-confidence credential assignment check in code or .env files
   const assignMatch =
-    /\b(api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|private[_-]?key|jwt[_-]?secret|db[_-]?password)\b\s*[:=]\s*['"`]([^'"`\s]{16,})['"`]/i.exec(
+    /\b(api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|private[_-]?key|jwt[_-]?secret|db[_-]?password)\b['"]?\s*(?:=>|[:=])\s*['"`]([^'"`\s]{16,})['"`]/i.exec(
       trimmed,
     );
   if (assignMatch) {
@@ -162,7 +208,7 @@ export function detectSecretLeakInLine(
       /^(?:your[_-]|example|changeme|placeholder|dummy|test|mock|fake|xxx|todo|none|null|undefined|\$\{|process\.env|<)/i.test(
         val,
       ) || /^[a-z_]+$/i.test(val);
-    if (!isSafePlaceholder && !isTestFile(file)) {
+    if (!isSafePlaceholder && !isTestFile(file) && !isTestOfLaterLanguage(file)) {
       const redacted = trimmed.replace(val, redactToken(val)).slice(0, 140);
       return {
         message: `Secret Guard: Hardcoded credential assigned to \`${keyName}\`.`,
@@ -179,6 +225,15 @@ function isTestFile(relPath: string): boolean {
   return /\.(test|spec)\.[a-z0-9]+$/i.test(relPath) || relPath.includes('__tests__/');
 }
 
+/** FooTest.java, foo_test.dart, src/test/…, tests/…: made-up keys are usual there. */
+function isTestOfLaterLanguage(relPath: string): boolean {
+  return (
+    LATER_LANGUAGES.has(path.extname(relPath).toLowerCase()) &&
+    (/(?:[a-z0-9]Tests?|[a-z0-9]Spec|_test|_spec)\.[a-z]+$/.test(relPath) ||
+      /(?:^|\/)(?:tests?|spec)\//i.test(relPath))
+  );
+}
+
 function computeGrade(score: number): SlopAuditGrade {
   if (score >= 90) return 'A';
   if (score >= 80) return 'B';
@@ -191,6 +246,41 @@ interface DiffAddedLine {
   file: string;
   line: number;
   content: string;
+}
+
+/**
+ * The lines a diff adds, and every file it names. A hunk says how many lines it has, so what one adds
+ * is never taken for a header of the diff, whatever it begins with.
+ */
+function readAddedLines(diff: string): { files: string[]; lines: DiffAddedLine[] } {
+  const files: string[] = [];
+  const lines: DiffAddedLine[] = [];
+  let file: string | null = null;
+  let line = 0;
+  /** How many lines of the new file the hunk still has. */
+  let left = 0;
+  /** The width of what stands before each line: one mark for each parent of a merge commit. */
+  let marks = 1;
+  for (const raw of diff.split('\n')) {
+    if (left > 0) {
+      const mark = raw.slice(0, marks);
+      if (mark.includes('-') || raw.startsWith('\\')) continue;
+      if (file && mark.includes('+')) lines.push({ file, line, content: raw.slice(marks) });
+      line += 1;
+      left -= 1;
+      continue;
+    }
+    const hunk = /^(@@+) (?:-\d+(?:,\d+)? )+\+(\d+)(?:,(\d+))? @@/.exec(raw);
+    if (hunk) {
+      marks = hunk[1]!.length - 1;
+      line = Number(hunk[2]);
+      left = Number(hunk[3] ?? 1);
+    } else if (raw.startsWith('+++ ')) {
+      file = addedFileOf(raw);
+      if (file) files.push(file);
+    }
+  }
+  return { files, lines };
 }
 
 async function walkWorkspaceAuditableFiles(rootDir: string, relPrefix = '', depth = 0): Promise<string[]> {
@@ -282,15 +372,7 @@ async function linesAddedOver(workspacePath: string, upstream: string): Promise<
       [...REAL_OBJECTS.args, ...PLAIN_NAMES, 'diff', upstream, ...DIFF_FORMAT, '--'],
       { cwd: workspacePath, env: REAL_OBJECTS.env, maxBuffer: 8 * 1024 * 1024 },
     );
-    const keys = new Set<string>();
-    let file: string | null = null;
-    let line = 0;
-    for (const raw of stdout.split('\n')) {
-      if (raw.startsWith('+++ ')) file = addedFileOf(raw);
-      else if (raw.startsWith('@@ ')) line = Number.parseInt(/\+(\d+)(?:,\d+)? @@/.exec(raw)?.[1] ?? '1', 10);
-      else if (file && raw.startsWith('+')) keys.add(`${file}\0${line++}`);
-    }
-    return keys;
+    return new Set(readAddedLines(stdout).lines.map(({ file, line }) => `${file}\0${line}`));
   } catch {
     return null;
   }
@@ -397,35 +479,9 @@ async function collectDiffAddedLines(
     }
   }
 
-  const filesSet = new Set<string>();
-  const addedLines: DiffAddedLine[] = [];
-  let currentFile: string | null = null;
-  let currentLine = 0;
-
-  for (const rawLine of rawDiff.split('\n')) {
-    const candidate = addedFileOf(rawLine);
-    if (candidate !== null) {
-      currentFile = isAuditableFile(candidate) ? candidate : null;
-      if (currentFile) filesSet.add(currentFile);
-      continue;
-    }
-    if (!currentFile) continue;
-
-    if (rawLine.startsWith('@@ ')) {
-      const m = /\+(\d+)(?:,\d+)? @@/.exec(rawLine);
-      currentLine = m ? Number.parseInt(m[1]!, 10) : 1;
-      continue;
-    }
-
-    if (rawLine.startsWith('+') && !rawLine.startsWith('+++')) {
-      addedLines.push({
-        file: currentFile,
-        line: currentLine,
-        content: rawLine.slice(1),
-      });
-      currentLine += 1;
-    }
-  }
+  const read = readAddedLines(rawDiff);
+  const filesSet = new Set(read.files.filter(isAuditableFile));
+  const addedLines = read.lines.filter((l) => filesSet.has(l.file));
 
   // A merge of `upstream` (origin's tip core recorded for the pull's own ticket) brings in lines
   // its run never wrote, already published there: only the lines it adds over upstream are its own.
@@ -567,8 +623,11 @@ export async function auditWorktreeSlop(params: {
   const issues: SlopIssue[] = [];
   let issueSeq = 1;
 
+  // Each kind has a limit of its own: a secret is found however much else there is to say.
+  const full = { secrets: 0, others: 0 };
   const pushIssue = (item: Omit<SlopIssue, 'id'>) => {
-    if (issues.length >= 40) return;
+    const kind = item.category === 'secret_leak' ? 'secrets' : 'others';
+    if (++full[kind] > 40) return;
     issues.push({
       id: `slop-${issueSeq++}`,
       ...item,
@@ -763,6 +822,8 @@ export async function auditWorktreeSlop(params: {
     }
   }
 
+  // First, as a request and a page show only the beginning.
+  issues.sort((a, b) => Number(b.category === 'secret_leak') - Number(a.category === 'secret_leak'));
   const secretLeakCount = issues.filter((i) => i.category === 'secret_leak').length;
   const secretGuardPassed = secretLeakCount === 0;
   const errorCount = issues.filter((i) => i.severity === 'error').length;
@@ -941,6 +1002,7 @@ export async function runCrossProviderCritic(params: {
   let summary: string;
   let criticIssues: CrossCriticIssue[];
   let header: string;
+  let reviewFailed: string | undefined;
   if (rival.ok) {
     verdict = rival.review.verdict === 'NEEDS_FIX' || !auditPassed ? 'NEEDS_FIX' : 'PASS';
     score = rival.review.score;
@@ -950,6 +1012,14 @@ export async function runCrossProviderCritic(params: {
       ? `[Review by ${reviewer} on your own server]`
       : `[Cross-Provider Review · ${reviewerAgent.toUpperCase()} (${reviewerModel}) -> ${authorAgent.toUpperCase()}]`;
   } else {
+    // One that is signed in and can review should have: an agent that never could leaves the audit alone.
+    if (
+      local ||
+      (reviewerAgent !== authorAgent &&
+        supportsRivalReview(reviewerAgent) &&
+        settings.providerAuth?.[reviewerAgent]?.authenticated)
+    )
+      reviewFailed = rival.reason;
     if (!slopReport) throw unread;
     verdict = slopReport.passed ? 'PASS' : 'NEEDS_FIX';
     score = slopReport.score;
@@ -987,6 +1057,7 @@ export async function runCrossProviderCritic(params: {
     issues: criticIssues,
     followUpPrompt,
     reviewSource: rival.ok ? 'rival' : 'deterministic',
+    ...(reviewFailed ? { reviewFailed } : {}),
     reviewedAt: new Date().toISOString(),
   });
 

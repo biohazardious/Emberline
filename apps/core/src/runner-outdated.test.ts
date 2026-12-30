@@ -46,6 +46,27 @@ afterEach(async () => {
 
 const outdated = { statusCode: 503, code: 'runner_outdated', message: RUNNER_SECURITY_UPDATE };
 
+it('connects again when the runner goes away while the connection is set up', async () => {
+  const bridge = new PtydBridge(t.config.ptydSocket);
+  const setUp = vi.spyOn(PtydClient.prototype, 'setCertificates').mockImplementationOnce(async function (
+    this: PtydClient,
+  ) {
+    const closed = new Promise<void>((resolve) => this.once('close', resolve));
+    this.close();
+    await closed;
+    throw new Error('disconnected');
+  });
+  try {
+    bridge.start();
+    await bridge.waitUntilConnected();
+    expect(setUp).toHaveBeenCalledTimes(2);
+    expect((await bridge.get().hello()).protocolVersion).toBe(PTYD_PROTOCOL_VERSION);
+  } finally {
+    setUp.mockRestore();
+    bridge.stop();
+  }
+});
+
 describe('a runner older than core', () => {
   it("needs protocol 5: runners before it run ptyd as the agents' own user", () => {
     expect(PTYD_MIN_PROTOCOL_VERSION).toBe(5);

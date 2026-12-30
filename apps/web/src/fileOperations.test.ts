@@ -6,7 +6,7 @@ import type {
 } from '@emberline/protocol';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from './api';
+import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { keepCodeDrafts } from './codeDrafts';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
@@ -61,6 +61,11 @@ let respond: (operation: WorkspaceFileOperation) => WorkspaceFileOperationRespon
 let working: boolean;
 let saved: string[];
 let saveFails: boolean;
+/** How the server answers a save that says which version it was made from. */
+let refuses: string | null;
+let uploads: string[];
+/** Files load only once this is over. */
+let loadsAfter: Promise<void> | null;
 
 beforeEach(() => {
   installDialog();
@@ -72,7 +77,17 @@ beforeEach(() => {
   saveFails = false;
   respond = () => answer({});
   localStorage.clear();
-  const content = (path: string) => ({ targetId: 'main', path, content: path, binary: false, sizeBytes: 10 });
+  const contentOf = (path: string) => ({
+    targetId: 'main',
+    path,
+    content: path,
+    binary: false,
+    sizeBytes: 10,
+    version: 'v1',
+  });
+  refuses = null;
+  uploads = [];
+  loadsAfter = null;
   vi.mocked(api).mockImplementation(
     apiRoutes({
       'GET /api/projects': () => [testProject('p1', 'Alpha')],
@@ -86,14 +101,23 @@ beforeEach(() => {
       ...Object.fromEntries(
         ['a.md', 'b.md', 'c.md', 'docs/a.md', 'docs/new.md'].map((path) => [
           `GET /api/projects/p1/files/content?targetId=main&path=${encodeURIComponent(path)}`,
-          () => content(path),
+          () => (loadsAfter ? loadsAfter.then(() => contentOf(path)) : contentOf(path)),
         ]),
       ),
       'PUT /api/projects/p1/files/content': (body) => {
-        const { path, content } = body as { path: string; content: string };
+        const { path, content, version } = body as { path: string; content: string; version?: string };
         if (saveFails) throw new Error('The disk is full');
+        if (refuses && version) throw new ApiRequestError(409, refuses, 'It was changed');
         saved.push(`${path}: ${content}`);
-        return { targetId: 'main', path, content, binary: false, sizeBytes: content.length };
+        return { ...contentOf(path), content, version: 'v2' };
+      },
+      'POST /api/projects/p1/files/upload': (body) => {
+        const { files, onConflict } = body as { files: { path: string }[]; onConflict: string };
+        uploads.push(onConflict);
+        const paths = files.map((file) => file.path);
+        return onConflict === 'ask'
+          ? { targetId: 'main', uploadedPaths: [], conflicts: paths }
+          : { targetId: 'main', uploadedPaths: paths, conflicts: [] };
       },
       'POST /api/projects/p1/files/operations': (body) => {
         const { operation } = body as { operation: WorkspaceFileOperation };
@@ -375,6 +399,64 @@ describe('closing files', () => {
       [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === what)!,
     );
   };
+
+  const ctrlS = () => key(document.body, 's', { ctrlKey: true });
+
+  const asked = () => document.querySelector<HTMLElement>('#outdated-dialog, #upload-dialog')!;
+
+  it('saves nothing while the file is still loading', async () => {
+    let loaded!: () => void;
+    loadsAfter = new Promise((resolve) => (loaded = resolve));
+    await open();
+    await click(row('a.md'));
+    await ctrlS();
+    expect(saved).toEqual([]);
+    await act(async () => loaded());
+    await waitFor(() => expect(editor()?.value).toBe('a.md'));
+    await ctrlS();
+    expect(saved).toEqual([]);
+    await typeInto(editor()!, 'mine');
+    await ctrlS();
+    await waitFor(() => expect(saved).toEqual(['a.md: mine']));
+  });
+
+  it('asks before it saves over what somebody else saved since', async () => {
+    await open();
+    await click(row('a.md'));
+    await waitFor(() => expect(editor()?.value).toBe('a.md'));
+    await typeInto(editor()!, 'mine');
+    refuses = 'file_changed';
+    await ctrlS();
+    await waitFor(() => expect(asked().textContent).toContain('a.md was changed since you opened it'));
+    await click(getButton('Go on editing', asked()));
+    expect(editor()?.value).toBe('mine');
+    await ctrlS();
+    await click(getButton('Replace it with mine', asked()));
+    await waitFor(() => expect(saved).toEqual(['a.md: mine']));
+
+    await typeInto(editor()!, 'mine again');
+    await ctrlS();
+    await click(getButton('Drop mine and show the new one', asked()));
+    await waitFor(() => expect(editor()?.value).toBe('a.md'));
+    expect(saved).toEqual(['a.md: mine']);
+  });
+
+  it('asks before an upload replaces a file', async () => {
+    await open();
+    await click(row('a.md'));
+    await waitFor(() => expect(editor()?.value).toBe('a.md'));
+    await typeInto(editor()!, 'mine');
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.md')], configurable: true });
+    await act(async () => void input.dispatchEvent(new Event('change', { bubbles: true })));
+    await waitFor(() => expect(asked().textContent).toContain('a.md is already there'));
+    expect(asked().textContent).toContain('Unsaved changes are lost if you replace: a.md');
+    expect(uploads).toEqual(['ask']);
+    expect(editor()?.value).toBe('mine');
+    await click(getButton('Replace', asked()));
+    await waitFor(() => expect(uploads).toEqual(['ask', 'replace']));
+    await waitFor(() => expect(editor()?.value).toBe('a.md'));
+  });
 
   it('closes the others or all, and nothing opens by itself afterwards', async () => {
     await openAll();

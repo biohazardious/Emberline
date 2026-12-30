@@ -274,6 +274,14 @@ function mergeFailedBody(input: RecoveryInput): { why: string; suggestions: Reco
   return { why, suggestions: [resolve(stored), discard(ticketKey), manual(stored)] };
 }
 
+const runChecks = (): RecoverySuggestion =>
+  suggestion({
+    id: 'run_checks',
+    kind: 'run_checks',
+    label: 'Run the checks again',
+    detail: 'Runs them on this work as it is now. When they pass, the task goes on.',
+  });
+
 function buildGate(
   input: RecoveryInput,
   couldNotRun: boolean,
@@ -305,12 +313,7 @@ function buildGate(
         detail: 'Ask the agent to make the checks pass.',
         prompt: prompt + input.completionReminder,
       }),
-      suggestion({
-        id: 'run_checks',
-        kind: 'run_checks',
-        label: 'Run the checks again',
-        detail: 'Runs them on this work as it is now. When they pass, the task goes on.',
-      }),
+      runChecks(),
     ],
   };
 }
@@ -593,6 +596,15 @@ export function buildRecovery(input: RecoveryInput): Recovery {
       });
     }
     case 'critic_blocked':
+      if (payload?.unread === true) {
+        const reason = text(payload, 'reason');
+        return done({
+          why: reason
+            ? `the review by another agent did not come about: ${gitMessage(reason)}`
+            : 'the review by another agent did not come about',
+          suggestions: [runChecks(), openReview()],
+        });
+      }
       return done({
         why: 'the code audit asked for changes',
         suggestions: [

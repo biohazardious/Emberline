@@ -161,6 +161,8 @@ export function holdLabelOf(type: string, payload: unknown): string {
     return PLAN_ONLY_HOLD;
   if (type === 'secret_guard_blocked' && (payload as { unread?: unknown } | null)?.unread === true)
     return 'The changes could not be checked for secrets';
+  if (type === 'critic_blocked' && (payload as { unread?: unknown } | null)?.unread === true)
+    return 'The review by another agent failed';
   if (type === 'browser_check') {
     const outcome = String((payload as { outcome?: unknown } | null)?.outcome);
     if (Object.hasOwn(BROWSER_CHECK_LABELS, outcome)) return BROWSER_CHECK_LABELS[outcome]!;

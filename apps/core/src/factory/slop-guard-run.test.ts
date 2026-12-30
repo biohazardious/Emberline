@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { rmTemp } from '../test-rm.js';
 import { auditWorktreeSlop } from './slop-guard.js';
 
+/** Put together here, so that no scanner takes it for one. */
+const KEY = ['AKIA', 'Q3EXR7TYUPLKJHGF'].join('');
 const SLOP = 'export const x: any = 1;\nconsole.log(x);\n';
 
 describe.each(['main', 'develop'])("auditWorktreeSlop of a run's worktree, off %s", (main) => {
@@ -73,6 +75,44 @@ describe.each(['main', 'develop'])("auditWorktreeSlop of a run's worktree, off %
     commitFile(run, 'hidden.ts', SLOP);
     commitFile(run, 'zero.tsx', `\0\n${SLOP}`);
     expect(await files()).toEqual(['hidden.ts', 'zero.tsx']);
+  });
+
+  it('finds a secret behind any number of other findings, and names it first', async () => {
+    commitFile(run, 'many.ts', SLOP.repeat(60));
+    commitFile(run, 'z.ts', `export const x = '${KEY}';\n`);
+    const report = await audit();
+    expect(report).toMatchObject({ secretGuardPassed: false, secretLeakCount: 1 });
+    expect(report.issues[0]).toMatchObject({ category: 'secret_leak', file: 'z.ts' });
+  });
+
+  it('looks for secrets in other languages too, but not for made-up ones in their tests', async () => {
+    const value = 'q8Zt4Lw9Xc2Vb7Nm5';
+    const lines: Record<string, string> = {
+      'App.java': `String apiKey = "${value}";`,
+      'App.cs': `var ClientSecret = "${value}";`,
+      'App.kt': `val authToken = "${value}"`,
+      'app.dart': `final secretKey = '${value}';`,
+      'config.php': `return ['api_key' => '${value}'];`,
+      'AppTest.java': `String apiKey = "${value}";`,
+      'app_test.dart': `final secretKey = '${value}';`,
+      'local.properties': `key=${KEY}`,
+    };
+    for (const [file, line] of Object.entries(lines)) writeFileSync(path.join(run, file), `${line}\n`);
+    expect(await files()).toEqual([
+      'App.cs',
+      'App.java',
+      'App.kt',
+      'app.dart',
+      'config.php',
+      'local.properties',
+    ]);
+  });
+
+  it('reads a line as what it is, however much it looks like a part of the diff', async () => {
+    commitFile(run, 'a.ts', `++ b/notes.txt\n++${KEY}\n@@ -0,0 +1 @@\nconst k = '${KEY}';\n`);
+    expect((await audit()).issues.filter((i) => i.category === 'secret_leak').map((i) => i.line)).toEqual([
+      2, 4,
+    ]);
   });
 
   it('reads all commits of the run, not only the last', async () => {
