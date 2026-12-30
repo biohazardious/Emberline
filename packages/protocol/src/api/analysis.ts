@@ -58,6 +58,12 @@ export const AnalysisFinding = z.object({
   /** Telling strangers of it would help an attacker. */
   sensitive: z.boolean(),
   hidden: z.boolean(),
+  /** What it warns of cannot happen here: it is listed apart, does not count, and no agent starts on it. */
+  falseAlarm: z.boolean(),
+  /** Who said whether it is one; what a person said holds in later analyses. Null: nobody did. */
+  judge: z.enum(['agent', 'person']).nullable(),
+  /** Why the agent takes it for a false alarm. It only advises where a real key may be at stake. */
+  alarmReason: z.string().nullable(),
   task: z
     .object({
       id: z.string(),
@@ -77,8 +83,9 @@ export const AnalysisSummary = z.object({
   id: z.number().int(),
   state: z.enum(['running', 'done', 'stopped']),
   steps: z.array(AnalysisStep),
-  /** Without the hidden ones. */
+  /** Without the hidden ones and the false alarms. */
   counts: z.object({ urgent: z.number(), important: z.number(), minor: z.number() }),
+  falseAlarms: z.number().int().nonnegative(),
   /** Findings of the analysis before that are gone; null when nothing was looked at before. */
   closed: z.number().int().nonnegative().nullable(),
   /** What the agents used; 0 when only scanners ran. */
@@ -153,5 +160,9 @@ export const FindingIssueBody = z.object({
 });
 export type FindingIssueBody = z.input<typeof FindingIssueBody>;
 
-export const UpdateFindingBody = z.object({ hidden: z.boolean() });
+/** One of the two. */
+export const UpdateFindingBody = z.union([
+  z.strictObject({ hidden: z.boolean() }),
+  z.strictObject({ falseAlarm: z.boolean() }),
+]);
 export type UpdateFindingBody = z.input<typeof UpdateFindingBody>;

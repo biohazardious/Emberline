@@ -28,7 +28,7 @@ import { columnLabel } from '../../boardColumns';
 import { useApi } from '../../hooks/useApi';
 import { t, tServer } from '../../i18n';
 import { projectPath, taskPath } from '../../projectPaths';
-import { toastError } from '../../toast';
+import { toastError, toastInfo } from '../../toast';
 import { SelectAction, SelectBar } from '../ui/SelectBar';
 import { AnalysisCharts } from './AnalysisCharts';
 
@@ -53,6 +53,7 @@ export function AnalysisReport({
   const [area, setArea] = useState<AnalysisArea | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [withHidden, setWithHidden] = useState(false);
+  const [withAlarms, setWithAlarms] = useState(false);
   /** Null: nothing is being picked. */
   const [picked, setPicked] = useState<ReadonlySet<number> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,15 +76,42 @@ export function AnalysisReport({
       onChanged(await api<Analysis>(`${url}/tasks`, 'POST', body));
       setPicked(null);
     });
+  const judge = (f: AnalysisFinding) =>
+    void act(async () => {
+      onChanged(await api<Analysis>(`${url}/findings/${f.id}`, 'PATCH', { falseAlarm: !f.falseAlarm }));
+      toastInfo(
+        f.falseAlarm
+          ? t('It is back among the findings.')
+          : t('It is now with the false alarms at the end of the report.'),
+      );
+    });
 
-  const visible = report.findings.filter((f) => !f.hidden);
-  const hidden = report.findings.length - visible.length;
+  const notHidden = report.findings.filter((f) => !f.hidden);
+  const hidden = report.findings.length - notHidden.length;
+  const visible = notHidden.filter((f) => !f.falseAlarm);
   const areas = DEEP_TOPICS.filter((a) => visible.some((f) => f.area === a));
   const inArea = area !== null && areas.includes(area) ? area : null;
-  const shown = (withHidden ? report.findings : visible).filter((f) => !inArea || f.area === inArea);
+  const inView = (withHidden ? report.findings : notHidden).filter((f) => !inArea || f.area === inArea);
+  const shown = inView.filter((f) => !f.falseAlarm);
+  const alarms = inView.filter((f) => f.falseAlarm);
   const left = visible.filter(canStart);
   const urgentLeft = left.filter((f) => f.level === 'urgent');
   const chosen = left.filter((f) => picked?.has(f.id));
+  const row = (f: AnalysisFinding) => (
+    <Finding
+      key={f.id}
+      projectId={projectId}
+      finding={f}
+      issues={issues}
+      open={open === f.id}
+      busy={busy}
+      onToggle={() => setOpen(open === f.id ? null : f.id)}
+      onTask={(start) => makeTasks([f], start)}
+      onIssue={(publicOk) => void change('POST', `/findings/${f.id}/issue`, { publicOk })}
+      onHide={() => void change('PATCH', `/findings/${f.id}`, { hidden: !f.hidden })}
+      onJudge={() => judge(f)}
+    />
+  );
 
   return (
     <div className="analysis-report">
@@ -200,24 +228,39 @@ export function AnalysisReport({
                     }}
                   />
                 ) : (
-                  <Finding
-                    key={f.id}
-                    projectId={projectId}
-                    finding={f}
-                    issues={issues}
-                    open={open === f.id}
-                    busy={busy}
-                    onToggle={() => setOpen(open === f.id ? null : f.id)}
-                    onTask={(start) => makeTasks([f], start)}
-                    onIssue={(publicOk) => void change('POST', `/findings/${f.id}/issue`, { publicOk })}
-                    onHide={() => void change('PATCH', `/findings/${f.id}`, { hidden: !f.hidden })}
-                  />
+                  row(f)
                 ),
               )}
             </div>
           </section>
         );
       })}
+
+      {alarms.length > 0 && !picked && (
+        <section className="analysis-level">
+          <h3>
+            <button
+              type="button"
+              className="analysis-alarms"
+              aria-expanded={withAlarms}
+              onClick={() => setWithAlarms(!withAlarms)}
+            >
+              <ChevronDown className="icon" aria-hidden />
+              {t('False alarms')} <span className="muted">{alarms.length}</span>
+            </button>
+          </h3>
+          {withAlarms && (
+            <>
+              <p className="muted small">
+                {t(
+                  'Nothing can happen here, as far as the agent or you can tell. They do not count, and no agent starts on them.',
+                )}
+              </p>
+              <div className="analysis-card">{alarms.map(row)}</div>
+            </>
+          )}
+        </section>
+      )}
 
       {hidden > 0 && (
         <button
@@ -345,6 +388,7 @@ function Finding({
   onTask,
   onIssue,
   onHide,
+  onJudge,
 }: {
   projectId: string;
   finding: AnalysisFinding;
@@ -355,12 +399,21 @@ function Finding({
   onTask: (start: boolean) => void;
   onIssue: (publicOk: boolean) => void;
   onHide: () => void;
+  onJudge: () => void;
 }) {
   const id = useId();
   const place = findingPlace(f);
   // Strangers may read it there: said before, and in the button.
   const exposes = f.sensitive && issues?.public !== false;
   const startable = canStart(f);
+  // What to do says nothing where there is nothing to do.
+  const inShort = !f.falseAlarm
+    ? findingText(f, f.fix)
+    : f.alarmReason
+      ? tServer(f.alarmReason)
+      : f.judge === 'person'
+        ? t('You called it a false alarm.')
+        : null;
   const task = f.task && (
     <Link className="analysis-made" href={taskPath(projectId, f.task.id)}>
       {f.task.key} <span className={f.task.needsYou ? 'analysis-needs' : 'muted'}>{taskText(f.task)}</span>
@@ -390,7 +443,7 @@ function Finding({
           <ChevronDown className="icon" aria-hidden />
           <span>
             <strong>{findingText(f, f.problem)}</strong>
-            <span className="muted">{findingText(f, f.fix)}</span>
+            {inShort && <span className="muted">{inShort}</span>}
             {f.task && !startable && (
               <span className={`small phone-only ${f.task.needsYou ? 'analysis-needs' : 'muted'}`}>
                 {taskText(f.task)}
@@ -404,6 +457,13 @@ function Finding({
       {open && (
         <div className="analysis-finding-more" id={id}>
           <p>{findingText(f, f.why)}</p>
+          {!f.falseAlarm && f.judge === 'agent' && f.alarmReason && (
+            <p>
+              {t(
+                'The agent takes this for a false alarm. It stays here until you decide, because it could be a real password or key.',
+              )}
+            </p>
+          )}
           <p className="muted small">
             {f.file && (
               <>
@@ -416,7 +476,7 @@ function Finding({
             {t('Found by: {name}', { name: f.by })}
             {f.detail && ` · ${f.detail}`}
           </p>
-          {!f.issue && issues?.provider && exposes && (
+          {!f.falseAlarm && !f.issue && issues?.provider && exposes && (
             <p className="analysis-warning small">
               {issues.public
                 ? t('This repository is public. In an issue, everyone reads of the hole before it is fixed.')
@@ -438,6 +498,7 @@ function Finding({
                 <ExternalLink className="icon" aria-hidden /> {t('Issue #{n}', { n: f.issue.number })}
               </a>
             ) : (
+              !f.falseAlarm &&
               issues?.provider && (
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onIssue(exposes)}>
                   {exposes
@@ -446,9 +507,19 @@ function Finding({
                 </button>
               )
             )}
-            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onHide}>
-              {f.hidden ? t('Show again') : t('Hide')}
+            <button
+              type="button"
+              className={`btn btn-sm${f.falseAlarm ? '' : ' btn-ghost'}`}
+              disabled={busy}
+              onClick={onJudge}
+            >
+              {f.falseAlarm ? t('Not a false alarm') : t('False alarm')}
             </button>
+            {(!f.falseAlarm || f.hidden) && (
+              <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onHide}>
+                {f.hidden ? t('Show again') : t('Hide')}
+              </button>
+            )}
           </div>
         </div>
       )}

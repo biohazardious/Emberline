@@ -538,6 +538,10 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
             { b },
           ),
           t('Before an analysis you can choose what agents start on by themselves once it is done.'),
+          tx(
+            'Warnings of the scans that cannot do harm in your project stand under <b>False alarms</b> at the end, with the reason. You can move a finding there or back, and the next analysis remembers it.',
+            { b },
+          ),
           tx('<b>Hide</b> what does not matter to you. The next analysis remembers it.', { b }),
           t('Run it again later: the report then says what is gone.'),
         ],

@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **False alarms stand apart in an analysis.** The agent that explains the scans also says which warnings cannot do harm in your project, and why. They stand in a closed list at the end of the report, do not count, and no agent starts on them. You can move a finding there or back, and later analyses remember it. A possible password or key moves there only when you say so.
+
 ## [0.23.1] - 2026-12-30
 
 ### Fixed

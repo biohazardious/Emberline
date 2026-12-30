@@ -28,7 +28,7 @@ export function AnalysisCharts({
   onArea: (area: AnalysisArea | null) => void;
   onOpen: (id: number) => void;
 }) {
-  const visible = report.findings.filter((f) => !f.hidden);
+  const visible = report.findings.filter((f) => !f.hidden && !f.falseAlarm);
   const byArea = areas.map((a) => ({ area: a, counts: countOf(visible.filter((f) => f.area === a)) }));
   const mostInArea = Math.max(...byArea.map((a) => sum(a.counts)));
   const mostInOne = Math.max(...earlier.map((a) => sum(a.counts)), 1);

@@ -139,7 +139,7 @@ export function AnalysisPicker({
           <span>
             <strong>{t('An agent explains the scans in plain words')}</strong>
             <span className="muted small">
-              {t('It also sorts them by importance. This uses a few tokens.')}
+              {t('It also sorts them by importance and puts false alarms aside. This uses a few tokens.')}
             </span>
           </span>
         </label>
