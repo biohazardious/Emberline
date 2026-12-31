@@ -26,10 +26,10 @@ import {
   SYSTEM_PATH,
 } from './command-exec.js';
 import { type CoreConfig, DEFAULT_PREVIEW_LIMITS } from './config.js';
-import { composeOverrideYaml, composeUpArgs } from './docker/compose.js';
+import { composeOverrideYaml, composeUpArgs, composeUpInput } from './docker/compose.js';
 import { runs } from './db/schema.js';
 import { composeProjectName, previewComposeProjectName } from './docker/engine.js';
-import { failed, FakeEngine } from './test-compose.js';
+import { composeConfigJson, failed, FakeEngine } from './test-compose.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 import { rmTemp } from './test-rm.js';
 
@@ -257,14 +257,18 @@ describe('compose previews (worktree.yml v2)', () => {
       expect(up!.env).toMatchObject({ DOCKER_HOST: 'tcp://docker:2376', DOCKER_TLS_VERIFY: '1' });
       // The override drops the file's fixed ports: the preview service gets only its own, the rest none.
       // Every service also gets the default cpu and memory caps (1 cpu, 1024 MB).
+      // What starts is the configuration that was checked, not the file, which the agent can still change.
       expect(up!.stdin).toBe(
-        composeOverrideYaml({
-          service: 'web',
-          port: 80,
-          hostPort: port,
-          services: ['web', 'db'],
-          limits: DEFAULT_PREVIEW_LIMITS,
-        }),
+        composeUpInput(
+          composeConfigJson(up!.args, ['web', 'db']),
+          composeOverrideYaml({
+            service: 'web',
+            port: 80,
+            hostPort: port,
+            services: ['web', 'db'],
+            limits: DEFAULT_PREVIEW_LIMITS,
+          }),
+        ),
       );
       expect(up!.stdin).toContain('  "db":\n    ports: !reset []\n    cpus: 1\n    mem_limit: 1073741824\n');
       // Every compose command Emberline ran used the run's project, never the file's or `.env`'s.

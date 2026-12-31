@@ -29,6 +29,17 @@ describe('inspectComposeStack', () => {
     );
   });
 
+  it('a service that names a program to start outside a container is refused', () => {
+    const result = inspectComposeStack(
+      config({ services: { web: {}, x: { provider: { type: './evil.sh' } } } }),
+      PROJECT,
+      'compose.yaml',
+    );
+    expect(!result.ok && result.error).toContain('gives the service "x" a "provider"');
+    const none = config({ services: { web: { provider: null } } });
+    expect(inspectComposeStack(none, PROJECT, 'compose.yaml').ok).toBe(true);
+  });
+
   it('an external volume is refused even without a name of its own', () => {
     const result = inspectComposeStack(
       config({ services: { web: {} }, volumes: { shared: { external: true } } }),

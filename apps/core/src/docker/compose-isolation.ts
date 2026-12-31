@@ -5,6 +5,9 @@
  * `external` one) is shared by every worktree's stack: the second preview would collide with the
  * first, or two branches would write the same database volume. Such a file is refused before
  * `up`, naming each fixed name and where it is set.
+ *
+ * A service with a `provider` is refused too: compose starts the program it names itself, beside the
+ * Docker CLI in the ops container, where nothing of a project may run.
  */
 import { COMPOSE_SERVICE_NAME } from '@emberline/protocol';
 import { z } from 'zod';
@@ -18,7 +21,10 @@ const NamedResource = z.object({ name: z.string().optional(), external: z.unknow
 
 /** The parts of `docker compose config --format json` the check reads; anything else is ignored. */
 const ResolvedCompose = z.object({
-  services: z.record(z.string(), z.object({ container_name: z.unknown().optional() })),
+  services: z.record(
+    z.string(),
+    z.object({ container_name: z.unknown().optional(), provider: z.unknown().optional() }),
+  ),
   volumes: z.record(z.string(), NamedResource).optional(),
   networks: z.record(z.string(), NamedResource).optional(),
 });
@@ -74,6 +80,15 @@ export function fixedNamesError(file: string, fixed: readonly string[], project:
   );
 }
 
+/** The refusal of a service whose `provider` compose would start itself. */
+function providerError(file: string, service: string): string {
+  return (
+    `${file} gives the service ${JSON.stringify(clipText(service, NAME_MAX_CHARS))} a "provider", ` +
+    'a program that Docker Compose would start outside every container. ' +
+    'Emberline does not run such a file: give the service an image or a build instead.'
+  );
+}
+
 /**
  * Reads `config --format json` for `project`: the service names (only those compose accepts as
  * names), or why the stack cannot run as a per-worktree preview.
@@ -89,6 +104,8 @@ export function inspectComposeStack(stdout: string, project: string, file: strin
   if (!parsed.success) {
     return { ok: false, error: `docker compose config printed no services for ${file}` };
   }
+  const provided = Object.entries(parsed.data.services).find(([, def]) => (def.provider ?? null) !== null);
+  if (provided) return { ok: false, error: providerError(file, provided[0]) };
   const fixed = fixedComposeNames(parsed.data, project);
   if (fixed.length > 0) return { ok: false, error: fixedNamesError(file, fixed, project) };
   return {

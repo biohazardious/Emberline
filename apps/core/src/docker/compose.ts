@@ -9,6 +9,7 @@
  * (ptyd `exec` has no stdin). The project name is always `-p emberline-<run8>-preview` from the run
  * id: a `name:` in the compose file or `COMPOSE_PROJECT_NAME` in the worktree's `.env` cannot pick it.
  */
+import path from 'node:path';
 import type { ComposePreviewLimits } from '@emberline/protocol';
 import { RUNNER_BIN } from '../command-exec.js';
 import { clipText, stripControlChars } from '../text/control-chars.js';
@@ -37,9 +38,52 @@ export function isPortConflict(output: string): boolean {
   return /port is already allocated|address already in use/i.test(output);
 }
 
-/** Builds and starts `service` (and what it depends on) with the override from stdin. */
+/**
+ * Builds and starts `service` (and what it depends on) from {@link composeUpInput} on stdin. The
+ * project's own file is not read again: an agent could have changed it since it was checked. Its
+ * folder stays the project directory (the `.env` there).
+ */
 export function composeUpArgs(project: string, file: string, service: string): string[] {
-  return [...base(project, file), '-f', '-', 'up', '-d', '--build', '--', service];
+  return [
+    'compose',
+    '-p',
+    project,
+    '--project-directory',
+    path.posix.dirname(file),
+    '-f',
+    '-',
+    'up',
+    '-d',
+    '--build',
+    '--',
+    service,
+  ];
+}
+
+/** What `up` reads: the configuration that was checked, as compose printed it, then the override. */
+export function composeUpInput(config: string, override: string): string {
+  return `${config.trimEnd()}\n---\n${override}`;
+}
+
+/** Characters in one variable: Linux takes at most 128 KiB each, and a character is up to 3 bytes. */
+const INPUT_PART_CHARS = 40_000;
+
+/** The variables that carry `input` to {@link composeShell}, cut where one would be too long. */
+export function composeInputEnv(input: string): Record<string, string> {
+  const env: Record<string, string> = {};
+  let at = 0;
+  for (let part = 1; part === 1 || at < input.length; part++) {
+    let end = Math.min(at + INPUT_PART_CHARS, input.length);
+    // Never between the two halves of one character.
+    if (end < input.length && /[\ud800-\udbff]/.test(input.charAt(end - 1))) end -= 1;
+    env[inputVariable(part)] = input.slice(at, end);
+    at = end;
+  }
+  return env;
+}
+
+function inputVariable(part: number): string {
+  return part === 1 ? COMPOSE_OVERRIDE_ENV : `${COMPOSE_OVERRIDE_ENV}_${part}`;
 }
 
 /**
@@ -85,14 +129,15 @@ export function composeDownArgs(
 }
 
 /**
- * Runs `docker <args>` with the override on stdin. The override never appears in the command line,
- * only in {@link COMPOSE_OVERRIDE_ENV}. The image's sh and Docker CLI by their paths (see
+ * Runs `docker <args>` with the input of {@link composeInputEnv} on stdin (`parts`: how many variables
+ * it has). It never appears in the command line. The image's sh and Docker CLI by their paths (see
  * SYSTEM_PATH): a `docker` planted earlier on the runner's PATH never runs.
  */
-export function composeShell(args: string[]): { file: string; args: string[] } {
+export function composeShell(args: string[], parts = 1): { file: string; args: string[] } {
+  const input = Array.from({ length: parts }, (_, i) => `"$${inputVariable(i + 1)}"`).join(' ');
   return {
     file: RUNNER_BIN.sh,
-    args: ['-c', `printf '%s' "$${COMPOSE_OVERRIDE_ENV}" | exec ${RUNNER_BIN.docker} "$@"`, 'sh', ...args],
+    args: ['-c', `printf '%s' ${input} | exec ${RUNNER_BIN.docker} "$@"`, 'sh', ...args],
   };
 }
 

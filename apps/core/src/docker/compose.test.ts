@@ -23,19 +23,21 @@ import {
   composeShell,
   composeStackConfigArgs,
   composeUpArgs,
+  composeUpInput,
+  composeInputEnv,
   engineHostName,
   parseComposePs,
 } from './compose.js';
 import { RUNNER_BIN } from '../command-exec.js';
 
 describe('compose command lines', () => {
-  it('up: the project from the run, the project file, the override from stdin, then the service', () => {
-    expect(composeUpArgs('emberline-abcd1234', 'compose.yaml', 'web')).toEqual([
+  it("up: the project from the run, the file's folder but not the file, all of it from stdin", () => {
+    expect(composeUpArgs('emberline-abcd1234', 'deploy/compose.yaml', 'web')).toEqual([
       'compose',
       '-p',
       'emberline-abcd1234',
-      '-f',
-      'compose.yaml',
+      '--project-directory',
+      'deploy',
       '-f',
       '-',
       'up',
@@ -112,6 +114,16 @@ describe('compose command lines', () => {
     expect(file).toBe(RUNNER_BIN.sh);
     expect(args.slice(2)).toEqual(['sh', 'compose', 'up']);
     expect(args[1]).toContain(`printf '%s' "$${COMPOSE_OVERRIDE_ENV}" | exec ${RUNNER_BIN.docker} "$@"`);
+  });
+
+  it('a long input goes through several variables and arrives whole, also around an emoji', () => {
+    const input = composeUpInput(`{"a":"${'x'.repeat(39_993)}😀${'ş'.repeat(60_000)}"}`, 'services: {}\n');
+    const env = composeInputEnv(input);
+    const names = Object.keys(env);
+    expect(names).toEqual([COMPOSE_OVERRIDE_ENV, `${COMPOSE_OVERRIDE_ENV}_2`, `${COMPOSE_OVERRIDE_ENV}_3`]);
+    for (const part of Object.values(env)) expect(Buffer.byteLength(part)).toBeLessThan(128 * 1024);
+    const script = composeShell([], names.length).args[1]!.replace(`exec ${RUNNER_BIN.docker} "$@"`, 'cat');
+    expect(spawnSync(RUNNER_BIN.sh, ['-c', script], { env }).stdout.toString()).toBe(input);
   });
 
   describe("the runner's Docker CLI directories", () => {

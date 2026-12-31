@@ -7,7 +7,7 @@ import { dockerCommand, execCommand, type ExecResult, RUNNER_BIN, systemCommand 
 import { clipText, stripControlChars } from '../text/control-chars.js';
 import {
   answeredHttp,
-  COMPOSE_OVERRIDE_ENV,
+  composeInputEnv,
   composeDownArgs,
   composeLogsArgs,
   composeLsArgs,
@@ -19,6 +19,7 @@ import {
   composeShell,
   composeStackConfigArgs,
   composeUpArgs,
+  composeUpInput,
   builderPruneArgs,
   imagePruneArgs,
   isPortConflict,
@@ -54,7 +55,7 @@ export const COMPOSE_UP_ATTEMPTS = 3;
 
 const SHORT_TIMEOUT_MS = 60_000;
 /** The resolved compose config is read whole; a larger one is refused rather than cut. */
-const STACK_CONFIG_MAX_BYTES = 4 * 1024 * 1024;
+const STACK_CONFIG_MAX_BYTES = 1024 * 1024;
 /** Cleanup (prune, teardown, sweep, run or project delete) also removes volumes and the images a project built; a Stop does not. */
 export const CLEANUP_DOWN = { volumes: true, images: true } as const;
 export const COMPOSE_DOWN_TIMEOUT_MS = 2 * 60_000;
@@ -90,8 +91,8 @@ export type ComposePreviewOutcome =
   | { ok: false; cancelled?: false; error: string; logs: string | null };
 
 /**
- * `config --format json` (refused when the file fixes a container, volume or network name), then
- * `up -d --build` with the port and limits override on stdin, then polls `ps` and an
+ * `config --format json` (refused when the file fixes a container, volume or network name, or names a
+ * program to start), then `up -d --build` of exactly that configuration, then polls `ps` and an
  * HTTP request to the published port until the service answers or `readyTimeoutMs` passed.
  */
 export async function runComposePreview(
@@ -167,7 +168,6 @@ async function startComposeStack(
       };
   }
 
-  const shell = composeShell(composeUpArgs(project, file, service));
   for (let attempt = 1; ; attempt++) {
     const override = composeOverrideYaml({
       service,
@@ -178,16 +178,12 @@ async function startComposeStack(
       memory: target.memory,
       urls: target.urls,
     });
-    const up = await run(
-      shell.args,
-      target.worktreePath,
-      { ...env, [COMPOSE_OVERRIDE_ENV]: override },
-      timing.upTimeoutMs,
-      {
-        file: shell.file,
-        execId: control.execId,
-      },
-    );
+    const input = composeInputEnv(composeUpInput(listed.result!.stdout, override));
+    const shell = composeShell(composeUpArgs(project, file, service), Object.keys(input).length);
+    const up = await run(shell.args, target.worktreePath, { ...env, ...input }, timing.upTimeoutMs, {
+      file: shell.file,
+      execId: control.execId,
+    });
     if (control.cancelled() || up.result?.cancelled) return { ok: false, cancelled: true };
     if (up.ok) break;
     // Something else in the engine (an agent's container) holds the port: take the next free one.
