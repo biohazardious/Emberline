@@ -239,7 +239,7 @@ export function BackupsSection() {
             </>
           }
         />
-        {message}
+        {message && <div className="backup-message">{message}</div>}
         {data.lastRestore && (
           <p className="muted small backup-last-restore">
             {t('Last restored on {time}, from the backup of {backupTime}.', {

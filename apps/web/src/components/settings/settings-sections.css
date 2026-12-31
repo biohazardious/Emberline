@@ -132,6 +132,7 @@
   flex-wrap: nowrap;
 }
 
+.backup-message,
 .backup-last-restore,
 .backup-none {
   margin: 10px 0 0;
