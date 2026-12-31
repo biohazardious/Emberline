@@ -3235,6 +3235,11 @@ const tr: Catalog = {
   'The scan was stopped.': 'Tarama durduruldu.',
   'The analysis was stopped.': 'Analiz durduruldu.',
   'The analysis of {project} did not work': '{project} analizi olmadı',
+  'The analysis of {project} could not start by itself': '{project} analizi kendiliğinden başlayamadı',
+  'It found 1 new thing.': 'Yeni 1 şey buldu.',
+  'It found {n} new things.': 'Yeni {n} şey buldu.',
+  'An analysis can start by itself once an hour at most.':
+    'Bir analiz kendiliğinden en fazla saatte bir başlayabilir.',
   'The analysis of {project} is finished': '{project} analizi bitti',
   'Open it to see why, and try it again.': 'Nedenini görmek ve yeniden denemek için açın.',
   'One thing is urgent.': '1 acil konu var.',

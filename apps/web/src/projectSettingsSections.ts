@@ -14,6 +14,7 @@ export const PROJECT_SETTINGS_SECTIONS = [
     hint: t('How the app starts, and its logins'),
   },
   { id: 'schedules', label: t('Schedules'), hint: t('Tasks that start by themselves') },
+  { id: 'analysis', label: t('Analysis'), hint: t('When it starts by itself, and how much it finds') },
   { id: 'usage', label: t('Usage'), hint: t('Tasks, tokens, cost and the limits') },
   { id: 'remove', label: t('Archive or remove'), hint: t('Put it away, or delete it') },
 ] as const;

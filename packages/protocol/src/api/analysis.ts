@@ -31,6 +31,8 @@ export type FindingLevel = z.infer<typeof FindingLevel>;
 export const AnalysisStep = z.object({
   /** `explain`: an agent puts what the scanners found into plain words. */
   topic: z.union([AnalysisTopic, z.literal('explain')]),
+  /** How many new findings an agent may write for the topic; absent for scans and in older reports. */
+  limit: z.number().int().positive().optional(),
   state: z.enum(['waiting', 'running', 'done', 'failed', 'stopped']),
   found: z.number().int().nonnegative(),
   /** There was nothing to look at, such as a project without packages. */
@@ -90,6 +92,8 @@ export const AnalysisSummary = z.object({
   closed: z.number().int().nonnegative().nullable(),
   /** What the agents used; 0 when only scanners ran. */
   tokens: z.number().int().nonnegative(),
+  /** It started by itself, at the time set in the project's settings. */
+  scheduled: z.boolean(),
   createdAt: z.string(),
   finishedAt: z.string().nullable(),
 });
@@ -117,6 +121,27 @@ export const StartAnalysisBody = z.object({
 });
 export type StartAnalysisBody = z.input<typeof StartAnalysisBody>;
 
+export const MAX_FINDING_LIMIT = 50;
+export const AnalysisSettings = z.object({
+  /** It starts by itself, at the times of `cron`. */
+  scheduled: z.boolean(),
+  cron: z.string().trim().min(1).max(100),
+  /** How many new findings an agent may write for each topic. */
+  maxFindings: z.number().int().min(1).max(MAX_FINDING_LIMIT),
+});
+export type AnalysisSettings = z.infer<typeof AnalysisSettings>;
+
+/** `/api/projects/:id/analysis-settings` */
+export const UpdateAnalysisSettingsBody = AnalysisSettings.partial().strict();
+export type UpdateAnalysisSettingsBody = z.input<typeof UpdateAnalysisSettingsBody>;
+
+export const AnalysisSettingsView = AnalysisSettings.extend({
+  /** When the next one starts by itself; null while that is off. */
+  nextAt: z.string().nullable(),
+  timeZone: z.string(),
+});
+export type AnalysisSettingsView = z.infer<typeof AnalysisSettingsView>;
+
 export const AnalysesView = z.object({
   /** Newest first. */
   analyses: z.array(AnalysisSummary),
@@ -126,6 +151,7 @@ export const AnalysesView = z.object({
   ),
   /** Who reads it when nobody is chosen; null when no agent can. */
   automatic: z.string().nullable(),
+  settings: AnalysisSettingsView,
   /** What was chosen the last time; null before the first. */
   last: z
     .object({

@@ -18,13 +18,14 @@ export function registerCronRoutes(
   db: Db,
   cron: CronService,
   hooks: JobHookService,
+  timeZone: string,
 ): void {
   app.get<{ Querystring: { projectId?: string } }>('/api/cron', async (request): Promise<ScheduledJob[]> =>
     cron.list(request.query.projectId),
   );
 
   /** Everything that starts by itself, the soonest first. */
-  app.get('/api/upcoming', async (): Promise<UpcomingStart[]> => upcomingStarts(db));
+  app.get('/api/upcoming', async (): Promise<UpcomingStart[]> => upcomingStarts(db, timeZone));
 
   app.post<{ Body: CreateScheduledJobBody }>('/api/cron', async (request, reply): Promise<ScheduledJob> => {
     const job = cron.create(request.body ?? {});

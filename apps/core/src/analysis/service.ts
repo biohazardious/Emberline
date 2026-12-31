@@ -12,6 +12,7 @@ import {
   type AnalysisStep,
   type AnalysisSummary,
   type AnalysisTopic,
+  DEEP_TOPICS,
   type DeepTopic,
   FINDING_LEVELS,
   FindingIssueBody,
@@ -19,10 +20,12 @@ import {
   isScanTopic,
   type QuotaWindow,
   type Run,
+  SCAN_TOPICS,
   START_WORK,
   StartAnalysisBody,
   type TicketStatus,
   UpdateFindingBody,
+  type AnalysisSettingsView,
 } from '@emberline/protocol';
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or } from 'drizzle-orm';
 import { cancelCommand, isRunnerGone } from '../command-exec.js';
@@ -42,7 +45,8 @@ import { maskSecrets } from '../secrets/patterns.js';
 import { clipText, stripControlChars } from '../text/control-chars.js';
 import type { TicketService } from '../tickets/service.js';
 import { byLevel, type FoundThing, maybeSecret } from './findings.js';
-import { NobodyReads, projectFiles, ProjectReader, type Where } from './reader.js';
+import { analysisSettings, changeAnalysisSettings, dueAnalyses } from './schedule.js';
+import { DEFAULT_LIMIT, NobodyReads, projectFiles, ProjectReader, type Where } from './reader.js';
 import { scanProject } from './scan.js';
 import { SCANNER_NAMES, SCANNER_OF, type Scanners } from './scanners.js';
 
@@ -55,6 +59,7 @@ const KEPT = 10;
 /** Findings an agent explains at a time. */
 const EXPLAINED = 60;
 const RETRY_MS = 3_000;
+const TICK_MS = 60_000;
 /** How often a step starts again because the runner went away during it. */
 const RUNNER_TRIES = 4;
 const NO_REAL_KEY = 'It does not look like a real password or key.';
@@ -72,6 +77,7 @@ export interface AnalysisDeps {
   notify?: (occurrence: string, message: NotificationMessage) => void;
   /** Throws while Emberline is about to restart. */
   assertMayStart?: () => void;
+  timeZone?: string;
   log?: (message: string, error: unknown) => void;
   retryMs?: number;
 }
@@ -100,6 +106,8 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   private readonly turns = new Map<number, symbol>();
   /** Counts how often the runner went away. */
   private drops = 0;
+  private timer?: NodeJS.Timeout;
+  private readonly timeZone: string;
   private readonly onStatus = (status: string) => {
     if (status !== 'connected') this.drops++;
   };
@@ -117,6 +125,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   constructor(private readonly deps: AnalysisDeps) {
     super();
     this.db = deps.db;
+    this.timeZone = deps.timeZone ?? 'UTC';
     this.reader = new ProjectReader({
       db: deps.db,
       installed: deps.installed,
@@ -132,9 +141,12 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   start(): void {
     for (const row of this.db.select().from(analyses).where(eq(analyses.state, 'running')).all())
       this.run(row.id);
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+    this.timer.unref();
   }
 
   close(): void {
+    clearInterval(this.timer);
     this.closing.abort();
     this.deps.ptyd.off('status', this.onStatus);
     this.deps.tickets.off('moved', this.onMoved);
@@ -180,6 +192,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       falseAlarms: findings.filter((f) => f.falseAlarm && !f.hidden).length,
       closed: row.closed,
       tokens: row.tokens,
+      scheduled: row.scheduled,
       createdAt: row.createdAt.toISOString(),
       finishedAt: row.finishedAt?.toISOString() ?? null,
     };
@@ -227,6 +240,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       analyses: this.rows(projectId).map((row) => this.summary(row)),
       agents: this.reader.agents(projectId),
       automatic: this.reader.automatic(projectId),
+      settings: analysisSettings(this.db, projectId, this.timeZone),
       last: last.success
         ? {
             ...last.data,
@@ -257,8 +271,60 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
 
   // Starting and stopping
 
+  settings(projectId: string): AnalysisSettingsView {
+    this.project(projectId);
+    return analysisSettings(this.db, projectId, this.timeZone);
+  }
+
+  updateSettings(projectId: string, input: unknown): AnalysisSettingsView {
+    this.project(projectId);
+    changeAnalysisSettings(this.db, projectId, input, this.timeZone);
+    this.emit('change', projectId);
+    return this.settings(projectId);
+  }
+
+  /** Starts what is due, also what was missed while core was stopped. */
+  tick(now = new Date()): void {
+    if (this.closing.signal.aborted) return;
+    for (const { id, name } of dueAnalyses(this.db, this.timeZone, now)) {
+      // One that is still going on is this one.
+      if (this.rows(id)[0]?.state === 'running') continue;
+      try {
+        this.launch(id, this.scheduledChoice(id), true);
+      } catch (error) {
+        this.deps.notify?.(`analysis-start:${id}:${now.getTime()}`, {
+          event: 'run_finished',
+          title: `The analysis of ${name} could not start by itself`,
+          body: (error as Error).message,
+          priority: 'default',
+          tags: ['x', 'emberline'],
+          path: `/projects/${encodeURIComponent(id)}/analysis`,
+        });
+      }
+    }
+  }
+
+  /** What the person looked for the last time, or everything. No agent starts on what is found. */
+  private scheduledChoice(projectId: string): StartAnalysisBody {
+    const { last, automatic } = this.view(projectId);
+    return last
+      ? { ...last, startWork: 'none' }
+      : {
+          topics: automatic === null ? [...SCAN_TOPICS] : [...SCAN_TOPICS, ...DEEP_TOPICS],
+          explain: automatic !== null,
+        };
+  }
+
   begin(projectId: string, input: unknown): AnalysisSummary {
-    const { topics, explain, route, startWork } = StartAnalysisBody.parse(input);
+    const choice = StartAnalysisBody.parse(input);
+    const started = this.launch(projectId, choice, false);
+    const topics = [...new Set(choice.topics)];
+    writeProjectSettings(this.db, projectId, { analysis: { ...choice, topics } });
+    return started;
+  }
+
+  private launch(projectId: string, input: StartAnalysisBody, scheduled: boolean): AnalysisSummary {
+    const { topics, explain, route } = StartAnalysisBody.parse(input);
     const wanted = [...new Set(topics)];
     this.project(projectId);
     const [latest, ...older] = this.rows(projectId);
@@ -275,8 +341,10 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
           'no_agent_ready',
         );
     }
+    const { maxFindings } = analysisSettings(this.db, projectId, this.timeZone);
     const step = (topic: Step): AnalysisStep => ({
       topic,
+      ...(topic === 'explain' || isScanTopic(topic) ? {} : { limit: maxFindings }),
       state: 'waiting',
       found: 0,
       error: null,
@@ -292,11 +360,10 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       if (old.length > 0) tx.delete(analyses).where(inArray(analyses.id, old)).run();
       return tx
         .insert(analyses)
-        .values({ projectId, steps: order.map(step), route, createdAt: new Date() })
+        .values({ projectId, steps: order.map(step), route, scheduled, createdAt: new Date() })
         .returning()
         .get();
     });
-    writeProjectSettings(this.db, projectId, { analysis: { topics: wanted, explain, route, startWork } });
     this.emit('change', projectId);
     this.run(row.id);
     return this.summary(row);
@@ -467,11 +534,13 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     // What only an agent took for a false alarm may be reported: this one may see a hole there.
     const others = () =>
       this.findings(id).filter((f) => f.topic !== topic && !(f.falseAlarm && f.judge === 'agent'));
+    const limit = this.now(id)?.steps.find((step) => step.topic === topic)?.limit ?? DEFAULT_LIMIT;
     const { answer, by, local, tokens } = await this.reader.read(
       topic,
       before.map((f) => ({ id: f.id, problem: f.problem, file: f.file, hidden: !stands(f) })),
       others(),
       where,
+      limit,
     );
     if (where.stopped()) throw new Error('The analysis was stopped.');
     const used = new Set<number>();
@@ -484,22 +553,26 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
         // A small model says the same under every topic, whatever it was told.
         !(f.line && known.some((o) => o.line === f.line && o.file === placeIn(where.cwd, f.file))),
     );
-    const found = told.map((f): FoundThing => {
+    let added = 0;
+    const found = told.flatMap((f): FoundThing[] => {
       const again = before.find((b) => b.id === f.earlier && !used.has(b.id));
       if (again) used.add(again.id);
+      else if (++added > limit) return [];
       const file = placeIn(where.cwd, f.file);
-      return {
-        // An idea can wait, whatever the agent makes of it.
-        level: topic === 'ideas' ? 'minor' : f.level,
-        problem: f.problem,
-        fix: f.fix,
-        why: f.why,
-        file,
-        line: file && f.line && f.line > 0 ? Math.trunc(f.line) : null,
-        detail: '',
-        mark: again?.mark ?? `${topic}:${crypto.randomUUID()}`,
-        places: null,
-      };
+      return [
+        {
+          // An idea can wait, whatever the agent makes of it.
+          level: topic === 'ideas' ? 'minor' : f.level,
+          problem: f.problem,
+          fix: f.fix,
+          why: f.why,
+          file,
+          line: file && f.line && f.line > 0 ? Math.trunc(f.line) : null,
+          detail: '',
+          mark: again?.mark ?? `${topic}:${crypto.randomUUID()}`,
+          places: null,
+        },
+      ];
     });
     // What it was asked about and said nothing of stays; those hidden stay hidden.
     const kept = before.filter((b) => !used.has(b.id) && !answer.fixed.includes(b.id));
@@ -635,7 +708,26 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       if (before) closed = (closed ?? 0) + before.filter((f) => stands(f) && !marks.has(f.mark)).length;
     }
     const over = this.change(id, { state: 'done', finishedAt: new Date(), closed });
-    if (over) this.tell(over, this.startWork(over));
+    if (!over) return;
+    if (over.scheduled) this.tellNew(over);
+    else this.tell(over, this.startWork(over));
+  }
+
+  /** One that started by itself tells only what the person has not heard yet. */
+  private tellNew(row: Row): void {
+    if (row.steps.every((step) => step.state === 'failed')) return this.tell(row, '');
+    const known = new Set(
+      row.steps.flatMap(({ topic }) =>
+        topic === 'explain' ? [] : (this.before(row.projectId, row.id, topic) ?? []).map((f) => f.mark),
+      ),
+    );
+    const fresh = this.findings(row.id).filter((f) => stands(f) && !known.has(f.mark));
+    if (fresh.length === 0) return;
+    this.tell(
+      row,
+      fresh.length === 1 ? 'It found 1 new thing.' : `It found ${fresh.length} new things.`,
+      fresh.some((f) => f.level === 'urgent'),
+    );
   }
 
   /** Agents start on what the person chose before the analysis: how that went, in a sentence. */
@@ -659,7 +751,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       : `Agents start on ${wanted.length} findings.`;
   }
 
-  private tell(row: Row, work: string): void {
+  private tell(row: Row, work: string, urgent?: boolean): void {
     const { counts, steps } = this.summary(row);
     const { name } = this.project(row.projectId);
     const all = counts.urgent + counts.important + counts.minor;
@@ -676,7 +768,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       event: 'run_finished',
       title: failed ? `The analysis of ${name} did not work` : `The analysis of ${name} is finished`,
       body: failed ? 'Open it to see why, and try it again.' : work || found,
-      priority: counts.urgent > 0 ? 'high' : 'default',
+      priority: (urgent ?? counts.urgent > 0) ? 'high' : 'default',
       tags: [failed ? 'x' : 'white_check_mark', 'emberline'],
       path: `/projects/${encodeURIComponent(row.projectId)}/analysis?report=${row.id}`,
     });

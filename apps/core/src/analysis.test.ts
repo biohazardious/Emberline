@@ -1,12 +1,19 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AnalysesView, Analysis, AnalysisSummary, StartAnalysisBody } from '@emberline/protocol';
+import type {
+  AnalysesView,
+  Analysis,
+  AnalysisSettingsView,
+  AnalysisSummary,
+  StartAnalysisBody,
+} from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { codeFindings, packageFindings } from './analysis/findings.js';
 import { explainPrompt, readAnswer, readPrompt, wholeProject } from './analysis/reader.js';
 import { Scanners } from './analysis/scanners.js';
+import { type AnalysisDeps, AnalysisService } from './analysis/service.js';
 import { unsavedTurns } from './usage/unsaved-answers.js';
 import { analyses, analysisFindings, tickets } from './db/schema.js';
 import { type AgentHarness, startAgentHarness, wgit } from './test-agent-harness.js';
@@ -231,6 +238,20 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     earlier: null,
     ...fields,
   });
+
+  /** One beside that of the app, as after a restart. */
+  const secondService = (notify?: AnalysisDeps['notify']) =>
+    new AnalysisService({
+      db: h.t.db,
+      tickets: h.t.tickets,
+      runs: h.t.runs,
+      forge: h.t.forge,
+      scanners: new Scanners(),
+      ptyd: h.t.ptyd,
+      installed: () => true,
+      windows: () => [],
+      notify,
+    });
 
   beforeEach(async () => {
     tools = mkdtempSync(path.join(tmpdir(), 'analysis-tools-'));
@@ -553,17 +574,7 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
       .returning()
       .get();
     await h.t.app.ready();
-    const { AnalysisService } = await import('./analysis/service.js');
-    const service = new AnalysisService({
-      db: h.t.db,
-      tickets: h.t.tickets,
-      runs: h.t.runs,
-      forge: h.t.forge,
-      scanners: new Scanners(),
-      ptyd: h.t.ptyd,
-      installed: () => true,
-      windows: () => [],
-    });
+    const service = secondService();
     service.start();
     expect(await over(id)).toMatchObject({ state: 'done', findings: [{}] });
     service.close();
@@ -678,6 +689,70 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     const { id } = await look({ topics: ['bugs'], startWork: 'urgent' });
     await expect.poll(() => states(id), { timeout: 10_000 }).toEqual(['in_progress', null, null]);
     expect((await view()).last).toMatchObject({ startWork: 'urgent' });
+  });
+
+  it('starts by itself when that is wanted, and tells only of what is new', async () => {
+    const settings = `/api/projects/${shop.id}/analysis-settings`;
+    expect(await ok('GET', settings)).toMatchObject({ scheduled: false, maxFindings: 25, nextAt: null });
+    expect((await h.api('PATCH', settings, { cron: '*/5 * * * *' })).statusCode).toBe(400);
+    expect((await h.api('PATCH', settings, { cron: 'often' })).statusCode).toBe(400);
+    const on = await ok<AnalysisSettingsView>('PATCH', settings, { scheduled: true, cron: '0 3 * * *' });
+    expect(Date.parse(on.nextAt!)).toBeGreaterThan(Date.now());
+    expect((await h.api('GET', '/api/upcoming')).json()).toMatchObject([
+      { kind: 'analysis', projectId: shop.id, at: on.nextAt },
+    ]);
+
+    agent({ findings: [thought({ level: 'urgent' })], fixed: [] });
+    await look({ topics: ['bugs'], startWork: 'urgent' });
+    await expect.poll(async () => (await view()).analyses[0]!.state).toBe('done');
+    const told: string[] = [];
+    const service = secondService((_, message) => told.push(message.body));
+    try {
+      service.tick();
+      expect((await view()).analyses).toHaveLength(1);
+      const due = async (days: number) => {
+        const before = (await view()).analyses[0]!.id;
+        service.tick(new Date(Date.now() + days * 86_400_000));
+        const [latest] = (await view()).analyses;
+        expect(latest!.id).toBeGreaterThan(before);
+        expect(latest).toMatchObject({ scheduled: true, steps: [{ topic: 'bugs' }] });
+        return over(latest!.id);
+      };
+      // The same again is not worth a message.
+      const [known] = (await report((await view()).analyses[0]!.id)).findings;
+      agent({ findings: [thought({ earlier: known!.id })], fixed: [] });
+      await due(1);
+      expect(told).toEqual([]);
+      agent({ findings: [thought({ problem: 'It is slow to stop.', line: 9 })], fixed: [] });
+      const last = await due(2);
+      expect(told).toEqual(['It found 1 new thing.']);
+      expect(last.findings.find((f) => f.problem === 'It is slow to stop.')!.task).toBeNull();
+      // Each time is due once.
+      service.tick(new Date(Date.now() + 2 * 86_400_000));
+      expect((await view()).analyses).toHaveLength(3);
+    } finally {
+      service.close();
+    }
+  });
+
+  it('keeps to the limit of the project, which what is known already does not fill', async () => {
+    const some = (...names: string[]) => names.map((name) => thought({ problem: `${name} breaks.` }));
+    await ok('PATCH', `/api/projects/${shop.id}/analysis-settings`, { maxFindings: 2 });
+    agent({ findings: some('One', 'Two', 'Three'), fixed: [] });
+    const first = await look({ topics: ['bugs'] });
+    expect(readFileSync(path.join(tools, 'asked'), 'utf8')).toContain('at most 2,');
+    expect(first.steps[0]).toMatchObject({ limit: 2, found: 2 });
+    const again = first.findings.map((f) => thought({ problem: f.problem, earlier: f.id }));
+    agent({ findings: [...again, ...some('Four', 'Five', 'Six')], fixed: [] });
+    expect((await look({ topics: ['bugs'] })).findings.map((f) => f.problem).sort()).toEqual([
+      'Five breaks.',
+      'Four breaks.',
+      'One breaks.',
+      'Two breaks.',
+    ]);
+    expect(
+      (await h.api('PATCH', `/api/projects/${shop.id}/analysis-settings`, { maxFindings: 0 })).statusCode,
+    ).toBe(400);
   });
 
   it('opens an issue, and none about a security hole where everyone reads it unless told to', async () => {

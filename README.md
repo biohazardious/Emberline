@@ -135,15 +135,15 @@ Emberline gives AI agents a shell, your Git access and your sign-ins. **Protect 
 
 ## Documentation
 
-| Page                                     | What it covers                                                                                                                 |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| [Guide](docs/GUIDE.md)                   | Git page, issues and repositories, Docker engine, local models, phone and notifications, desktop, mobile and embedded projects |
-| [Configuration](docs/CONFIGURATION.md)   | Every environment variable, and the file that prepares, previews and checks a project                                          |
-| [Running an install](docs/OPERATIONS.md) | Updating, backups, a forgotten password, health checks and metrics                                                             |
-| [TrueNAS](docs/TRUENAS.md)               | Installing Emberline as an app on TrueNAS                                                                                      |
-| [Security](SECURITY.md)                  | What is protected and what isn't, and a recommended setup                                                                      |
-| [Design](docs/DESIGN.md)                 | How Emberline is built, and why                                                                                                |
-| [Changelog](CHANGELOG.md)                | What changed in each version                                                                                                   |
+| Page                                     | What it covers                                                                                                                           |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [Guide](docs/GUIDE.md)                   | Git page, issues and repositories, analysis, Docker engine, local models, phone and notifications, desktop, mobile and embedded projects |
+| [Configuration](docs/CONFIGURATION.md)   | Every environment variable, and the file that prepares, previews and checks a project                                                    |
+| [Running an install](docs/OPERATIONS.md) | Updating, backups, a forgotten password, health checks and metrics                                                                       |
+| [TrueNAS](docs/TRUENAS.md)               | Installing Emberline as an app on TrueNAS                                                                                                |
+| [Security](SECURITY.md)                  | What is protected and what isn't, and a recommended setup                                                                                |
+| [Design](docs/DESIGN.md)                 | How Emberline is built, and why                                                                                                          |
+| [Changelog](CHANGELOG.md)                | What changed in each version                                                                                                             |
 
 ## Contributing
 

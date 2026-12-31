@@ -122,6 +122,10 @@
   max-width: 240px;
 }
 
+.analysis-limit {
+  margin: 0;
+}
+
 .analysis-foot {
   padding-top: 18px;
   border-top: 1px solid var(--line);

@@ -122,9 +122,14 @@ export function reportTitle(report: AnalysisSummary): string {
   return report.steps.some((s) => s.state === 'done') ? t('No problems found.') : t('Nothing was looked at.');
 }
 
+/** The limit that held for this report; null when no agent looked for anything, or it is not known. */
+export const reportLimit = ({ steps }: AnalysisSummary): number | null =>
+  steps.find((step) => step.limit !== undefined)?.limit ?? null;
+
 export function reportNote(report: AnalysisSummary): string {
   const n = total(report);
   const parts = n === 0 ? [] : [n === 1 ? t('1 finding.') : t('{n} findings.', { n })];
+  if (report.scheduled) parts.push(t('This analysis started by itself.'));
   if (report.falseAlarms > 0)
     parts.push(
       report.falseAlarms === 1

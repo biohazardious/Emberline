@@ -38,6 +38,7 @@ const summary = (fields: Partial<AnalysisSummary> = {}): AnalysisSummary => ({
   falseAlarms: 0,
   closed: null,
   tokens: 0,
+  scheduled: false,
   createdAt: '2026-12-28T10:00:00.000Z',
   finishedAt: '2026-12-28T10:05:00.000Z',
   ...fields,
@@ -67,6 +68,7 @@ const view = (fields: Partial<AnalysesView> = {}): AnalysesView => ({
   analyses: [],
   agents: [{ agent: 'claude', models: [{ id: 'opus', label: 'Opus' }] }],
   automatic: 'Claude Opus',
+  settings: { scheduled: false, cron: '0 3 * * 1', maxFindings: 25, nextAt: null, timeZone: 'UTC' },
   last: null,
   ...fields,
 });
@@ -113,7 +115,9 @@ describe('choosing', () => {
       [`POST ${LIST}`]: () => (analyses.push(started), started),
     });
     await waitFor(() => expect(getButton('Start 8 analyses')).toBeTruthy());
+    expect(container.textContent).toContain('writes down 25 new findings at most');
     await click(getButton('Clear selection'));
+    expect(container.textContent).not.toContain('new findings at most');
     expect(getButton('Choose at least one').disabled).toBe(true);
     expect(container.textContent).not.toContain('Agent:');
     await click(container.querySelectorAll('input[type=checkbox]')[1]!);

@@ -16,6 +16,7 @@ import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { TOPIC_TEXT } from '../../analysisText';
 import { t } from '../../i18n';
+import { projectSettingsPath } from '../../projectSettingsSections';
 import { agentName } from '../composer/StartNotice';
 import { settingsPath } from '../settings/sections';
 import { Select } from '../ui/Select';
@@ -167,6 +168,17 @@ export function AnalysisPicker({
             </p>
           )}
         </div>
+      )}
+      {chosen.some((topic) => !isScanTopic(topic)) && (
+        <p className="muted analysis-limit">
+          {view.settings.maxFindings === 1
+            ? t('For each topic the agent writes down 1 new finding at most, or none when all is well.')
+            : t(
+                'For each topic the agent writes down {n} new findings at most. It may be fewer, or none when all is well.',
+                { n: view.settings.maxFindings },
+              )}{' '}
+          <Link href={projectSettingsPath(projectId, 'analysis')}>{t('Change')}</Link>
+        </p>
       )}
       {error && (
         <p className="form-error" role="alert">

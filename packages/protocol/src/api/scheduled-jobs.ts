@@ -91,7 +91,7 @@ export type UpdateScheduledJobBody = z.input<typeof UpdateScheduledJobBody>;
 
 /** Something that starts by itself, at its next time. */
 export const UpcomingStart = z.object({
-  kind: z.enum(['schedule', 'task']),
+  kind: z.enum(['schedule', 'task', 'analysis']),
   id: z.string(),
   title: z.string(),
   /** The task's key; null for a schedule. */

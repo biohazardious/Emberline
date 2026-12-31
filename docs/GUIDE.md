@@ -43,6 +43,13 @@ A task can have up to ten labels, such as `bug` or `later`. Type them in the tas
 
 **Azure DevOps and TFS.** Under **Settings → Git accounts**, choose **Azure DevOps / TFS** for a server of your own (Azure DevOps Server, or Team Foundation Server 2017 and later, for its Git repositories) or for dev.azure.com. Enter the address up to the collection, such as `https://tfs.example.com/tfs/DefaultCollection`, and a personal access token. Cloning, pushing, pull requests with their state and build, and creating a repository in a project work as with the others. Connect the project with its https address: Emberline's ssh keys are of a kind these servers don't take. Work items can't be imported, and there are no release pages, so a release ends with its tag. When the server refuses every token, look whether Basic Authentication is turned on in its IIS: personal access tokens don't work with it. A server with a certificate of its own needs [that certificate](CONFIGURATION.md#custom-certificates) too.
 
+## Analysis
+
+An analysis looks a whole project over. Its scans use no tokens; for the other topics an agent reads the code. Two things are set in the project's settings, under Analysis:
+
+- **Analyze by itself** starts one regularly: every day, on weekdays, every week, every month, or by a cron expression, once an hour at most. It is off until you turn it on. It looks for what you chose in the last analysis, or for everything if there was none, and starts no agent on what it finds. You get a message only when something new is found, or when it did not work. One that was due while Emberline was stopped starts once Emberline runs again.
+- **New findings for each topic, at most** is the limit for the agent, 25 unless you change it. It is a limit and no goal: a short or an empty list is fine. Findings of an earlier analysis that still hold are listed as well and do not count towards it.
+
 ## Docker engine
 
 Some projects only run in containers: their own compose file, a database, system packages. Emberline runs an isolated Docker engine next to the runner, so agents can build and run containers and Preview can show a compose service. It is on by default: `make up` and `docker compose up -d` start it. The first start pulls `docker:29.8.2-dind-rootless` (a few hundred MB).

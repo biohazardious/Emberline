@@ -574,7 +574,7 @@ export async function buildServer(
   registerGitRoutes(app, gitPage);
   registerIssueRoutes(app, new IssueImportService(deps.db, deps.tickets, forge, issueSync), issueSync);
   const jobHooks = new JobHookService(deps.db, cron, deps.tickets);
-  registerCronRoutes(app, deps.db, cron, jobHooks);
+  registerCronRoutes(app, deps.db, cron, jobHooks, deps.config.timeZone);
   await app.register(async (scope) => registerJobHookRoutes(scope, jobHooks));
   registerUpdateRoutes(app, updates);
   registerBackupRoutes(app, backups);
@@ -615,6 +615,7 @@ export async function buildServer(
     windows: () => deps.scheduler.state().windows,
     notify: (occurrence, message) => notifications.notifyRequest(occurrence, message),
     assertMayStart: () => backups.assertNotRestoring(),
+    timeZone: deps.config.timeZone,
     log: (message, err) => app.log.error({ err }, message),
   });
   app.addHook('onReady', () => analysis.start());

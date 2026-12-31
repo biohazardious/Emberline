@@ -4079,6 +4079,25 @@ const tr: Catalog = {
   'Pull requests: feedback is sent automatically': "Pull request'ler: geri bildirim otomatik gönderiliyor",
   'Pull requests': "Pull request'ler",
   'Open a pull request for finished work': 'Biten iş için pull request aç',
+  'When it starts by itself, and how much it finds':
+    'Ne zaman kendiliğinden başlar, en fazla kaç bulgu yazar',
+  'Analyze by itself': 'Kendiliğinden analiz et',
+  '{when}. Next: {time}': '{when}. Sıradaki: {time}',
+  'Emberline looks the project over regularly, at the time you choose.':
+    'Emberline projeyi seçtiğiniz zamanda düzenli olarak gözden geçirir.',
+  'It looks for what you chose in the last analysis, or for everything if there was none. You get a message only when it finds something new. No agent starts on what it finds. Reading the project uses tokens each time.':
+    'Son analizde seçtiğiniz konulara bakar, henüz analiz yapılmadıysa hepsine. Yalnızca yeni bir şey bulduğunda mesaj alırsınız. Bulduklarını düzeltmeye kendiliğinden başlamaz. Projeyi okumak her seferinde token harcar.',
+  'New findings for each topic, at most': 'Konu başına en fazla yeni bulgu',
+  'A limit, not a goal: the agent may write fewer, or none when all is well.':
+    'Bu bir sınırdır, hedef değildir: ajan daha az yazabilir, her şey yolundaysa hiç yazmayabilir.',
+  'For each topic the agent writes down 1 new finding at most, or none when all is well.':
+    'Ajan her konu için en fazla 1 yeni bulgu yazar, her şey yolundaysa hiç yazmaz.',
+  'For each topic the agent writes down {n} new findings at most. It may be fewer, or none when all is well.':
+    'Ajan her konu için en fazla {n} yeni bulgu yazar. Daha az olabilir, her şey yolundaysa hiç yazmaz.',
+  'This analysis started by itself.': 'Bu analiz kendiliğinden başladı.',
+  'Limit: 1 new finding for each topic an agent reads.': 'Sınır: ajanın okuduğu her konu için 1 yeni bulgu.',
+  'Limit: {n} new findings for each topic an agent reads.':
+    'Sınır: ajanın okuduğu her konu için {n} yeni bulgu.',
   'When the checks pass, Emberline pushes the branch and opens a pull request. Nothing is merged here.':
     'Kontroller geçince Emberline dalı push eder ve bir pull request açar. Burada hiçbir şey birleştirilmez.',
   'Also for tasks you start yourself. The task stays in Review and is done once the pull request is merged on the Git server, which Emberline looks at every 5 minutes. This takes the place of Merge when checks pass. A repository and an account for it have to be connected.':

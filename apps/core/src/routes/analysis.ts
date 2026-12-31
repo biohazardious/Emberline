@@ -1,4 +1,10 @@
-import type { AnalysesView, Analysis, AnalysisIssues, AnalysisSummary } from '@emberline/protocol';
+import type {
+  AnalysesView,
+  Analysis,
+  AnalysisIssues,
+  AnalysisSettingsView,
+  AnalysisSummary,
+} from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { AnalysisService } from '../analysis/service.js';
 
@@ -20,6 +26,13 @@ export function registerAnalysisRoutes(app: FastifyInstance, analysis: AnalysisS
   app.get<Project>('/api/projects/:id/analysis-issues', async (request): Promise<AnalysisIssues> =>
     analysis.issues(request.params.id),
   );
+  app.get<Project>('/api/projects/:id/analysis-settings', async (request): Promise<AnalysisSettingsView> =>
+    analysis.settings(request.params.id),
+  );
+  app.patch<Project>('/api/projects/:id/analysis-settings', async (request): Promise<AnalysisSettingsView> =>
+    analysis.updateSettings(request.params.id, request.body ?? {}),
+  );
+
   app.get<One>(one, async ({ params }): Promise<Analysis> =>
     analysis.get(params.id, number(params.analysis)),
   );

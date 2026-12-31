@@ -11,10 +11,13 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - Your own task templates also keep the agent, the model and the labels.
 - **The code in the second place**: the second place of the backups also gets each project's branches and tags, as one file per project that `git clone` opens. It is on for a place you choose now; for one you had, switch on **Copy the code too**. The Backups page names the projects whose Git history is on this server only.
 - **A pull request for finished work**: a project can have it opened by itself once the checks pass, in place of the merge, under Repository in its settings. The task is done when the pull request is merged on the Git server, and what waited for it starts then.
+- **An analysis by itself**: a project can be analyzed regularly, on the days and at the time you choose, under Analysis in its settings. It is off until you turn it on. You get a message only when something new is found, and no agent starts on it. The next one is listed under Coming up on Home.
+- How many new findings an agent may write for each topic of an analysis is a setting of the project, from 1 to 50. It stays at 25 until you change it. The Analysis page and each report say which limit holds, and that it is a limit and no goal.
 - Skills can be limited to projects, as MCP servers already could.
 
 ### Changed
 
+- Findings that an earlier analysis had already do not count towards the limit any more, so that they leave room for new ones.
 - The token limit per task moved from **Agents** to **Usage** in a project's settings, beside the cost limit.
 - The file inspector is no longer among the ready-made MCP servers: every agent reads files itself. Whoever turned it on keeps it.
 

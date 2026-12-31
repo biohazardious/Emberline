@@ -959,6 +959,8 @@ export const analyses = sqliteTable(
     /** Findings of the analysis before that are gone; null when nothing was looked at before. */
     closed: integer('closed'),
     tokens: integer('tokens').notNull().default(0),
+    /** It started by itself. */
+    scheduled: integer('scheduled', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
   },

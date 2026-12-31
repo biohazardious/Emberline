@@ -19,6 +19,7 @@ import {
   findingPlace,
   findingText,
   LEVEL_TEXT,
+  reportLimit,
   reportNote,
   reportTitle,
   stepName,
@@ -28,6 +29,7 @@ import { columnLabel } from '../../boardColumns';
 import { useApi } from '../../hooks/useApi';
 import { t, tServer } from '../../i18n';
 import { projectPath, taskPath } from '../../projectPaths';
+import { projectSettingsPath } from '../../projectSettingsSections';
 import { toastError, toastInfo } from '../../toast';
 import { SelectAction, SelectBar } from '../ui/SelectBar';
 import { AnalysisCharts } from './AnalysisCharts';
@@ -86,6 +88,7 @@ export function AnalysisReport({
       );
     });
 
+  const limit = reportLimit(report);
   const notHidden = report.findings.filter((f) => !f.hidden);
   const hidden = report.findings.length - notHidden.length;
   const visible = notHidden.filter((f) => !f.falseAlarm);
@@ -119,6 +122,14 @@ export function AnalysisReport({
         <div>
           <h2>{reportTitle(report)}</h2>
           <p className="muted">{reportNote(report)}</p>
+          {limit !== null && (
+            <p className="muted small">
+              {limit === 1
+                ? t('Limit: 1 new finding for each topic an agent reads.')
+                : t('Limit: {n} new findings for each topic an agent reads.', { n: limit })}{' '}
+              <Link href={projectSettingsPath(projectId, 'analysis')}>{t('Change')}</Link>
+            </p>
+          )}
         </div>
         <div className="analysis-start">
           {left.length > 1 && left.length > urgentLeft.length && (

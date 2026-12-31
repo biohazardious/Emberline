@@ -15,6 +15,7 @@ import { ContainerPreviewBox } from './ContainerPreviewBox';
 import { ComposeValuesSection } from './projectSettings/ComposeValuesSection';
 import './project-settings-ux.css';
 import { LocalOnlySection } from './projectSettings/LocalOnlySection';
+import { AnalysisSettingsSection } from './projectSettings/AnalysisSettingsSection';
 import { PrFeedbackSection } from './projectSettings/PrFeedbackSection';
 import { ProjectArchiveSection } from './ProjectArchive';
 import { ProjectDangerSection } from './projectSettings/ProjectDangerSection';
@@ -114,6 +115,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
     </>
   ),
   schedules: (project) => <ScheduledJobsPanel projects={[project]} />,
+  analysis: (project) => <AnalysisSettingsSection project={project} />,
   usage: (project) => (
     <>
       <BudgetPanel project={project} />

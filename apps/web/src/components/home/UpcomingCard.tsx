@@ -1,5 +1,5 @@
 import type { UpcomingStart } from '@emberline/protocol';
-import { CalendarClock, ListTodo } from 'lucide-react';
+import { CalendarClock, ListTodo, ScanSearch } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { useApi } from '../../hooks/useApi';
@@ -9,7 +9,14 @@ import { clockTime } from '../../runStatus';
 
 const SHOWN = 5;
 
-/** What starts by itself next: schedules, and tasks with a time. Nothing when there is none. */
+const ICONS = { schedule: CalendarClock, task: ListTodo, analysis: ScanSearch } as const;
+
+function pathOf({ kind, projectId, id }: UpcomingStart): string {
+  if (kind === 'task') return taskPath(projectId, id);
+  return projectPath(projectId, 'settings', { tab: kind === 'schedule' ? 'schedules' : 'analysis' });
+}
+
+/** What starts by itself next: schedules, analyses, and tasks with a time. Nothing when there is none. */
 export function UpcomingCard({ now, projects }: { now: number; projects: readonly string[] | null }) {
   const { data } = useApi<UpcomingStart[]>('/api/upcoming', 30_000);
   const [all, setAll] = useState(false);
@@ -23,19 +30,17 @@ export function UpcomingCard({ now, projects }: { now: number; projects: readonl
       <div className="home-card ui-card">
         <ul className="home-rows home-upcoming">
           {(all ? starts : starts.slice(0, SHOWN)).map((start) => {
-            const Icon = start.kind === 'schedule' ? CalendarClock : ListTodo;
+            const Icon = ICONS[start.kind];
             return (
               <li key={`${start.kind} ${start.id}`}>
                 <Icon className="icon" aria-hidden />
                 <span className="home-upcoming-text">
-                  <Link
-                    href={
-                      start.kind === 'schedule'
-                        ? projectPath(start.projectId, 'settings', { tab: 'schedules' })
-                        : taskPath(start.projectId, start.id)
-                    }
-                  >
-                    {start.key ? `${start.key} ${start.title}` : start.title}
+                  <Link href={pathOf(start)}>
+                    {start.kind === 'analysis'
+                      ? t('Analysis')
+                      : start.key
+                        ? `${start.key} ${start.title}`
+                        : start.title}
                   </Link>
                   <span className="muted">
                     {start.kind === 'schedule'
