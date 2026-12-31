@@ -387,6 +387,48 @@ await scenario(
 );
 
 await scenario(
+  'code: a folder found by the search opens in a long list, and the page stays',
+  async (page) => {
+    await page.route(
+      (url) => url.pathname === `/api/projects/${project.id}/files`,
+      async (route) => {
+        const answer = await (await route.fetch()).json();
+        const folder = (path) => ({
+          ...answer.entries[0],
+          path,
+          name: path.split('/').at(-1),
+          kind: 'directory',
+        });
+        const many = Array.from({ length: 80 }, (_, i) => folder(`folder-${String(i).padStart(2, '0')}`));
+        await route.fulfill({
+          json: {
+            ...answer,
+            entries: [...many, folder('last'), folder('last/one'), folder('last/one/deepest')],
+          },
+        });
+      },
+    );
+    await page.goto(`${origin(page)}/projects/${project.id}/code`);
+    await page.getByPlaceholder('Filter files…').fill('deepest');
+    const found = page.locator('.code-tree-row[data-path="last/one/deepest"]');
+    await page.locator('.code-tree-row[data-path="folder-00"]').waitFor({ state: 'detached' });
+    await found.getByRole('button').first().click();
+    await page.locator('.code-tree-row[data-path="last"]').waitFor();
+    await page.waitForTimeout(300);
+    const place = await found.evaluate((row) => {
+      const main = document.querySelector('main.content');
+      const list = row.closest('.code-tree-list').getBoundingClientRect();
+      const { top, bottom } = row.getBoundingClientRect();
+      return {
+        inList: top >= list.top && bottom <= list.bottom,
+        page: main.scrollHeight - main.clientHeight,
+      };
+    });
+    assert.deepEqual(place, { inList: true, page: 0 }, 'the page scrolls behind the file list');
+  },
+);
+
+await scenario(
   'phone: a file and a commit open in place of their list',
   async (page) => {
     const own = `${origin(page)}/projects/${project.id}`;

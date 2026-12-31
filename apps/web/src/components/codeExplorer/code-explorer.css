@@ -162,6 +162,8 @@
 }
 
 .code-tree-list {
+  /* Holds the rows' hidden labels, which would make the page itself longer. */
+  position: relative;
   flex: 1;
   overflow-y: auto;
   display: flex;

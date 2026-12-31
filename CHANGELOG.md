@@ -17,6 +17,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A screenshot can be pasted into the answer to an agent's question.
 - An agent's request for permission is answered with one click also while a message to it is half written, and that message stays.
 - A folder found by the search under **Code** opens in the list.
+- The page under **Code** no longer scrolls into an empty space behind a long list of files.
 - The introduction says that **Next** turns off an agent that is not signed in, and where to turn it on again.
 
 ## [0.27.0] - 2026-12-31
