@@ -1856,8 +1856,6 @@ const tr: Catalog = {
   'Sequential Thinking & Deep Planner': 'Sıralı düşünme ve derin planlayıcı',
   'Provides structured multi-step reasoning and hypothesis revision tools for complex system architecture and root-cause debugging.':
     'Karmaşık sistem mimarisi ve kök neden bulma için yapılandırılmış, çok adımlı akıl yürütme ve varsayım gözden geçirme araçları sağlar.',
-  'Structured MCP filesystem operations for reading reference specifications, schemas, and multi-directory project layouts.':
-    'Başvuru belgelerini, şemaları ve çok klasörlü proje düzenlerini okumak için yapılandırılmış MCP dosya sistemi işlemleri.',
   'Allows DBA and Backend agents to inspect live PostgreSQL schemas, indexes, and explain plans via DATABASE_URL.':
     'DBA ve backend ajanlarının DATABASE_URL üzerinden canlı PostgreSQL şemalarını, indekslerini ve sorgu planlarını incelemesini sağlar.',
   'Queries GitHub issues, pull requests, workflow runs, and code search via GITHUB_PERSONAL_ACCESS_TOKEN.':

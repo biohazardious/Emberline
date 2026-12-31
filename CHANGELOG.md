@@ -4,6 +4,12 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- MCP servers and skills now reach Codex, Copilot, Antigravity and OpenCode too, not only Claude. Aider cannot use MCP servers, and a run that only plans gets them with Claude alone. The settings page says so.
+- An MCP server at an address (`sse` or `http`) takes headers, for example a key. They are stored encrypted and never shown again. Its variables, which did nothing, are no longer asked for.
+- Skills can be limited to projects, as MCP servers already could.
+
 ### Fixed
 
 - An agent that two devices continue at the same moment is started once. Two could start in the same folder.

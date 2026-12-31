@@ -450,7 +450,8 @@ export class Changes {
         return made(
           {
             secrets: [...new Set(draft.variables.map((v) => v.split('=')[0]!.trim()))]
-              .filter((name) => VARIABLE.test(name))
+              // An address takes headers instead, whose names may hold hyphens.
+              .filter((name) => VARIABLE.test(draft.url ? name.replaceAll('-', '_') : name))
               .slice(0, 10)
               .map((name) => secret(name, true)),
           },
@@ -717,7 +718,8 @@ export class Changes {
           command,
           args,
           url: remote ? runs : null,
-          env: typed(secrets, given),
+          env: remote ? {} : typed(secrets, given),
+          headers: remote ? typed(secrets, given) : {},
           enabled: true,
           builtIn: false,
           personas: [],

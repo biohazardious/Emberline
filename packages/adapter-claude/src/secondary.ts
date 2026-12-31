@@ -1,7 +1,7 @@
 /** The CLIs without hooks of their own: Antigravity, Copilot and Aider, on the SDK's generic wrapper. */
 import {
   buildWrappedCliLaunchSpec,
-  CLI_BROWSER_SERVERS,
+  cliServers,
   CLI_TOOL_TIMEOUT_MS,
   DEFAULT_CONTEXT_TOKENS,
   headlessAskProblem,
@@ -9,6 +9,7 @@ import {
   type LaunchSpec,
   LOCAL_DIR_SETUP,
   type LocalEndpoint,
+  type McpServerSpec,
   NO_CLOUD_KEYS,
   outputTokens,
 } from '@emberline/adapter-sdk';
@@ -51,17 +52,20 @@ export interface SecondaryCliLaunchOptions {
   endpoint?: LocalEndpoint;
   /** The live browser's tools (not Aider, which has no MCP). */
   browserTools?: boolean;
+  /** The servers a person added (not Aider either). */
+  mcpServers?: Record<string, McpServerSpec>;
 }
 
 /** Copilot's `--additional-mcp-config`, read from the environment so no quoting is needed. */
-const COPILOT_MCP_CONFIG = JSON.stringify({
-  mcpServers: Object.fromEntries(
-    Object.entries(CLI_BROWSER_SERVERS).map(([name, server]) => [
-      name,
-      { type: 'local', ...server, tools: ['*'], timeout: CLI_TOOL_TIMEOUT_MS },
-    ]),
-  ),
-});
+const copilotMcpConfig = (servers: ReturnType<typeof cliServers>) =>
+  JSON.stringify({
+    mcpServers: Object.fromEntries(
+      Object.entries(servers).map(([name, server]) => [
+        name,
+        { type: 'local', ...server, tools: ['*'], timeout: CLI_TOOL_TIMEOUT_MS },
+      ]),
+    ),
+  });
 
 /** A CLI that is missing says so and ends the run: another agent in its place would be one nobody chose. */
 const notInstalled = (name: string) =>
@@ -129,8 +133,10 @@ export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions):
   } else if (options.agent === 'copilot') {
     const bin = process.env.EMBERLINE_COPILOT_COMMAND?.trim() || 'copilot';
     // Unattended runs may use every tool and never ask; otherwise -p denies what needs approval.
-    if (options.browserTools) extraEnv.EMBERLINE_MCP_CONFIG = COPILOT_MCP_CONFIG;
-    const mcp = options.browserTools ? '--additional-mcp-config "$EMBERLINE_MCP_CONFIG" ' : '';
+    const servers = cliServers(options);
+    const some = Object.keys(servers).length > 0;
+    if (some) extraEnv.EMBERLINE_MCP_CONFIG = copilotMcpConfig(servers);
+    const mcp = some ? '--additional-mcp-config "$EMBERLINE_MCP_CONFIG" ' : '';
     const flags = `${autoApprove ? '--allow-all --no-ask-user ' : ''}${mcp}${modelFlag}`;
     extraEnv.COPILOT_AUTO_UPDATE = 'false';
     cliCmd = options.prompt
@@ -169,6 +175,7 @@ export function buildSecondaryCliLaunchSpec(options: SecondaryCliLaunchOptions):
     writesAnswer: options.agent === 'antigravity',
     // Antigravity reads its MCP servers from a file of its own: `emberline-cli-seed` adds them there.
     browserTools: options.browserTools && options.agent !== 'aider',
+    mcpServers: options.agent === 'aider' ? undefined : options.mcpServers,
     // Aider reports a failed login and still exits 0.
     statusCheck:
       options.agent === 'aider'

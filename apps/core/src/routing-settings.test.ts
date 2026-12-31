@@ -13,6 +13,7 @@ import {
   setModelCatalog,
 } from '@emberline/protocol';
 import { RUNNER_BIN } from './command-exec.js';
+import { setSetting } from './db/index.js';
 import { projects, settings } from './db/schema.js';
 import { resetOldAgyKeyRoutes } from './factory/agy-key-routes.js';
 import {
@@ -23,6 +24,7 @@ import {
   readProjectRoutes,
   resolveMcpServersForPersona,
   resolveRunRoutes,
+  resolveSkillPluginPromptForPersona,
   routeUsable,
   updateFactorySettings,
   writeProjectRoutes,
@@ -166,6 +168,45 @@ describe('persona routes', () => {
     const given = (projectId: string) =>
       JSON.stringify(resolveMcpServersForPersona(t.db, 'coder', projectId));
     expect(given('p1')).not.toEqual(given('p2'));
+  });
+
+  it('gives a skill only to the projects chosen for it, and a header with the address it is for', () => {
+    const { mcpServers, skillPlugins } = getFactorySettings(t.db);
+    const [skill, ...others] = skillPlugins;
+    const far = {
+      ...mcpServers.at(-1)!,
+      id: 'far',
+      builtIn: false,
+      enabled: true,
+      personas: [],
+      transport: 'http' as const,
+      url: 'https://far.example/mcp',
+      headers: { Authorization: 'Bearer k' },
+    };
+    updateFactorySettings(t.db, {
+      skillPlugins: [{ ...skill!, enabled: true, personas: [], projects: ['p1'] }, ...others],
+      mcpServers: [...mcpServers, far],
+    });
+    expect(resolveSkillPluginPromptForPersona(t.db, 'coder', 'p1')).toContain(skill!.name);
+    expect(resolveSkillPluginPromptForPersona(t.db, 'coder', 'p2')).not.toContain(skill!.name);
+    expect(resolveMcpServersForPersona(t.db, 'coder', 'p1').customMcpServers).toEqual({
+      far: { type: 'http', url: far.url, headers: far.headers },
+    });
+  });
+
+  it('keeps a server that is no longer offered for whoever turned it on, as their own', () => {
+    const old = (enabled: boolean) => ({
+      ...getFactorySettings(t.db).mcpServers[1]!,
+      id: 'filesystem-inspector',
+      builtIn: true,
+      enabled,
+    });
+    const find = () => getFactorySettings(t.db).mcpServers.find((s) => s.id === 'filesystem-inspector');
+    expect(find()).toBeUndefined();
+    setSetting(t.db, 'factory.settings', { mcpServers: [old(false)] });
+    expect(find()).toBeUndefined();
+    setSetting(t.db, 'factory.settings', { mcpServers: [old(true)] });
+    expect(find()).toMatchObject({ enabled: true, builtIn: false });
   });
 
   it('builds a run chain from a ticket tag followed by the persona chain', () => {

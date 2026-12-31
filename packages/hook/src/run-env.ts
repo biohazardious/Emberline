@@ -8,6 +8,7 @@ const KEYS = [
   'EMBERLINE_HOOK_TOKEN',
   'EMBERLINE_CORE_URL',
   'EMBERLINE_BROWSER_TOOLS',
+  'EMBERLINE_MCP_SERVERS',
 ] as const;
 /** The run's shell is only a few processes up. */
 const MAX_PARENTS = 12;

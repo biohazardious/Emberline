@@ -64,7 +64,11 @@ describe("the user's own MCP servers", () => {
           args: ['--token', 'k1'],
           env: { API_KEY: 'k2', HOME_DIR: '${HOME}/x', EMPTY: '' },
         },
-        web: { type: 'http', url: 'https://mcp.example.com/?key=k3' },
+        web: {
+          type: 'http',
+          url: 'https://mcp.example.com/?key=k3',
+          headers: { Authorization: 'Bearer k5' },
+        },
       },
     });
     const { mcpServers } = JSON.parse(spec.args[spec.args.indexOf('--mcp-config') + 1]!) as {
@@ -76,7 +80,7 @@ describe("the user's own MCP servers", () => {
         args: ['${EMBERLINE_MCP_1}', '${EMBERLINE_MCP_2}'],
         env: { API_KEY: '${EMBERLINE_MCP_3}', HOME_DIR: '${HOME}/x', EMPTY: '' },
       },
-      web: { type: 'http', url: '${EMBERLINE_MCP_4}' },
+      web: { type: 'http', url: '${EMBERLINE_MCP_4}', headers: { Authorization: '${EMBERLINE_MCP_5}' } },
     });
     expect(spec.env).toMatchObject({
       EMBERLINE_MCP_1: '--token',
@@ -84,6 +88,6 @@ describe("the user's own MCP servers", () => {
       EMBERLINE_MCP_3: 'k2',
       EMBERLINE_MCP_4: 'https://mcp.example.com/?key=k3',
     });
-    expect(spec.args.join(' ')).not.toMatch(/k[123]/);
+    expect(spec.args.join(' ')).not.toMatch(/k[1235]/);
   });
 });

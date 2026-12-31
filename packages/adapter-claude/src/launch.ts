@@ -91,15 +91,16 @@ function withoutValues(servers: Record<string, ClaudeMcpServerSpec>): {
     env[name] = value;
     return `\${${name}}`;
   };
+  const hiddenValues = (values: Record<string, string>) =>
+    Object.fromEntries(Object.entries(values).map(([k, v]) => [k, hidden(v)]));
   const without = Object.entries(servers).map(([id, server]): [string, ClaudeMcpServerSpec] => [
     id,
     {
       ...server,
       ...(server.args ? { args: server.args.map(hidden) } : {}),
       ...(server.url ? { url: hidden(server.url) } : {}),
-      ...(server.env
-        ? { env: Object.fromEntries(Object.entries(server.env).map(([k, v]) => [k, hidden(v)])) }
-        : {}),
+      ...(server.env ? { env: hiddenValues(server.env) } : {}),
+      ...(server.headers ? { headers: hiddenValues(server.headers) } : {}),
     },
   ]);
   return { servers: Object.fromEntries(without), env };

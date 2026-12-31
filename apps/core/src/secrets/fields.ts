@@ -15,21 +15,23 @@ const fields =
     return out;
   };
 
-/** The values of every MCP server's `env`. */
+/** The values of every MCP server's `env` and `headers`. */
 const mcpEnv = (v: unknown, f: Fn): unknown => {
   if (!v || typeof v !== 'object' || !Array.isArray((v as { mcpServers?: unknown }).mcpServers)) return v;
-  const s = v as { mcpServers: Array<{ env?: Record<string, unknown> } | null> };
+  const s = v as { mcpServers: Array<Record<string, unknown> | null> };
+  const mapped = (values: unknown): unknown =>
+    values && typeof values === 'object' && !Array.isArray(values)
+      ? Object.fromEntries(Object.entries(values).map(([k, x]) => [k, typeof x === 'string' && x ? f(x) : x]))
+      : values;
   return {
     ...s,
-    mcpServers: s.mcpServers.map((m) =>
-      m?.env && typeof m.env === 'object' && !Array.isArray(m.env)
-        ? {
-            ...m,
-            env: Object.fromEntries(
-              Object.entries(m.env).map(([k, x]) => [k, typeof x === 'string' && x ? f(x) : x]),
-            ),
-          }
-        : m,
+    mcpServers: s.mcpServers.map(
+      (m) =>
+        m && {
+          ...m,
+          ...(m.env ? { env: mapped(m.env) } : {}),
+          ...(m.headers ? { headers: mapped(m.headers) } : {}),
+        },
     ),
   };
 };

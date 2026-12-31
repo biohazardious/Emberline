@@ -1,7 +1,7 @@
 import type { SkillPluginEntry } from '@emberline/protocol';
 import { SettingRow } from '../../ui/SettingRow';
 import { Switch } from '../../ui/Switch';
-import { AccessField } from './AccessField';
+import { AccessField, ProjectAccessField } from './AccessField';
 import { t } from '../../../i18n';
 
 export function SkillPluginRow({
@@ -60,6 +60,11 @@ export function SkillPluginRow({
             name={t(skill.name)}
             personas={skill.personas}
             onChange={(personas) => onUpdate(skill.id, { personas })}
+          />
+          <ProjectAccessField
+            name={t(skill.name)}
+            projects={skill.projects}
+            onChange={(projects) => onUpdate(skill.id, { projects })}
           />
         </div>
       }

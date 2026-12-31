@@ -87,7 +87,7 @@ export const claudeAdapter: ProviderAdapter = {
       resumeSessionId: ctx.resumeSessionId,
       playwrightMcp: ctx.browserTools,
       ticketRun: ctx.claude.ticketRun,
-      customMcpServers: ctx.claude.customMcpServers,
+      customMcpServers: ctx.mcpServers,
       extraSystemPrompt: ctx.claude.extraSystemPrompt,
       ...(ctx.endpoint && ctx.claude.localConfigDir
         ? { local: { endpoint: ctx.endpoint, configDir: ctx.claude.localConfigDir } }
@@ -141,6 +141,7 @@ export function secondaryCliAdapter(agent: SecondaryAgent, displayName: string):
         extraEnv: launch.extraEnv,
         endpoint: launch.endpoint,
         browserTools: launch.browserTools,
+        mcpServers: launch.mcpServers,
       }),
     decoratePrompt: decorateWithPersona,
     headlessProblem: (mode, hasPrompt) => headlessModeProblem(agent, mode, hasPrompt),

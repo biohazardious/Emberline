@@ -14,6 +14,7 @@ import {
   DEFAULT_COMMIT_IDENTITY,
   type Credential,
   DEFAULT_MCP_SERVERS,
+  FORMER_MCP_SERVERS,
   DEFAULT_SKILL_PLUGINS,
   FactorySettings,
   getModelsForProvider,
@@ -36,6 +37,7 @@ import {
   type SkillPluginEntry,
   UpdateFactorySettingsBody,
 } from '@emberline/protocol';
+import type { McpServerSpec } from '@emberline/adapter-sdk';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { withLocalModel } from '../endpoints/local-only.js';
 import { localRoute } from '../endpoints/store.js';
@@ -469,7 +471,9 @@ export function getFactorySettings(db: Db): FactorySettings {
     };
   });
   for (const custom of storedMcpMap.values()) {
-    mergedMcpServers.push(custom);
+    const former = FORMER_MCP_SERVERS.includes(custom.id) && custom.builtIn;
+    if (former && !custom.enabled) continue;
+    mergedMcpServers.push(former ? { ...custom, builtIn: false } : custom);
   }
 
   const storedSkillList = Array.isArray(raw.skillPlugins) ? raw.skillPlugins : [];
@@ -812,40 +816,29 @@ export function personaModelFor(db: Db, persona: AgentPersona, agent: AgentId): 
     : pickModelForProvider(agent, first.model, persona);
 }
 
+/** Whether a tool or skill is for this role in this project; an empty list means all of them. */
+const isFor = (
+  { personas, projects }: Pick<McpServerEntry, 'personas' | 'projects'>,
+  persona: AgentPersona,
+  projectId: string,
+): boolean =>
+  (personas.length === 0 || personas.includes(persona)) &&
+  (projects.length === 0 || projects.includes(projectId));
+
 export function resolveMcpServersForPersona(
   db: Db,
   persona: AgentPersona,
   projectId: string,
 ): {
   playwrightEnabled: boolean;
-  customMcpServers: Record<
-    string,
-    {
-      command?: string;
-      args?: string[];
-      env?: Record<string, string>;
-      url?: string;
-      type?: 'stdio' | 'sse' | 'http';
-    }
-  >;
+  customMcpServers: Record<string, McpServerSpec>;
 } {
   const cfg = getFactorySettings(db);
   let playwrightEnabled = true;
-  const customMcpServers: Record<
-    string,
-    {
-      command?: string;
-      args?: string[];
-      env?: Record<string, string>;
-      url?: string;
-      type?: 'stdio' | 'sse' | 'http';
-    }
-  > = {};
+  const customMcpServers: Record<string, McpServerSpec> = {};
 
   for (const srv of cfg.mcpServers ?? []) {
-    const allowed =
-      (srv.personas.length === 0 || srv.personas.includes(persona)) &&
-      (srv.projects.length === 0 || srv.projects.includes(projectId));
+    const allowed = isFor(srv, persona, projectId);
     if (srv.id === 'playwright') {
       playwrightEnabled = Boolean(srv.enabled && allowed);
       continue;
@@ -861,6 +854,7 @@ export function resolveMcpServersForPersona(
       customMcpServers[srv.id] = {
         type: srv.transport,
         url: srv.url.trim(),
+        ...(Object.keys(srv.headers).length > 0 ? { headers: srv.headers } : {}),
       };
     }
   }
@@ -868,11 +862,9 @@ export function resolveMcpServersForPersona(
   return { playwrightEnabled, customMcpServers };
 }
 
-export function resolveSkillPluginPromptForPersona(db: Db, persona: AgentPersona): string {
+export function resolveSkillPluginPromptForPersona(db: Db, persona: AgentPersona, projectId: string): string {
   const cfg = getFactorySettings(db);
-  const activeSkills = (cfg.skillPlugins ?? []).filter(
-    (s) => s.enabled && (s.personas.length === 0 || s.personas.includes(persona)),
-  );
+  const activeSkills = (cfg.skillPlugins ?? []).filter((s) => s.enabled && isFor(s, persona, projectId));
   if (activeSkills.length === 0) return '';
   return [
     '[ACTIVE FACTORY SKILL & RULE PLUGINS]:',

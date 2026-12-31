@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ProviderLaunchContext } from '@emberline/adapter-sdk';
+import { cliServers, type ProviderLaunchContext } from '@emberline/adapter-sdk';
 import { describe, expect, it } from 'vitest';
 import {
   BACKGROUND_STEP,
@@ -114,11 +114,17 @@ describe('the live browser for OpenCode', () => {
   const endpoint = { baseUrl: 'http://server', key: 'k', model: 'm' } as Parameters<typeof openCodeConfig>[0];
 
   it('is there for a run that may use it, never for one that only reads', () => {
-    expect(openCodeConfig(endpoint, 'edit', true)).toMatchObject({
-      mcp: { servers: { emberline_browser: { command: ['emberline-browser-mcp'], codemode: false } } },
+    const servers = cliServers({ browserTools: true, mcpServers: { docs: { url: 'https://docs' } } });
+    expect(openCodeConfig(endpoint, 'edit', servers)).toMatchObject({
+      mcp: {
+        servers: {
+          emberline_browser: { command: ['emberline-browser-mcp'], codemode: false },
+          emberline_tools: { command: ['emberline-tools-mcp'], codemode: false },
+        },
+      },
     });
     expect(openCodeConfig(endpoint, 'edit')).not.toHaveProperty('mcp');
-    expect(openCodeConfig(endpoint, 'read', true)).not.toHaveProperty('mcp');
+    expect(openCodeConfig(endpoint, 'read', servers)).not.toHaveProperty('mcp');
     expect(openCodeConfig(endpoint, 'none').permissions).toEqual([
       { action: '*', resource: '*', effect: 'deny' },
     ]);

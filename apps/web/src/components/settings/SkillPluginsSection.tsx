@@ -59,6 +59,7 @@ export function SkillPluginsSection({
       enabled: true,
       builtIn: false,
       personas: [],
+      projects: [],
     };
 
     onChangeSkillPlugins([...skills.filter((s) => s.id !== slug), entry]);
@@ -77,7 +78,7 @@ export function SkillPluginsSection({
           </span>
           <HelpHint topic={t('skills')}>
             {t(
-              'Enabled domain skills and coding rules are injected into matching specialist personas on launch.',
+              'Rules that every agent is told when it starts a task, for the personas and projects you choose.',
             )}
           </HelpHint>
         </div>

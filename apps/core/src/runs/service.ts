@@ -2714,12 +2714,17 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // The group's skills are files: a new worktree needs them either way.
     const guidance = options.type === 'spawned' && task ? await this.groupGuidance(row) : '';
     const personaPrompt = fresh && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
+    // Tests with a stand-in for Claude count on the prompts as they wrote them.
+    const skills = this.isRealClaude()
+      ? resolveSkillPluginPromptForPersona(this.db, persona, row.projectId)
+      : '';
     // A fresh start with a task learns once what its project's group asks of every agent, in which
     // language to write, which stack ends in a program for which system, about the Docker engine and
     // the SDKs a person added.
     const told = fresh
       ? [
           guidance,
+          provider.hooks === 'wrapper' ? skills : null,
           writingInstruction(getFactorySettings(this.db).language),
           TARGET_SYSTEM_PROMPT,
           dockerEnv.DOCKER_HOST ? DOCKER_PROMPT_PARAGRAPH : null,
@@ -2750,8 +2755,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
     // Tests substitute a fake `claude`; the Claude-specific extras need the real CLI.
     const isRealClaude = this.isRealClaude();
-    const { customMcpServers } = resolveMcpServersForPersona(this.db, persona, row.projectId);
-    const activeSkillPrompt = isRealClaude ? resolveSkillPluginPromptForPersona(this.db, persona) : '';
+    // Nobody could keep a wrapped CLI from changing something elsewhere through them while it only plans.
+    const mcpServers =
+      isRealClaude &&
+      provider.browserTools &&
+      !(provider.hooks === 'wrapper' && row.permissionMode === 'plan')
+        ? resolveMcpServersForPersona(this.db, persona, row.projectId).customMcpServers
+        : {};
     const browserTools = this.browserToolsFor(row.agent, persona, row.projectId);
 
     const browserFiles = browserFilesFor(this.config);
@@ -2793,6 +2803,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       extraEnv,
       ...(local ? { endpoint: adapterEndpoint(local) } : {}),
       browserTools,
+      mcpServers: Object.keys(mcpServers).length > 0 ? mcpServers : undefined,
       claude: {
         localConfigDir: path.join(
           homeOf('local', path.resolve(this.config.transcriptsDir, '../..')),
@@ -2801,9 +2812,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         command: this.config.claudeCommand,
         // Only a fresh start carries the ticket prompt; a resumed session already has the instruction.
         ticketRun: fresh && !!row.ticketId,
-        customMcpServers:
-          isRealClaude && Object.keys(customMcpServers).length > 0 ? customMcpServers : undefined,
-        extraSystemPrompt: activeSkillPrompt || undefined,
+        extraSystemPrompt: provider.hooks === 'native' ? skills || undefined : undefined,
       },
     });
 

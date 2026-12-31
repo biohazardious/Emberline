@@ -4,6 +4,7 @@
  * `working` -> `done` / `failed` / `rate_limited` the same way for every CLI.
  */
 import type { LaunchSpec } from './index.js';
+import type { McpServerSpec } from './provider.js';
 
 export interface WrappedCliOptions {
   /** Agent id: names the CLI in hook payloads and selects its `emberline-cli-seed` entries. */
@@ -18,6 +19,8 @@ export interface WrappedCliOptions {
   autoApprove: boolean;
   /** The run may use the live browser; `emberline-browser-mcp` serves its tools only then. */
   browserTools?: boolean;
+  /** The servers a person added; `emberline-tools-mcp` serves their tools. */
+  mcpServers?: Record<string, McpServerSpec>;
   /**
    * Shell run after a prompted CLI exits, with `$STATUS` set and the CLI's output in `logFile`; it may
    * change `STATUS` (a CLI that exits 0 on a failed sign-in).
@@ -117,6 +120,7 @@ export function buildWrappedCliLaunchSpec(options: WrappedCliOptions): LaunchSpe
       // Read by the runner's CLI wrappers (e.g. `agy`) to decide whether to skip approval prompts.
       EMBERLINE_AUTO_APPROVE: options.autoApprove ? '1' : '0',
       EMBERLINE_BROWSER_TOOLS: options.browserTools ? '1' : '0',
+      ...(options.mcpServers ? { EMBERLINE_MCP_SERVERS: JSON.stringify(options.mcpServers) } : {}),
       ...options.env,
     },
   };

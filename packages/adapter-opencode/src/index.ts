@@ -5,7 +5,7 @@
  */
 import {
   buildWrappedCliLaunchSpec,
-  CLI_BROWSER_SERVERS,
+  cliServers,
   CLI_TOOL_TIMEOUT_MS,
   decorateWithPersona,
   DEFAULT_CONTEXT_TOKENS,
@@ -34,12 +34,13 @@ const PROVIDER = 'emberline';
 const RUNNER_SCRIPT = 'emberline-opencode.mjs';
 
 /** `codemode: false` gives the model the tools themselves; otherwise it has to write code to call them. */
-const BROWSER_SERVERS = Object.fromEntries(
-  Object.entries(CLI_BROWSER_SERVERS).map(([name, { command, args }]) => [
-    name,
-    { type: 'local', command: [command, ...args], codemode: false, timeout: CLI_TOOL_TIMEOUT_MS },
-  ]),
-);
+const serverConfig = (servers: ReturnType<typeof cliServers>) =>
+  Object.fromEntries(
+    Object.entries(servers).map(([name, { command, args }]) => [
+      name,
+      { type: 'local', command: [command, ...args], codemode: false, timeout: CLI_TOOL_TIMEOUT_MS },
+    ]),
+  );
 
 interface QuestionOptions {
   /** The server is asked to think little. */
@@ -58,7 +59,7 @@ interface QuestionOptions {
 export function openCodeConfig(
   endpoint: LocalEndpoint,
   access: Access,
-  browserTools = false,
+  servers: ReturnType<typeof cliServers> = {},
   { lowEffort = false, pictures = [], steps }: QuestionOptions = {},
 ): Record<string, unknown> {
   const context = endpoint.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
@@ -89,7 +90,9 @@ export function openCodeConfig(
       },
     },
     ...(steps ? { agents: { build: { steps } } } : {}),
-    ...(browserTools && access === 'edit' ? { mcp: { servers: BROWSER_SERVERS } } : {}),
+    ...(access === 'edit' && Object.keys(servers).length > 0
+      ? { mcp: { servers: serverConfig(servers) } }
+      : {}),
     policies: [
       { action: 'provider.use', resource: '*', effect: 'deny' },
       { action: 'provider.use', resource: PROVIDER, effect: 'allow' },
@@ -108,12 +111,12 @@ export function openCodeConfig(
 const environment = (
   endpoint: LocalEndpoint,
   access: Access,
-  browserTools = false,
+  servers: ReturnType<typeof cliServers> = {},
   question: QuestionOptions = {},
 ): Record<string, string> => ({
   ...NO_CLOUD_KEYS,
   EMBERLINE_LOCAL_KEY: endpoint.key,
-  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access, browserTools, question)),
+  OPENCODE_CONFIG_CONTENT: JSON.stringify(openCodeConfig(endpoint, access, servers, question)),
   OPENCODE_DISABLE_AUTOUPDATE: '1',
   OPENCODE_DISABLE_MODELS_FETCH: '1',
   OPENCODE_DISABLE_FREE_MODELS: '1',
@@ -142,6 +145,7 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
   const model = `--model "$EMBERLINE_LOCAL_MODEL" --session ${session}`;
   const access = ctx.permissionMode === 'plan' ? 'read' : 'edit';
   const browserTools = access === 'edit' && ctx.browserTools;
+  const mcpServers = access === 'edit' ? ctx.mcpServers : undefined;
   const log = `\${EMBERLINE_LOCAL_HOME:-$HOME}/.claude/projects/emberline-opencode/${ctx.runId}.jsonl`;
   return buildWrappedCliLaunchSpec({
     agent: OPENCODE_ADAPTER_ID,
@@ -155,10 +159,11 @@ export function buildOpenCodeLaunchSpec(ctx: ProviderLaunchContext): LaunchSpec 
       : `${state}${bin} --standalone --auto ${model}`,
     autoApprove: isAutonomousPermissionMode(ctx.permissionMode),
     browserTools,
+    mcpServers,
     ...(ctx.prompt ? { transcriptPath: log } : {}),
     extraEnv: ctx.extraEnv,
     env: {
-      ...environment(endpoint, access, browserTools),
+      ...environment(endpoint, access, cliServers({ browserTools, mcpServers })),
       EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,
       EMBERLINE_OPENCODE_COMMAND: bin,
     },
@@ -184,7 +189,7 @@ export function openCodeQuestion(
     file: 'sh',
     args: ['-c', script, 'sh', ...(options.pictures ?? []).flatMap((file) => ['--file', file])],
     env: {
-      ...environment(endpoint, access, false, options),
+      ...environment(endpoint, access, {}, options),
       // The project's own settings are for work on it, not for a question about it.
       OPENCODE_DISABLE_PROJECT_CONFIG: '1',
       EMBERLINE_LOCAL_MODEL: `${PROVIDER}/${endpoint.model}`,

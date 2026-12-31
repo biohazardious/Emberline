@@ -17,6 +17,8 @@ export interface McpServerSpec {
   args?: string[];
   env?: Record<string, string>;
   url?: string;
+  /** Sent with every request to `url`; often a key. */
+  headers?: Record<string, string>;
   type?: 'stdio' | 'sse' | 'http';
 }
 
@@ -30,12 +32,26 @@ export const CLI_BROWSER_SERVERS = {
 } as const satisfies Record<string, { command: string; args: readonly string[] }>;
 /** The preview tool waits up to 6 minutes for a container to be built. */
 export const CLI_TOOL_TIMEOUT_MS = 7 * 60_000;
-/** The variables both servers need, for a CLI that starts its servers with a cleaned environment. */
-export const CLI_BROWSER_ENV = [
+/** `npx` may have to download a server a person added. */
+export const CLI_START_TIMEOUT_MS = 60_000;
+
+/** Serves a wrapped CLI every server a person added in Settings (packages/hook, `tools-mcp.ts`). */
+const CLI_TOOLS_SERVER = { emberline_tools: { command: 'emberline-tools-mcp', args: [] } } as const;
+
+/** The MCP servers a wrapped CLI is started with. */
+export function cliServers(
+  ctx: Pick<ProviderLaunchContext, 'browserTools' | 'mcpServers'>,
+): Record<string, { command: string; args: readonly string[] }> {
+  return { ...(ctx.browserTools ? CLI_BROWSER_SERVERS : {}), ...(ctx.mcpServers ? CLI_TOOLS_SERVER : {}) };
+}
+
+/** The variables those servers need, for a CLI that starts its servers with a cleaned environment. */
+export const CLI_SERVER_ENV = [
   'EMBERLINE_RUN_ID',
   'EMBERLINE_HOOK_TOKEN',
   'EMBERLINE_CORE_URL',
   'EMBERLINE_BROWSER_TOOLS',
+  'EMBERLINE_MCP_SERVERS',
 ] as const;
 
 /** Everything a provider needs to build the command line for one agent session. */
@@ -63,12 +79,13 @@ export interface ProviderLaunchContext {
   endpoint?: LocalEndpoint;
   /** The run gets the live browser's tools; core sets it only for an adapter with `browserTools`. */
   browserTools?: boolean;
+  /** The servers a person added in Settings for this role and project; none: undefined. */
+  mcpServers?: Record<string, McpServerSpec>;
   /** Claude-native extras; adapters whose `hooks` are `wrapper` ignore them. */
   claude: {
     command?: string;
     /** The run works on a ticket (its prompt carries the completion instruction). */
     ticketRun?: boolean;
-    customMcpServers?: Record<string, McpServerSpec>;
     extraSystemPrompt?: string;
     /** Claude Code's settings folder for runs on `endpoint`: never the one with the user's login. */
     localConfigDir?: string;
@@ -104,7 +121,7 @@ export interface ProviderAdapter {
   readonly hooks: 'native' | 'wrapper';
   /** How a ticket run says it is finished: the `ticket_complete` MCP tool, or the CLI's exit code. */
   readonly completionSignal: 'tool' | 'exit';
-  /** The CLI takes MCP servers, so its runs can use the live browser. */
+  /** The CLI takes MCP servers, so its runs can use the live browser and those a person added. */
   readonly browserTools: boolean;
   /**
    * The CLI cannot be kept from changing files itself, so in Plan only the project's folder is locked

@@ -234,5 +234,19 @@ describe('the live browser for Antigravity', () => {
     expect(json(file)).toMatchObject({
       mcpServers: { mine: { command: 'mine' }, emberline_browser: { command: 'emberline-browser-mcp' } },
     });
+    expect(json(file)).not.toHaveProperty('mcpServers.emberline_tools');
+
+    // The servers themselves, with their keys, are not written down.
+    run('emberline-cli-seed.mjs', home, { EMBERLINE_MCP_SERVERS: '{"docs":{"command":"key-1"}}' }, [
+      'antigravity',
+    ]);
+    expect(json(file)).toMatchObject({
+      mcpServers: {
+        mine: { command: 'mine' },
+        emberline_browser: { command: 'emberline-browser-mcp' },
+        emberline_tools: { command: 'emberline-tools-mcp' },
+      },
+    });
+    expect(readFileSync(file, 'utf8')).not.toContain('key-1');
   });
 });

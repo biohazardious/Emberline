@@ -77,7 +77,14 @@ describe('secrets at rest', () => {
 
     const current = (await t.app.inject({ url: '/api/factory/settings', headers })).json() as FactorySettings;
     const mcpServers = current.mcpServers.map((m) =>
-      m.id === current.mcpServers[0]!.id ? { ...m, env: { GITHUB_PERSONAL_ACCESS_TOKEN: 'CANARY6' } } : m,
+      m.id === current.mcpServers[0]!.id
+        ? {
+            ...m,
+            env: { GITHUB_PERSONAL_ACCESS_TOKEN: 'CANARY6' },
+            url: 'https://mcp.example/a',
+            headers: { Authorization: 'Bearer CANARY7' },
+          }
+        : m,
     );
     const mcp = await t.app.inject({
       method: 'PATCH',
@@ -114,6 +121,12 @@ describe('secrets at rest', () => {
     const savedEnv = () => getFactorySettings(t.db).mcpServers[0]!.env;
     expect((await saveServers(after.mcpServers)).statusCode).toBe(200);
     expect(savedEnv()).toEqual({ GITHUB_PERSONAL_ACCESS_TOKEN: 'CANARY6' });
+    // A header goes only where it went before.
+    const at = (url: string) => after.mcpServers.map((m, i) => (i === 0 ? { ...m, url } : m));
+    expect(after.mcpServers[0]!.headers).toEqual({ Authorization: SAVED_VALUE });
+    expect((await saveServers(at('https://mcp.example/b'))).statusCode).toBe(200);
+    expect(getFactorySettings(t.db).mcpServers[0]!.headers).toEqual({ Authorization: 'Bearer CANARY7' });
+    expect((await saveServers(at('https://other.example/a'))).statusCode).toBe(400);
     // The dots under a new name stand for nothing that was saved.
     const renamed = after.mcpServers.map((m, i) => (i === 0 ? { ...m, env: { OTHER: SAVED_VALUE } } : m));
     expect((await saveServers(renamed)).statusCode).toBe(400);

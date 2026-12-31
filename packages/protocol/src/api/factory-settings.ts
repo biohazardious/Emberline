@@ -35,7 +35,7 @@ export type ProviderAuthStatusMap = z.infer<typeof ProviderAuthStatusMap>;
 export const McpServerTransport = z.enum(['stdio', 'sse', 'http']);
 export type McpServerTransport = z.infer<typeof McpServerTransport>;
 
-/** What the API shows for a saved value of an MCP server's `env`; sent back, it keeps the saved one. */
+/** What the API shows for a saved value of an MCP server's `env` or `headers`; sent back, it keeps the saved one. */
 export const SAVED_VALUE = '••••••••';
 
 export const McpServerEntry = z.object({
@@ -47,7 +47,10 @@ export const McpServerEntry = z.object({
   command: z.string().max(300).default(''),
   args: z.array(z.string()).default([]),
   url: z.string().max(500).nullable().default(null),
+  /** For the program of a `stdio` server. */
   env: z.record(z.string(), z.string()).default({}),
+  /** Sent with every request to the address of an `sse` or `http` server. */
+  headers: z.record(z.string(), z.string()).default({}),
   enabled: z.boolean().default(false),
   builtIn: z.boolean().default(false),
   /** Empty array means available to ALL personas; non-empty restricts to selected personas. */
@@ -71,8 +74,15 @@ export const SkillPluginEntry = z.object({
   builtIn: z.boolean().default(false),
   /** Empty array means injected for ALL personas; non-empty restricts to selected personas. */
   personas: z.array(AgentPersona).default([]),
+  /** The projects whose agents get it, by id; empty: every project. */
+  projects: z.array(z.string()).default([]),
 });
 export type SkillPluginEntry = z.infer<typeof SkillPluginEntry>;
+
+/**
+ * Servers Emberline came with once and no longer offers. Whoever turned one on keeps it as their own.
+ */
+export const FORMER_MCP_SERVERS: readonly string[] = ['filesystem-inspector'];
 
 export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
   {
@@ -86,6 +96,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     args: ['--cdp-endpoint', 'http://127.0.0.1:9222', '--output-dir', './artifacts'],
     url: null,
     env: {},
+    headers: {},
     enabled: true,
     builtIn: true,
     personas: ['ui_ux', 'qa', 'coder'],
@@ -102,6 +113,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     args: ['-y', '@upstash/context7-mcp'],
     url: null,
     env: {},
+    headers: {},
     enabled: false,
     builtIn: true,
     personas: ['architect', 'coder', 'ui_ux', 'dba'],
@@ -118,25 +130,10 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     args: ['-y', '@modelcontextprotocol/server-sequential-thinking'],
     url: null,
     env: {},
+    headers: {},
     enabled: false,
     builtIn: true,
     personas: ['product_owner', 'architect', 'security'],
-    projects: [],
-  },
-  {
-    id: 'filesystem-inspector',
-    name: 'MCP Workspace & Reference Inspector',
-    description:
-      'Structured MCP filesystem operations for reading reference specifications, schemas, and multi-directory project layouts.',
-    icon: '📂',
-    transport: 'stdio',
-    command: 'npx',
-    args: ['-y', '@modelcontextprotocol/server-filesystem', '.'],
-    url: null,
-    env: {},
-    enabled: false,
-    builtIn: true,
-    personas: [],
     projects: [],
   },
   {
@@ -150,6 +147,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     args: ['-y', '@modelcontextprotocol/server-postgres'],
     url: null,
     env: {},
+    headers: {},
     enabled: false,
     builtIn: true,
     personas: ['dba', 'coder'],
@@ -166,6 +164,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     args: ['-y', '@modelcontextprotocol/server-github'],
     url: null,
     env: {},
+    headers: {},
     enabled: false,
     builtIn: true,
     personas: ['product_owner', 'architect', 'qa'],
@@ -185,6 +184,7 @@ export const DEFAULT_SKILL_PLUGINS: SkillPluginEntry[] = [
       'DESIGN SYSTEM SKILL: Build interfaces with Linear/Raycast/Stripe-level craft. Always reuse existing CSS custom properties (`var(--...)`), support keyboard shortcuts/focus rings, align numeric columns with `font-variant-numeric: tabular-nums`, and design explicit empty, loading, and error states.',
     enabled: true,
     builtIn: true,
+    projects: [],
     personas: ['ui_ux', 'coder'],
   },
   {
@@ -198,6 +198,7 @@ export const DEFAULT_SKILL_PLUGINS: SkillPluginEntry[] = [
       'STRICT TYPE-SAFETY SKILL: Validate all external inputs (HTTP bodies, query params, JSON files, env vars) with Zod schemas or explicit type guards at the boundary. Prefer discriminated unions for state machines and never use `any` or `@ts-ignore`.',
     enabled: true,
     builtIn: true,
+    projects: [],
     personas: ['architect', 'coder', 'dba'],
   },
   {
@@ -211,6 +212,7 @@ export const DEFAULT_SKILL_PLUGINS: SkillPluginEntry[] = [
       'SECURITY HARDENING SKILL: Never hardcode secrets or tokens. Always normalize and validate file paths against the workspace root to prevent path traversal, use parameterized queries, and sanitize untrusted HTML/Markdown before rendering.',
     enabled: true,
     builtIn: true,
+    projects: [],
     personas: ['security', 'coder', 'dba'],
   },
   {
@@ -224,6 +226,7 @@ export const DEFAULT_SKILL_PLUGINS: SkillPluginEntry[] = [
       'LIVE BROWSER QA SKILL: After building the project, verify both unit/integration tests and the rendered UI. Check browser console logs for runtime errors or unhandled promise rejections before marking work complete.',
     enabled: true,
     builtIn: true,
+    projects: [],
     personas: ['qa', 'ui_ux'],
   },
 ];

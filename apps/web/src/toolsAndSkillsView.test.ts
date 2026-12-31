@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, renderDom, typeInto, waitFor, choose } from './domRender';
 import { keep } from './keptDrafts';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -60,7 +60,7 @@ describe('Settings, Tools and skills', () => {
       { path: '/settings?tab=mcp_plugins' },
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('1 of 6 on'));
+    await waitFor(() => expect(view.container.textContent).toContain('1 of 5 on'));
     expect(view.container.textContent).toContain('Skills');
     expect(view.container.textContent).toContain('4 of 4 on');
 
@@ -71,7 +71,7 @@ describe('Settings, Tools and skills', () => {
     expect(context7Switch.getAttribute('aria-checked')).toBe('false');
     await click(context7Switch);
     expect(context7Switch.getAttribute('aria-checked')).toBe('true');
-    expect(view.container.textContent).toContain('2 of 6 on');
+    expect(view.container.textContent).toContain('2 of 5 on');
 
     // Open Details on Playwright MCP server and edit command, args, env, and persona scope
     const firstDisclosure = view.container.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!;
@@ -107,7 +107,17 @@ describe('Settings, Tools and skills', () => {
     await click(submitServerBtn);
 
     expect(view.container.textContent).toContain('Stripe MCP');
-    expect(view.container.textContent).toContain('3 of 7 on');
+    expect(view.container.textContent).toContain('3 of 6 on');
+
+    // A server at an address takes headers instead of variables.
+    await click(getButton('Add server', view.container));
+    const box = () => view.container.querySelector<HTMLElement>('.settings-add-box')!;
+    await choose(box().querySelector<HTMLButtonElement>('.ui-select')!, 'http');
+    expect(box().textContent).not.toContain('Environment variables');
+    await typeInto(box().querySelector('input')!, 'Far');
+    await typeInto(box().querySelector<HTMLInputElement>('input[type="url"]')!, 'https://far.example/mcp');
+    await typeInto(box().querySelector('textarea')!, 'Authorization: Bearer a:b');
+    await click(getButton('Add server', box()));
 
     // Open Details on first skill and edit rule text
     const allDisclosures = [...view.container.querySelectorAll<HTMLButtonElement>('.ui-disclosure-trigger')];
@@ -143,6 +153,11 @@ describe('Settings, Tools and skills', () => {
     const savedSkills = savedPatches[0]!.skillPlugins as SkillPluginEntry[];
 
     expect(savedServers).toHaveLength(7);
+    expect(savedServers.find((s) => s.id === 'far')).toMatchObject({
+      transport: 'http',
+      env: {},
+      headers: { Authorization: 'Bearer a:b' },
+    });
     const playwrightSrv = savedServers.find((s) => s.id === 'playwright')!;
     expect(playwrightSrv.command).toBe('custom-playwright-mcp');
     expect(playwrightSrv.env).toEqual({ CDP_PORT: '9222', HEADLESS: 'true' });
@@ -180,7 +195,7 @@ describe('Settings, Tools and skills', () => {
         createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
         { path: '/settings?tab=mcp_plugins' },
       );
-      await waitFor(() => expect(container.textContent).toContain('of 6 on'));
+      await waitFor(() => expect(container.textContent).toContain('of 5 on'));
       return container;
     };
     const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
@@ -189,11 +204,11 @@ describe('Settings, Tools and skills', () => {
     await cleanup();
     expect(asks()).toBe(true);
     const again = await open();
-    expect(again.textContent).toContain('2 of 6 on');
+    expect(again.textContent).toContain('2 of 5 on');
     await click(getButton('Discard', again));
-    expect(again.textContent).toContain('1 of 6 on');
+    expect(again.textContent).toContain('1 of 5 on');
     expect(asks()).toBe(false);
     await cleanup();
-    expect((await open()).textContent).toContain('1 of 6 on');
+    expect((await open()).textContent).toContain('1 of 5 on');
   });
 });

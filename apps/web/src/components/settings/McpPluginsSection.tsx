@@ -3,13 +3,13 @@ import { type FormEvent, useState } from 'react';
 import { useKeptForm } from '../../keptDrafts';
 import { HelpHint } from '../ui/HelpHint';
 import { SaveBar } from '../ui/SaveBar';
-import { McpServerRow, parseEnvLines } from './automation/McpServerRow';
+import { McpServerRow, McpValuesField, parseEnvLines, parseHeaderLines } from './automation/McpServerRow';
 import './settings-sections.css';
 import { isMcpDraftDirty, mcpDraftFrom } from './settingsDraft';
 import { SkillPluginsSection } from './SkillPluginsSection';
 import type { SettingsForm } from './useSettingsForm';
 import { Select } from '../ui/Select';
-import { t, tx } from '../../i18n';
+import { t } from '../../i18n';
 
 /** The tools and instructions agents get. Edited as a whole, then saved. */
 export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }: { form: SettingsForm }) {
@@ -37,13 +37,13 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
     mcpArgs: '-y @modelcontextprotocol/server-everything',
     mcpUrl: '',
   });
-  // Variables often hold a key, so they go with the page.
-  const [mcpEnv, setMcpEnv] = useState('');
+  // Variables and headers often hold a key, so they go with the page.
+  const [mcpValues, setMcpValues] = useState('');
   const { mcpId, mcpName, mcpDesc, mcpTransport, mcpCommand, mcpArgs, mcpUrl } = mcp.values;
   const [showAddMcp, setShowAddMcp] = useState(mcp.dirty);
   const closeAddMcp = () => {
     mcp.forget();
-    setMcpEnv('');
+    setMcpValues('');
     setShowAddMcp(false);
   };
 
@@ -77,7 +77,8 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
       command: mcpTransport === 'stdio' ? mcpCommand.trim() : '',
       args: mcpTransport === 'stdio' ? mcpArgs.trim().split(/\s+/).filter(Boolean) : [],
       url: mcpTransport !== 'stdio' ? mcpUrl.trim() || null : null,
-      env: parseEnvLines(mcpEnv),
+      env: mcpTransport === 'stdio' ? parseEnvLines(mcpValues) : {},
+      headers: mcpTransport !== 'stdio' ? parseHeaderLines(mcpValues) : {},
       enabled: true,
       builtIn: false,
       personas: [],
@@ -100,9 +101,8 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
               {t('{activeMcpCount} of {count} on', { activeMcpCount, count: servers.length })}
             </span>
             <HelpHint topic={t('MCP servers')}>
-              {tx(
-                'Active MCP servers are wired into <code>--mcp-config</code> and pre-authorized in autonomous runs.',
-                { code: <code /> },
+              {t(
+                'Tools for agents. Claude, Codex, Copilot, Antigravity and OpenCode get the servers that are on; Aider cannot use any. In Plan only, just Claude gets them.',
               )}
             </HelpHint>
           </div>
@@ -189,16 +189,7 @@ export function McpPluginsSection({ form: { settings, save, drafts, setDraft } }
               </label>
             )}
 
-            <label className="field">
-              <span>{t('Environment variables')}</span>
-              <textarea
-                className="input mono"
-                rows={2}
-                placeholder="KEY=value"
-                value={mcpEnv}
-                onChange={(e) => setMcpEnv(e.target.value)}
-              />
-            </label>
+            <McpValuesField remote={mcpTransport !== 'stdio'} value={mcpValues} onChange={setMcpValues} />
 
             <label className="field">
               <span>{t('Description')}</span>

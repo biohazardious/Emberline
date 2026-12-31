@@ -25,6 +25,63 @@ export function parseEnvLines(raw: string): Record<string, string> {
   return result;
 }
 
+/** Headers as they are written in a request: `Name: value`, one a line. */
+export function formatHeaderLines(headers: Record<string, string>): string {
+  return Object.entries(headers)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join('\n');
+}
+
+export function parseHeaderLines(raw: string): Record<string, string> {
+  return Object.fromEntries(
+    raw.split(/\r?\n/).flatMap((line) => {
+      const at = line.indexOf(':');
+      const name = line.slice(0, Math.max(at, 0)).trim();
+      return name ? [[name, line.slice(at + 1).trim()]] : [];
+    }),
+  );
+}
+
+/** What a server is started or called with: variables for a program, headers for an address. */
+export function McpValuesField({
+  remote,
+  name,
+  value,
+  saved = false,
+  onChange,
+}: {
+  remote: boolean;
+  /** Of a server on the list. */
+  name?: string;
+  value: string;
+  /** Some of the values are saved, and shown as dots. */
+  saved?: boolean;
+  onChange: (raw: string) => void;
+}) {
+  const label = remote ? t('Headers') : t('Environment variables');
+  const named = remote
+    ? t('Headers for {name}', { name: name ?? '' })
+    : t('Environment variables for {name}', { name: name ?? '' });
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <textarea
+        className="input mono"
+        rows={2}
+        placeholder={remote ? 'Authorization: Bearer …' : 'KEY=value'}
+        aria-label={name ? named : label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {saved && (
+        <small className="muted">
+          {t('Saved values are not shown. Leave the dots to keep one, or write a new value over them.')}
+        </small>
+      )}
+    </label>
+  );
+}
+
 export function McpServerRow({
   server,
   onToggleEnabled,
@@ -37,17 +94,19 @@ export function McpServerRow({
   onRemove: (id: string) => void;
 }) {
   const joinedArgs = server.args.join(' ');
-  const formattedEnv = formatEnvLines(server.env);
+  const remote = server.transport !== 'stdio';
+  const values = remote ? server.headers : server.env;
+  const formattedValues = remote ? formatHeaderLines(values) : formatEnvLines(values);
   const [argsInput, setArgsInput] = useState(joinedArgs);
-  const [envInput, setEnvInput] = useState(formattedEnv);
+  const [valuesInput, setValuesInput] = useState(formattedValues);
 
   useEffect(() => {
     setArgsInput(joinedArgs);
   }, [joinedArgs]);
 
   useEffect(() => {
-    setEnvInput(formattedEnv);
-  }, [formattedEnv]);
+    setValuesInput(formattedValues);
+  }, [formattedValues]);
 
   const cmdPreview =
     server.transport === 'stdio' ? `${server.command} ${server.args.join(' ')}`.trim() : (server.url ?? '');
@@ -126,26 +185,16 @@ export function McpServerRow({
             </label>
           )}
 
-          <label className="field">
-            <span>{t('Environment variables')}</span>
-            <textarea
-              className="input mono"
-              rows={2}
-              placeholder="KEY=value"
-              aria-label={t('Environment variables for {name}', { name: server.name })}
-              value={envInput}
-              onChange={(e) => {
-                const nextRaw = e.target.value;
-                setEnvInput(nextRaw);
-                onUpdate(server.id, { env: parseEnvLines(nextRaw) });
-              }}
-            />
-            {Object.values(server.env).includes(SAVED_VALUE) && (
-              <small className="muted">
-                {t('Saved values are not shown. Leave the dots to keep one, or write a new value over them.')}
-              </small>
-            )}
-          </label>
+          <McpValuesField
+            remote={remote}
+            name={server.name}
+            value={valuesInput}
+            saved={Object.values(values).includes(SAVED_VALUE)}
+            onChange={(raw) => {
+              setValuesInput(raw);
+              onUpdate(server.id, remote ? { headers: parseHeaderLines(raw) } : { env: parseEnvLines(raw) });
+            }}
+          />
 
           <AccessField
             name={server.name}

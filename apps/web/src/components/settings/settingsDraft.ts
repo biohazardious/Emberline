@@ -21,12 +21,14 @@ export function mcpDraftFrom(settings?: Partial<FactorySettings>): McpDraft {
       ...s,
       args: [...s.args],
       env: { ...s.env },
+      headers: { ...s.headers },
       personas: [...s.personas],
       projects: [...s.projects],
     })),
     skillPlugins: skills.map((s) => ({
       ...s,
       personas: [...s.personas],
+      projects: [...s.projects],
     })),
   };
 }
@@ -88,6 +90,7 @@ function sameMcpServers(a: readonly McpServerEntry[], b: readonly McpServerEntry
       x.args.length !== y.args.length ||
       x.args.some((arg, idx) => arg !== y.args[idx]) ||
       !sameStringRecord(x.env, y.env) ||
+      !sameStringRecord(x.headers, y.headers) ||
       !sameStringSet(x.personas, y.personas) ||
       !sameStringSet(x.projects, y.projects)
     ) {
@@ -112,7 +115,8 @@ function sameSkillPlugins(a: readonly SkillPluginEntry[], b: readonly SkillPlugi
       x.instructions !== y.instructions ||
       x.enabled !== y.enabled ||
       x.builtIn !== y.builtIn ||
-      !sameStringSet(x.personas, y.personas)
+      !sameStringSet(x.personas, y.personas) ||
+      !sameStringSet(x.projects, y.projects)
     ) {
       return false;
     }

@@ -62,15 +62,22 @@ function seed(file, apply) {
 }
 
 if (agent === 'antigravity') {
-  // agy has no flag for MCP servers, only this file for all its sessions. The two servers find the run
-  // they are started in and serve no browser tools outside one. These two names are Emberline's.
-  if (process.env.EMBERLINE_BROWSER_TOOLS === '1')
+  // agy has no flag for MCP servers, only this file for all its sessions. The servers find the run they
+  // are started in and serve none of these tools outside one. Their names are Emberline's.
+  const browser = process.env.EMBERLINE_BROWSER_TOOLS === '1';
+  const tools = Boolean(process.env.EMBERLINE_MCP_SERVERS);
+  if (browser || tools)
     seed(path.join(home, '.gemini', 'config', 'mcp_config.json'), (data) => {
       const servers = data.mcpServers ?? {};
       if (typeof servers !== 'object' || Array.isArray(servers)) return false;
       const wanted = {
-        emberline_browser: { command: 'emberline-browser-mcp', args: [] },
-        emberline: { command: 'emberline-mcp', args: ['--cli'] },
+        ...(browser
+          ? {
+              emberline_browser: { command: 'emberline-browser-mcp', args: [] },
+              emberline: { command: 'emberline-mcp', args: ['--cli'] },
+            }
+          : {}),
+        ...(tools ? { emberline_tools: { command: 'emberline-tools-mcp', args: [] } } : {}),
       };
       if (Object.entries(wanted).every(([k, v]) => JSON.stringify(servers[k]) === JSON.stringify(v)))
         return false;

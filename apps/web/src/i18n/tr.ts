@@ -2178,8 +2178,8 @@ const tr: Catalog = {
   'Could not load the SSH key': 'SSH anahtarı yüklenemedi',
   'Custom user-configured MCP tool server.': 'Kullanıcının tanımladığı özel MCP araç sunucusu.',
   '{activeMcpCount} of {count} on': '{count} sunucudan {activeMcpCount} tanesi açık',
-  'Active MCP servers are wired into <code>--mcp-config</code> and pre-authorized in autonomous runs.':
-    'Etkin MCP sunucuları <code>--mcp-config</code> ile bağlanır ve otonom çalıştırmalarda önceden yetkilendirilir.',
+  'Tools for agents. Claude, Codex, Copilot, Antigravity and OpenCode get the servers that are on; Aider cannot use any. In Plan only, just Claude gets them.':
+    'Ajanlar için araçlar. Açık olan sunucuları Claude, Codex, Copilot, Antigravity ve OpenCode alır; Aider hiçbirini kullanamaz. Yalnızca plan kipinde bunları sadece Claude alır.',
   'Add server': 'Sunucu ekle',
   'Server name': 'Sunucu adı',
   Stripe: 'Stripe',
@@ -2193,6 +2193,8 @@ const tr: Catalog = {
   '-y @upstash/context7-mcp': '-y @upstash/context7-mcp',
   'Endpoint URL': 'Uç nokta adresi',
   'Environment variables': 'Ortam değişkenleri',
+  Headers: 'Başlıklar',
+  'Headers for {name}': '{name} için başlıklar',
   'Tools provided to agents': 'Ajanlara sunulan araçlar',
   'No MCP tool servers registered yet.': 'Henüz kayıtlı MCP araç sunucusu yok.',
   'Could not load the notification settings': 'Bildirim ayarları yüklenemedi',
@@ -2276,8 +2278,8 @@ const tr: Catalog = {
   'Custom skill plugin.': 'Özel beceri eklentisi.',
   Skills: 'Beceriler',
   '{activeSkillCount} of {count} on': '{count} beceriden {activeSkillCount} tanesi açık',
-  'Enabled domain skills and coding rules are injected into matching specialist personas on launch.':
-    'Etkin alan becerileri ve kodlama kuralları, başlatılırken eşleşen uzman rollere eklenir.',
+  'Rules that every agent is told when it starts a task, for the personas and projects you choose.':
+    'Seçtiğiniz roller ve projeler için, her ajana göreve başlarken söylenen kurallar.',
   'Add skill': 'Beceri ekle',
   'Skill name': 'Beceri adı',
   'Hexagonal domain architecture': 'Altıgen alan mimarisi',

@@ -62,6 +62,22 @@ describe('buildCodexLaunchSpec', () => {
     expect(spec(false).env.EMBERLINE_BROWSER_TOOLS).toBe('0');
   });
 
+  it('gets the servers a person added through one server, with their keys off the command line', () => {
+    const { args, env } = buildCodexLaunchSpec({
+      runId: 'r1',
+      hookToken: 't',
+      coreUrl: 'http://core',
+      prompt: 'x',
+      mcpServers: { docs: { type: 'http', url: 'https://docs', headers: { Authorization: 'Bearer key-1' } } },
+    });
+    const script = args.join(' ');
+    expect(script).toContain(`-c 'mcp_servers.emberline_tools.command="emberline-tools-mcp"'`);
+    expect(script).toContain('EMBERLINE_MCP_SERVERS');
+    expect(script).not.toContain('emberline-browser-mcp');
+    expect(script).not.toContain('key-1');
+    expect(JSON.parse(env.EMBERLINE_MCP_SERVERS!)).toMatchObject({ docs: { url: 'https://docs' } });
+  });
+
   it('is registered as a wrapped CLI that signals completion by exit code', () => {
     expect(codexAdapter).toMatchObject({
       id: 'codex',
