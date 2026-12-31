@@ -20,7 +20,7 @@ beforeEach(async () => {
       `printf %s "$EMBERLINE_HOOK_TOKEN" > "${t.dir}/.token-$EMBERLINE_RUN_ID"`,
       `mv "${t.dir}/.token-$EMBERLINE_RUN_ID" "${t.dir}/token-$EMBERLINE_RUN_ID"`,
       'read line',
-      `printf %s "$line" > "${t.dir}/prompt-$EMBERLINE_RUN_ID"`,
+      `printf %s "$line" > "${t.dir}/.prompt-$EMBERLINE_RUN_ID" && mv "${t.dir}/.prompt-$EMBERLINE_RUN_ID" "${t.dir}/prompt-$EMBERLINE_RUN_ID"`,
       'sleep 5',
       '',
     ].join('\n'),

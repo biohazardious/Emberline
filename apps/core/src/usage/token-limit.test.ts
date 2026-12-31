@@ -19,7 +19,7 @@ let project: { id: string; path: string };
 const standIn = (dir: string) =>
   [
     '#!/bin/sh',
-    `printf '%s\\n' "$@" > "${dir}/args-$EMBERLINE_RUN_ID"`,
+    `printf '%s\\n' "$@" > "${dir}/.args-$EMBERLINE_RUN_ID" && mv "${dir}/.args-$EMBERLINE_RUN_ID" "${dir}/args-$EMBERLINE_RUN_ID"`,
     `printf %s "$EMBERLINE_HOOK_TOKEN" > "${dir}/.token-$EMBERLINE_RUN_ID"`,
     `mv "${dir}/.token-$EMBERLINE_RUN_ID" "${dir}/token-$EMBERLINE_RUN_ID"`,
     'while read line; do :; done',

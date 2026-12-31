@@ -245,7 +245,7 @@ describe('the monthly cost limit', () => {
       file,
       [
         '#!/bin/sh',
-        `printf '%s\\n' "$@" > "${h.t.dir}/args-$EMBERLINE_RUN_ID"`,
+        `printf '%s\\n' "$@" > "${h.t.dir}/.args-$EMBERLINE_RUN_ID" && mv "${h.t.dir}/.args-$EMBERLINE_RUN_ID" "${h.t.dir}/args-$EMBERLINE_RUN_ID"`,
         `printf %s "$EMBERLINE_HOOK_TOKEN" > "${h.t.dir}/.token-$EMBERLINE_RUN_ID"`,
         `mv "${h.t.dir}/.token-$EMBERLINE_RUN_ID" "${h.t.dir}/token-$EMBERLINE_RUN_ID"`,
         'while read line; do :; done',

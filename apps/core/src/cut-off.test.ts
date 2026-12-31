@@ -22,7 +22,7 @@ beforeEach(async () => {
     file,
     readFileSync(file, 'utf8').replace(
       '#!/bin/sh\n',
-      `#!/bin/sh\nprintf '%s\\n' "$@" > "${h.t.dir}/args-$EMBERLINE_RUN_ID"\n`,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > "${h.t.dir}/.args-$EMBERLINE_RUN_ID" && mv "${h.t.dir}/.args-$EMBERLINE_RUN_ID" "${h.t.dir}/args-$EMBERLINE_RUN_ID"\n`,
     ),
   );
 });

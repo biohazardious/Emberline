@@ -25,7 +25,7 @@ let projectsDir: string;
 /** Stands in for the CLI: publishes the run's token, and what it was started with. */
 function recordingStandIn(dir: string, name: string): string {
   const file = writeStandIn(dir, { name });
-  const args = `for a in "$@"; do printf '%s\\0' "$a"; done > "${dir}/args-$EMBERLINE_RUN_ID"`;
+  const args = `for a in "$@"; do printf '%s\\0' "$a"; done > "${dir}/.args-$EMBERLINE_RUN_ID" && mv "${dir}/.args-$EMBERLINE_RUN_ID" "${dir}/args-$EMBERLINE_RUN_ID"`;
   writeFileSync(file, readFileSync(file, 'utf8').replace('#!/bin/sh\n', `#!/bin/sh\n${args}\n`));
   return file;
 }

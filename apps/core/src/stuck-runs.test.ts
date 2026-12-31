@@ -21,7 +21,7 @@ beforeEach(async () => {
     standIn,
     [
       '#!/bin/bash',
-      `printf '%s\\n' "$@" > "${h.t.dir}/args-$EMBERLINE_RUN_ID"`,
+      `printf '%s\\n' "$@" > "${h.t.dir}/.args-$EMBERLINE_RUN_ID" && mv "${h.t.dir}/.args-$EMBERLINE_RUN_ID" "${h.t.dir}/args-$EMBERLINE_RUN_ID"`,
       `printf %s "$EMBERLINE_HOOK_TOKEN" > "${h.t.dir}/.t" && mv "${h.t.dir}/.t" "${h.t.dir}/token-$EMBERLINE_RUN_ID"`,
       `case "$*" in *"serve it"*) bash -c "\\"${process.execPath}\\" -e \\"${SERVER}\\"; true"; echo "the server ended" ;; esac`,
       'while read -r line; do :; done',
