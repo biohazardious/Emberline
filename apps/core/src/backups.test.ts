@@ -39,7 +39,10 @@ import { installedSecretsKey, installSecretsKey } from './secrets/box.js';
 import { rmTemp } from './test-rm.js';
 import { startSshServer } from './test-ssh-server.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
-import { ACTIVE_CHAINS_KEY, AUTO_START_KEY } from './tickets/service.js';
+import { SecondPlace } from './backups/second-place.js';
+import { SECOND_STEP_KEY } from './auth/second-step.js';
+import { PREVIEW_PASSWORD_KEY } from './previews/password.js';
+import { ACTIVE_CHAINS_KEY, AUTO_START_KEY, SIGN_IN_PAUSES_KEY } from './tickets/service.js';
 
 let dir: string;
 let live: OpenedDb;
@@ -314,8 +317,13 @@ describe('restoring', () => {
     signIn('today');
     setSetting(live.db, AWAY_KEY, { activeAt: 2, away: null });
     service.updateSchedule({ every: 'day' });
+    // Both turned on since the backup.
+    setSetting(live.db, SECOND_STEP_KEY, { secret: 'today' });
+    setSetting(live.db, PREVIEW_PASSWORD_KEY, { salt: 's', key: 'k' });
     await service.restore(service.get().backups[0]!.name);
     reopen();
+    expect(getSetting(live.db, SECOND_STEP_KEY)).toEqual({ secret: 'today' });
+    expect(getSetting(live.db, PREVIEW_PASSWORD_KEY)).toEqual({ salt: 's', key: 'k' });
     expect(getSetting(live.db, 'auth.passwordHash')).toBe('new password');
     expect(live.db.select().from(sessions).all()).toMatchObject([{ id: 'today' }]);
     expect(service.get().schedule.every).toBe('day');
@@ -330,6 +338,7 @@ describe('restoring', () => {
     addRun('finished', 'done', { endedAt: new Date() });
     setSetting(live.db, ACTIVE_CHAINS_KEY, ['p']);
     setSetting(live.db, AUTO_START_KEY, ['p']);
+    setSetting(live.db, SIGN_IN_PAUSES_KEY, { p: { signIn: 'claude:login', at: 1, runId: 'finished' } });
     setSetting(live.db, PENDING_PIPELINES_KEY, { finished: { finalizing: true } });
     live.db
       .insert(scheduledJobs)
@@ -368,6 +377,7 @@ describe('restoring', () => {
     });
     expect(getSetting(live.db, ACTIVE_CHAINS_KEY)).toEqual([]);
     expect(getSetting(live.db, AUTO_START_KEY)).toEqual([]);
+    expect(getSetting(live.db, SIGN_IN_PAUSES_KEY)).toEqual({});
     expect(getSetting(live.db, PENDING_PIPELINES_KEY)).toEqual({});
     expect(live.db.select().from(scheduledJobs).get()!.nextRunAt.getTime()).toBeGreaterThan(Date.now());
   });
@@ -600,6 +610,26 @@ describe('the second place', () => {
     await copied();
     expect(names()).toHaveLength(3);
     expect(service.get().second.lastError).toBeNull();
+  });
+
+  it('gets the next backup also when one round could not even begin', async () => {
+    await service.setSecondPlace({ place: { kind: 'folder', path: place } });
+    await copied();
+    const second = new SecondPlace(live.db, dir, dir);
+    const broken = second.copy(
+      () => {
+        throw new Error('the list could not be read');
+      },
+      () => ({ manual: 2 }),
+    );
+    expect(await broken).toBe('the list could not be read');
+    expect(
+      await second.copy(
+        () => [],
+        () => ({ manual: 2 }),
+      ),
+    ).toBeNull();
+    expect(second.get().copying).toBe(false);
   });
 
   it('gets the code of the projects too, anew only when it changed', async () => {

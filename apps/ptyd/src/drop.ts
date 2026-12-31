@@ -14,7 +14,7 @@
 
 import { readFileSync, statSync } from 'node:fs';
 
-const SETPRIV = '/usr/bin/setpriv';
+export const SETPRIV = '/usr/bin/setpriv';
 const ENV = '/usr/bin/env';
 
 /** The argv that runs what follows it as `user`, with that user's groups and no capabilities. */

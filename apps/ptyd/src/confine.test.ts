@@ -1,6 +1,7 @@
 import {
   chmodSync,
   chownSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,7 +12,7 @@ import {
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PtydClient } from './client.js';
-import { confineOptions, probeConfine } from './confine.js';
+import { confineOptions, probeConfine, probePrograms } from './confine.js';
 import { lookupUid } from './drop.js';
 import { PtydServer } from './server.js';
 
@@ -70,6 +71,48 @@ describe('a closed folder', () => {
       );
       expect(folders).toContain('/usr');
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('a command that may run only the programs it names', () => {
+  it.skipIf(!probePrograms())('runs those, and nothing that it is made to start', async () => {
+    const dir = mkdtempSync('/tmp/programs-');
+    const server = new PtydServer({ socketPath: path.join(dir, 'ptyd.sock'), mode: 'ops' });
+    await server.listen();
+    const client = await PtydClient.connect(path.join(dir, 'ptyd.sock'));
+    try {
+      const repo = path.join(dir, 'repo');
+      const git = (args: string[], programs?: string[]) =>
+        client.exec({
+          file: '/usr/bin/git',
+          args: ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-C', repo, ...args],
+          cwd: '/',
+          ...(programs ? { programs } : {}),
+        });
+      const own = ['/usr/bin/git', '/usr/lib/git-core'];
+      mkdirSync(repo);
+      expect(await git(['init', '-q'], own)).toMatchObject({ exitCode: 0 });
+      writeFileSync(path.join(repo, 'a'), 'a');
+      expect(await git(['add', '-A'], own)).toMatchObject({ exitCode: 0 });
+      expect(await git(['commit', '-qm', 'one'], own)).toMatchObject({ exitCode: 0 });
+      expect(await git(['gc', '--quiet'], own)).toMatchObject({ exitCode: 0 });
+
+      // As an agent could set it right after Emberline looked.
+      const ran = path.join(dir, 'ran');
+      await git(['config', 'filter.x.clean', `touch ${ran}; cat`]);
+      writeFileSync(path.join(repo, '.gitattributes'), 'a filter=x\n');
+      writeFileSync(path.join(repo, 'a'), 'b');
+      const refused = await git(['add', 'a'], own);
+      expect(refused.stderr).toContain('Permission denied');
+      expect(existsSync(ran)).toBe(false);
+      writeFileSync(path.join(repo, 'a'), 'c');
+      await git(['add', 'a']);
+      expect(existsSync(ran)).toBe(true);
+    } finally {
+      client.close();
+      await server.close();
       rmSync(dir, { recursive: true, force: true });
     }
   });

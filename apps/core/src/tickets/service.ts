@@ -226,7 +226,7 @@ export const ACTIVE_CHAINS_KEY = 'factory.activeChains';
  * Chains paused because an agent was signed out (JSON object by project id): they go on once that
  * sign-in works again. Any switch of the chain in between, a person's above all, drops the entry.
  */
-const SIGN_IN_PAUSES_KEY = 'factory.signInPauses';
+export const SIGN_IN_PAUSES_KEY = 'factory.signInPauses';
 interface SignInPause {
   signIn: string;
   at: number;
@@ -1707,10 +1707,11 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const due = this.db.select().from(tickets).where(lte(tickets.startAt, now)).all();
     const ids = new Map<string, string[]>();
     for (const row of due) {
+      // It starts once the project is back.
+      if (this.project(row.projectId).archivedAt) continue;
       this.publish(
         this.db.update(tickets).set({ startAt: null }).where(eq(tickets.id, row.id)).returning().get(),
       );
-      if (this.project(row.projectId).archivedAt) continue;
       ids.set(row.projectId, [...(ids.get(row.projectId) ?? []), row.id]);
     }
     for (const [projectId, mine] of ids)

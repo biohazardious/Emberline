@@ -50,9 +50,10 @@ export type ScreenSnapshot = z.infer<typeof ScreenSnapshot>;
  * 1: sessions only · 2: `exec` + `hello` · 3: `exec` with `execId` + `execCancel` · 4: `inheritEnv`
  * on `spawn` and `exec`, and `hello` reports `ptraceScope` · 5: `hello` reports `mode` and `secured`
  * instead of `lock`, `runAs` on `spawn` and `exec` · 6: `confine` on `spawn` and `exec`, and `hello`
- * reports `confines` · 7: `closed` in `confine` · 8: `setCertificates` · 9: `setPreviewGate` and `allowPreviews`.
+ * reports `confines` · 7: `closed` in `confine` · 8: `setCertificates` · 9: `setPreviewGate` and `allowPreviews`
+ * · 10: `programs` on `exec`.
  */
-export const PTYD_PROTOCOL_VERSION = 9;
+export const PTYD_PROTOCOL_VERSION = 10;
 /**
  * The oldest runner protocol core works with. A runner below it is refused, fail closed: core starts
  * no agent and runs no command in it, only reads `hello` and what already runs. Runners before 5 run
@@ -217,6 +218,11 @@ export const ptydMethods = {
       runAs: RunAs.optional(),
       /** Runner mode only. Absent: not confined. */
       confine: Confine.optional(),
+      /**
+       * Ops mode only: the programs, or folders of them, that the command and all it starts may run,
+       * with nothing else in the container. Where the kernel has no Landlock it takes no effect.
+       */
+      programs: z.array(z.string().startsWith('/')).min(1).max(16).optional(),
     }),
     result: z.object({
       exitCode: z.number().int().nullable(),

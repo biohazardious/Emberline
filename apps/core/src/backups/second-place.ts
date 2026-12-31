@@ -200,11 +200,16 @@ export class SecondPlace {
   copy(list: () => BackupFile[], keep: () => Partial<Record<BackupFile['kind'], number>>): Promise<string | null> {
     if (!stored(this.db)) return Promise.resolve(null);
     this.copying += 1;
-    this.round = this.round
-      .then(() => this.copyNow(list(), keep()))
-      .finally(() => {
+    this.round = this.round.then(async () => {
+      try {
+        return await this.copyNow(list(), keep());
+      } catch (error) {
+        // Never rejected, or no later round would begin.
+        return (error as Error).message;
+      } finally {
         this.copying -= 1;
-      });
+      }
+    });
     return this.round;
   }
 

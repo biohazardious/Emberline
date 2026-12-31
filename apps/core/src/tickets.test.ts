@@ -6,7 +6,7 @@ import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { runs, settings } from './db/schema.js';
+import { projects, runs, settings } from './db/schema.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp, wsProtocols } from './test-utils.js';
 import { keyPrefix, statusForRunState, TicketService, ticketPrompt } from './tickets/service.js';
 
@@ -124,6 +124,22 @@ describe('a task with a start time', () => {
     expect(await getTicket(ticket.id)).toMatchObject({ status: 'in_progress', startAt: null });
     await t.tickets.startDue(new Date(Date.now() + 61_000));
     expect(t.runs.list()).toHaveLength(1);
+  });
+
+  it('keeps its time while its project is archived, and starts once that is back', async () => {
+    const project = await createProject();
+    const { ticket } = (
+      await api('POST', `/api/projects/${project.id}/tasks`, { prompt: 'Tonight', startAt: at(60_000) })
+    ).json();
+    const archived = (archivedAt: Date | null) =>
+      t.db.update(projects).set({ archivedAt }).where(eq(projects.id, project.id)).run();
+    archived(new Date());
+    const later = new Date(Date.now() + 61_000);
+    await t.tickets.startDue(later);
+    expect(await getTicket(ticket.id)).toMatchObject({ startAt: ticket.startAt });
+    archived(null);
+    await t.tickets.startDue(later);
+    await expect.poll(() => t.runs.list().length, { timeout: 5_000 }).toBe(1);
   });
 
   it('is changed and taken back, and loses its time once it starts or leaves the list', async () => {

@@ -20,7 +20,7 @@ import {
 import { z } from 'zod';
 import { CertificateStore } from './certificates.js';
 import { PreviewGate } from './preview-gate.js';
-import { confineOptions, probeConfine } from './confine.js';
+import { confineOptions, onlyPrograms, probeConfine, probePrograms } from './confine.js';
 import { cwdProblem, droppableFile, lookupUid, wrapForUser } from './drop.js';
 import { encodeFrame, FrameDecoder } from './framing.js';
 import { ExecCwdError, runExec } from './exec.js';
@@ -132,6 +132,7 @@ export class PtydServer {
   private dropWorks?: boolean;
   /** Asked once too: the kernel stays the same for the container's life. */
   private confineWorks?: boolean;
+  private programsWork?: boolean;
 
   constructor(private readonly options: PtydServerOptions) {
     this.ptraceScope = readPtraceScope(options.ptraceScopeFile);
@@ -185,6 +186,15 @@ export class PtydServer {
     if (this.dropTo === undefined) return false;
     this.confineWorks ??= (this.options.probeConfine ?? probeConfine)(this.dropTo);
     return this.confineWorks;
+  }
+
+  /** An `exec` of ops that may run only the programs it names, where that works. */
+  private withPrograms<P extends PtydParsedParams<'exec'>>(params: P): P {
+    if (this.mode !== 'ops' || !params.programs) return params;
+    this.programsWork ??= probePrograms();
+    return this.programsWork
+      ? { ...params, ...onlyPrograms(params.file, params.args, params.programs) }
+      : params;
   }
 
   /** setpriv's options for a `spawn` or `exec` that asks to be confined, where that works. */
@@ -349,7 +359,7 @@ export class PtydServer {
         throw new PtydError('conflict', `exec ${execId} is already running`);
       try {
         const result = await runExec(
-          this.withCertificates(params),
+          this.withPrograms(this.withCertificates(params)),
           pickBaseEnv(),
           (cancel) => {
             if (!execId) return;

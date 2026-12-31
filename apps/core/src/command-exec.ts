@@ -48,6 +48,8 @@ export interface ExecRequest {
   signIn?: SignIn;
   /** The folder of a project that the command may read but not change (runner only). */
   readOnly?: string;
+  /** The only programs, or folders of them, that it and all it starts may run (ops only). */
+  programs?: readonly string[];
 }
 
 /** What a caller adds to the command of an agent: how to stop it, and what it may not change. */
@@ -278,6 +280,7 @@ export function ptydCommandExecutor({ runner, ops }: CommandBridges): CommandExe
       ...(request.runAs ? { runAs: request.runAs } : {}),
       ...(request.signIn ? { signIn: request.signIn } : {}),
       ...(confine ? { confine } : {}),
+      ...(request.programs && bridge === ops ? { programs: [...request.programs] } : {}),
     });
     // ptyd enforces the timeout; this only guards against a reply that never comes. It is a timeout
     // like the client's own (isRunnerTimeout), whichever of the two fires first.

@@ -9,6 +9,7 @@ import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { eq, inArray, isNotNull, lte, notInArray } from 'drizzle-orm';
+import { SECOND_STEP_KEY } from '../auth/second-step.js';
 import { AWAY_KEY } from '../away/service.js';
 import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, newestMigration, lastAppliedMigration, openDb, setSetting } from '../db/index.js';
@@ -24,27 +25,36 @@ import {
   tickets,
 } from '../db/schema.js';
 import { conflict } from '../errors.js';
+import { PREVIEW_PASSWORD_KEY } from '../previews/password.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
 import { applyRunEvent } from '../runs/lifecycle.js';
 import { writeFinishing } from '../scheduler/finishing.js';
 import { SecretsKeyError } from '../secrets/box.js';
 import { assertSecretsReadable, encryptStoredSecrets } from '../secrets/startup.js';
-import { ACTIVE_CHAINS_KEY, AUTO_START_KEY } from '../tickets/service.js';
+import { ACTIVE_CHAINS_KEY, AUTO_START_KEY, SIGN_IN_PAUSES_KEY } from '../tickets/service.js';
 import { START_LISTS_KEY } from '../tickets/start-list.js';
 import { ASSISTANT_FILES_DIR } from '../assistant/files.js';
 import { SECOND_PLACE_KEY } from './second-place.js';
-import { chatFilesOf, DATABASE_FILE, linkFolder } from './files.js';
+import { chatFilesOf, DATABASE_FILE, LAST_RESTORE_KEY, linkFolder } from './files.js';
 
 export const PENDING_FILE = `${DATABASE_FILE}.restore`;
 const PENDING_CHAT_FILES = `${ASSISTANT_FILES_DIR}.restore`;
 const STAGING_DIR = 'restore-staging';
 
-export const LAST_RESTORE_KEY = 'backups.lastRestore';
 /**
- * Kept from the live database: a restore neither brings an old password back nor changes the
- * schedule, and Home does not take the time since the backup for an absence.
+ * Kept from the live database: a restore neither brings an old password back, nor drops the second
+ * sign-in step or the password of the previews, nor changes the schedule, and Home does not take the
+ * time since the backup for an absence.
  */
-const KEPT_SETTINGS = ['auth.passwordHash', 'backups.schedule', 'backups.state', SECOND_PLACE_KEY, AWAY_KEY];
+const KEPT_SETTINGS = [
+  'auth.passwordHash',
+  SECOND_STEP_KEY,
+  PREVIEW_PASSWORD_KEY,
+  'backups.schedule',
+  'backups.state',
+  SECOND_PLACE_KEY,
+  AWAY_KEY,
+];
 
 export const DAMAGED_BACKUP =
   'This backup is damaged or is not an Emberline database, so nothing was changed.';
@@ -115,6 +125,7 @@ export function settleRestored(db: Db, now: Date, defaultTimeZone: string): void
   setSetting(db, ACTIVE_CHAINS_KEY, []);
   setSetting(db, AUTO_START_KEY, []);
   setSetting(db, START_LISTS_KEY, {});
+  setSetting(db, SIGN_IN_PAUSES_KEY, {});
   setSetting(db, PENDING_PIPELINES_KEY, {});
   writeFinishing(db, null);
   for (const { id } of db.select({ id: projects.id }).from(projects).all()) {

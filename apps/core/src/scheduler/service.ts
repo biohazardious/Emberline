@@ -26,7 +26,8 @@ import {
 } from '@emberline/protocol';
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
-import { type Db, setSetting } from '../db/index.js';
+import { LAST_RESTORE_KEY } from '../backups/files.js';
+import { type Db, getSetting, setSetting } from '../db/index.js';
 import { quotaWindows, runs, settings, tickets } from '../db/schema.js';
 import { HttpError } from '../errors.js';
 import { withLocalModel } from '../endpoints/local-only.js';
@@ -798,6 +799,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     );
     if (changed.size === 0) return;
     for (const [key, at] of changed) this.signInsSeen.set(key, at);
+    // What a restored backup says had stopped may have been done since: that waits for its person.
+    const restoredAt = getSetting<{ at: string }>(this.db, LAST_RESTORE_KEY)?.at;
     const stopped = this.db
       .select()
       .from(runs)
@@ -807,7 +810,10 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
           isNull(runs.cancelledAt),
           isNull(runs.handedOffTo),
           lte(runs.stateChangedAt, new Date(Math.max(...changed.values()))),
-          gte(runs.stateChangedAt, new Date(Date.now() - SIGN_IN_WAIT_MS)),
+          gte(
+            runs.stateChangedAt,
+            new Date(Math.max(Date.now() - SIGN_IN_WAIT_MS, restoredAt ? Date.parse(restoredAt) : 0)),
+          ),
         ),
       )
       .orderBy(asc(runs.stateChangedAt))

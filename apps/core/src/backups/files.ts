@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { Backup, BackupKind } from '@emberline/protocol';
 
 export const DATABASE_FILE = 'emberline.db';
+export const LAST_RESTORE_KEY = 'backups.lastRestore';
 export const DEFAULT_MANUAL_KEEP = 10;
 
 type StoredKind = Exclude<BackupKind, 'before_update'>;

@@ -19,7 +19,8 @@ import { speakerOf } from '../i18n.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 
-const KEY = 'preview_password';
+export const PREVIEW_PASSWORD_KEY = 'preview_password';
+const KEY = PREVIEW_PASSWORD_KEY;
 /** The app listens this much higher than the port a browser opens. Nothing outside the containers gets there. */
 const OFFSET = 10_000;
 const WELCOME_EVERY_MS = 10 * 60_000;

@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Run, RunDetail, Ticket } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LAST_RESTORE_KEY } from './backups/files.js';
 import { localCommandExecutor, setCommandExecutor } from './command-exec.js';
 import { runs, tickets } from './db/schema.js';
 import { unavailable } from './errors.js';
@@ -385,6 +386,18 @@ describe('signing in again', () => {
     await h.t.scheduler.tick();
     for (const { run } of [stopped, other, closed])
       expect(await typesOf(run.id)).not.toContain('sign_in_restored');
+  });
+
+  it('not one that had stopped in a backup that was restored since', async () => {
+    const project = await h.gitProject();
+    const { run, token } = await working(project.id);
+    await h.hook(run.id, 'StopFailure', token, EXPIRED);
+    await later();
+    const { setSetting } = await import('./db/index.js');
+    setSetting(h.t.db, LAST_RESTORE_KEY, { at: new Date().toISOString() });
+    signIn('new');
+    await h.t.scheduler.tick();
+    expect(await typesOf(run.id)).not.toContain('sign_in_restored');
   });
 
   it('a sign-in that does not change starts nothing, whatever else its CLI writes', async () => {

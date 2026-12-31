@@ -13,10 +13,10 @@
  * file, signals, the Docker engine, and programs one session leaves in the shared home for another.
  */
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import type { Confine } from '@emberline/protocol';
-import { wrapForUser } from './drop.js';
+import { SETPRIV, wrapForUser } from './drop.js';
 
 const READ = 'execute,read-file,read-dir';
 /** Every right of `--landlock-access fs`: one left out would be refused in the project's own folder too. */
@@ -66,6 +66,45 @@ export function confineOptions({ root, write, read, closed = [] }: Confine): str
     ...write.flatMap((folder) => rule(ALL, folder)),
     ...read.flatMap((folder) => rule(READ, folder)),
   ];
+}
+
+/** The dynamic loader of the images' two architectures: the kernel starts it for every program. */
+const LOADERS = ['/lib64/ld-linux-x86-64.so.2', '/lib/ld-linux-aarch64.so.1'];
+
+/** The command, able to run only `programs` (or what is in such a folder), as is all that it starts. */
+export function onlyPrograms(
+  file: string,
+  args: readonly string[],
+  programs: readonly string[],
+): { file: string; args: string[] } {
+  const there = [...LOADERS, ...programs].flatMap((program) => {
+    try {
+      return [realpathSync(program)];
+    } catch {
+      return [];
+    }
+  });
+  return {
+    file: SETPRIV,
+    args: [
+      '--no-new-privs',
+      '--landlock-access',
+      'fs:execute',
+      ...[...new Set(there)].flatMap((program) => rule('execute', program)),
+      '--',
+      file,
+      ...args,
+    ],
+  };
+}
+
+/** Whether {@link onlyPrograms} works here, tried for real as {@link probeConfine} does. */
+export function probePrograms(): boolean {
+  const exits = (program: string) => {
+    const { file, args } = onlyPrograms(program, ['-c', 'exit 3'], ['/usr/bin/sh']);
+    return spawnSync(file, args, { stdio: 'ignore', timeout: 10_000 }).status;
+  };
+  return exits('/usr/bin/sh') === 3 && exits('/usr/bin/bash') !== 3;
 }
 
 /**

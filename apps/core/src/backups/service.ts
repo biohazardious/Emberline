@@ -33,10 +33,11 @@ import {
   linkFolder,
   listBackups,
   madeAt,
+  LAST_RESTORE_KEY,
   newBackupFile,
   pruneBackups,
 } from './files.js';
-import { assertRestorable, LAST_RESTORE_KEY, prepareRestore } from './restore.js';
+import { assertRestorable, prepareRestore } from './restore.js';
 import { SecondPlace } from './second-place.js';
 
 const SCHEDULE_KEY = 'backups.schedule';

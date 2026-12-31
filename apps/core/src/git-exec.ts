@@ -178,6 +178,33 @@ export function hardenedGitEnv(): Record<string, string> {
   };
 }
 
+/**
+ * What git may run when core started it: itself, its own helpers, and the editor of {@link OVERRIDES}.
+ * An agent can still change a repository's config between {@link assertSafeGitConfig} and git's own
+ * read of it. A program named there then does not start: git runs one through a shell, which is not
+ * among these. An ssh address needs that shell too, so git gets no such limit for one.
+ */
+const GIT_PROGRAMS: readonly string[] = [RUNNER_BIN.git, GIT_CORE_DIR, '/usr/bin/true'];
+
+function gitPrograms(args: readonly string[], options: ExecGitOptions): readonly string[] | undefined {
+  if (options.remote !== true) return GIT_PROGRAMS;
+  return args.some((arg) => /^https?:\/\//i.test(arg)) ? GIT_PROGRAMS : undefined;
+}
+
+/** git's options before its command that take the next argument as their value. */
+const TAKES_VALUE = new Set(['-C', '-c']);
+
+/**
+ * `diff`, `show` and `log` without the programs a repository's config can name for them: those get a
+ * file of the agent's as an argument, so the program itself could be one of {@link GIT_PROGRAMS}.
+ */
+export function withoutDiffPrograms(args: readonly string[]): string[] {
+  let at = 0;
+  while (args[at]?.startsWith('-')) at += TAKES_VALUE.has(args[at]!) ? 2 : 1;
+  if (!['diff', 'show', 'log'].includes(args[at] ?? '')) return [...args];
+  return [...args.slice(0, at + 1), '--no-ext-diff', '--no-textconv', ...args.slice(at + 1)];
+}
+
 export class UnsafeGitConfigError extends Error {
   constructor(readonly keys: string[]) {
     super(`refusing to run git: repository config sets keys Emberline does not allow (${keys.join(', ')})`);
@@ -297,7 +324,12 @@ export async function execGitFile(
   const { stdout, stderr } = await execFileChecked(
     systemCommand({
       file: RUNNER_BIN.git,
-      args: [...HARDENED_GIT_ARGS, ...(options.remote === true ? REMOTE_PROTOCOL_ARGS : []), ...args],
+      args: [
+        ...HARDENED_GIT_ARGS,
+        ...(options.remote === true ? REMOTE_PROTOCOL_ARGS : []),
+        ...withoutDiffPrograms(args),
+      ],
+      programs: gitPrograms(args, options),
       cwd: options.cwd ?? '/',
       env: { ...gitVariables(options.env), ...hardenedGitEnv() },
       timeoutMs: options.timeout ?? 30_000,
