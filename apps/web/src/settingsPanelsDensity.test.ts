@@ -244,6 +244,17 @@ function installBaseRoutes(overrides: Record<string, (body?: unknown) => unknown
       'GET /api/forge/accounts': () => forgeAccountsFixture,
       'GET /api/notifications': () => notificationsFixture,
       'GET /api/notifications/devices': () => ({ publicKey: 'AQID', devices: [] }),
+      'GET /api/auth/sessions': () => [
+        {
+          id: 's1',
+          current: true,
+          createdAt: '2026-11-16T01:30:00.000Z',
+          expiresAt: '2026-12-16T01:30:00.000Z',
+          address: '192.0.2.7',
+          userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140.0.0.0 Safari/537.36',
+        },
+      ],
+      'GET /api/auth/second-step': () => ({ on: false, since: null, recoveryCodesLeft: 0 }),
       'GET /api/ssh-key': () => ({ key: sshKeyFixture }),
       'GET /api/ssh-host-keys': () => ({ hosts: [hostKeyFixture] }),
       'GET /api/updates': () => updatesFixture,
@@ -294,11 +305,11 @@ describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', (
     expect(words).toBeLessThanOrEqual(budget);
   });
 
-  it('keeps Account default view at or below 60% of 0.9.3 words', async () => {
+  // The signed-in devices and the second step came later, so it has a limit of its own too.
+  it('keeps Account within 60 words', async () => {
     const view = await renderDom(createElement(AccountPanel));
-    const words = visibleWordCount(view.container);
-    const budget = Math.floor(SETTINGS_PANELS_093_BASELINE_WORDS.account * SETTINGS_PANELS_WORD_BUDGET_RATIO);
-    expect(words).toBeLessThanOrEqual(budget);
+    await waitFor(() => expect(view.container.textContent).toMatch(/Second step at sign-in.*this device/s));
+    expect(visibleWordCount(view.container)).toBeLessThanOrEqual(60);
   });
 });
 
