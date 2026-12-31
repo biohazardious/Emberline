@@ -2370,6 +2370,45 @@ describe('build output archive', () => {
     expect(kept()).toBe(true);
   });
 
+  it('a clean-up keeps a run whose build outputs there was no room to save', async () => {
+    const { project, stale, autoGc, kept } = await staleRunForAutoGc('Archive no room');
+    const spy = vi.spyOn(t.runs.outputs, 'archiveBeforePrune').mockResolvedValue('no_room');
+    try {
+      await autoGc();
+      const res = await t.runs.garbageCollect({ projectId: project.id, keepRecent: 0, pruneWorktrees: true });
+      expect(res.keptWorktrees).toContainEqual({ runId: stale.id, reason: 'archive_no_room' });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(kept()).toBe(true);
+  });
+
+  it('no clean-up removes the folder of a run that is being handed to another agent', async () => {
+    const { project, stale, autoGc, kept } = await staleRunForAutoGc('Archive hand-over');
+    const target = t.runs as unknown as { handoffContext: (...args: unknown[]) => Promise<unknown> };
+    const context = target.handoffContext.bind(t.runs);
+    let pruned = 0;
+    const spy = vi.spyOn(target, 'handoffContext').mockImplementation(async (...args) => {
+      await autoGc();
+      await t.runs.garbageCollect({ projectId: project.id, keepRecent: 0, pruneWorktrees: true });
+      pruned = (await api('POST', `/api/runs/${stale.id}/worktree/prune`, { force: true })).statusCode;
+      return context(...args);
+    });
+    try {
+      const route = { agent: 'claude', model: 'sonnet', credential: 'login' } as const;
+      const next = await t.runs.handOff(stale.id, route, {
+        source: 'user',
+        reason: 'a try',
+        automatic: false,
+      });
+      expect(next.worktreePath).toBe(stale.worktreePath);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(pruned).toBe(409);
+    expect(kept()).toBe(true);
+  });
+
   it.each(['auto', 'manual'] as const)(
     '%s GC leaves a run that was continued while it archived',
     async (how) => {

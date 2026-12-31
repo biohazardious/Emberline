@@ -538,9 +538,10 @@ describe('a project that opens them for finished work', () => {
     await turn('b.txt');
     await expect.poll(() => opened).toHaveLength(1);
     await expect.poll(() => get().status.kind).toBe('ready');
+    let here = false;
     const merged = vi.fn((r: Run, number: number) => {
-      h.t.tickets.mergedOnForge(r.id, number);
-      return Promise.resolve();
+      if (here) h.t.tickets.mergedOnForge(r.id, number);
+      return Promise.resolve(here);
     });
     const follower = new PrFeedbackService(
       h.t.db,
@@ -552,10 +553,14 @@ describe('a project that opens them for finished work', () => {
     await follower.pass();
     expect(ticket().status).toBe('review');
     state = { state: 'closed', merged: true };
+    // What was merged is not in the project here yet: it is asked again.
+    await follower.pass();
+    expect(ticket().status).toBe('review');
+    here = true;
     await follower.pass();
     expect(ticket().status).toBe('done');
     await follower.pass();
-    expect(merged).toHaveBeenCalledTimes(1);
+    expect(merged).toHaveBeenCalledTimes(2);
   });
 });
 

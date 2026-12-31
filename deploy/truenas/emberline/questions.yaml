@@ -120,6 +120,9 @@ questions:
                       description: None
               - variable: port_number
                 label: Port Number
+                description: |
+                  Emberline answers here over plain HTTP: your password and everything on the page travel unencrypted.</br>
+                  To use it from outside your own network, put a reverse proxy with a certificate (HTTPS) in front of it.
                 schema:
                   type: int
                   default: 30741

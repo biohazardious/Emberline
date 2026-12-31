@@ -77,6 +77,7 @@ export const EVENT_LABEL: Record<string, string> = {
   pr_feedback_pushed: t('pushed to the pull request'),
   pr_feedback_stopped: t('stopped sending pull request feedback'),
   pr_feedback_closed: t('pull request closed'),
+  pr_merged_not_here: t('pull request merged, not pulled yet'),
   waiting_input_timeout: t('stopped: nobody answered'),
   agent_removed: t('ended: agent removed'),
   auto_nudged: t('nudged to continue'),

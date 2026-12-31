@@ -267,6 +267,21 @@ describe('pull from origin', () => {
     });
   });
 
+  it('knows whether what was merged on origin is here, with auto-pull off and on', async () => {
+    const elsewhere = cloneOf(bare);
+    commit(elsewhere, 'pr.txt', 'pr\n', 'feat: merged on the forge');
+    git(elsewhere, 'push', '-q', 'origin', 'main');
+    const page = service();
+    writeRepositorySettings(t.db, projectId, { autoPull: false });
+    expect(await page.pullMerged(projectId)).toEqual({
+      here: false,
+      why: 'main here does not have the merged work yet.',
+    });
+    writeRepositorySettings(t.db, projectId, { autoPull: true });
+    expect(await page.pullMerged(projectId)).toEqual({ here: true });
+    expect(existsSync(path.join(projectPath, 'pr.txt'))).toBe(true);
+  });
+
   it('fast-forwards a working branch with nothing of its own to main, with no empty merge commit', async () => {
     git(projectPath, 'branch', 'develop');
     git(projectPath, 'push', '-q', bare, 'develop');

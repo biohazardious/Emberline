@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { ScheduledJob } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CronService } from './cron/service.js';
 import { computeNextCronDate, previewCronRuns } from './cron/schedule.js';
 import { projects, quotaWindows, runs as runsTable, scheduledJobs } from './db/schema.js';
@@ -130,6 +130,41 @@ describe('cron jobs', () => {
     expect(runsOf('check')).toBe(3);
     const skipped = t.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, skip.id)).get()!;
     expect(skipped.nextRunAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('counts the agent that took a run over as the same run, and answers when the job is deleted meanwhile', async () => {
+    const { api, projectId } = await start();
+    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC');
+    const body = { projectId, name: 'nightly', cronExpr: '*/5 * * * *', prompt: 'nightly' };
+    const job: ScheduledJob = (await api('POST', '/api/cron', body)).json();
+    const { run } = await cron.triggerNow(job.id);
+    const other = await t.runs.enqueue({ projectId, prompt: 'goes on' });
+    const row = () => t.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, job.id)).get()!;
+    t.db
+      .update(runsTable)
+      .set({ state: 'done', endedAt: new Date(), handedOffTo: other.id })
+      .where(eq(runsTable.id, run.id))
+      .run();
+    expect(cron.previousRunStillGoing(row())).toBe(true);
+    t.db
+      .update(runsTable)
+      .set({ state: 'done', endedAt: new Date() })
+      .where(eq(runsTable.id, other.id))
+      .run();
+    expect(cron.previousRunStillGoing(row())).toBe(false);
+
+    const submit = t.scheduler.submit.bind(t.scheduler);
+    const spy = vi.spyOn(t.scheduler, 'submit').mockImplementation(async (...args) => {
+      const made = await submit(...args);
+      t.db.delete(scheduledJobs).where(eq(scheduledJobs.id, job.id)).run();
+      return made;
+    });
+    try {
+      const again = await cron.triggerNow(job.id);
+      expect(again.job).toMatchObject({ id: job.id, lastRunId: again.run.id });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("another provider's quota window does not hold back a Claude job; its own lane queues it and skips the next tick", async () => {

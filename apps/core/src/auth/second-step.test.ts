@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSetting, setSetting } from '../db/index.js';
 import { settings } from '../db/schema.js';
 import { createTestApp, CSRF, type TestApp } from '../test-utils.js';
+import { installedSecretsKey } from '../secrets/box.js';
 import { base32, codeAt, SECOND_STEP_KEY, stepOf } from './second-step.js';
 
 const PASSWORD = 'the right password';
@@ -90,6 +91,20 @@ describe('the second step of a sign-in', () => {
     const code = now();
     await signedIn(`${code.slice(0, 3)} ${code.slice(3)}`);
     expect((await login(code)).json().error).toBe('invalid_code');
+  });
+
+  it('guards the secrets key, with the password alone while it is off', async () => {
+    const key = (payload: object) =>
+      t.app.inject({ method: 'POST', url: '/api/auth/secrets-key', headers, payload });
+    expect((await key({ password: 'a wrong password' })).json().error).toBe('invalid_password');
+    const given = await key({ password: PASSWORD });
+    expect(given.json()).toEqual({ key: installedSecretsKey().toString('base64') });
+    expect(given.headers['cache-control']).toBe('no-store');
+    const { now } = await turnOn();
+    later();
+    expect((await key({ password: PASSWORD })).json().error).toBe('second_step_required');
+    expect((await key({ password: PASSWORD, code: '000' })).json().error).toBe('invalid_code');
+    expect((await key({ password: PASSWORD, code: now() })).statusCode).toBe(200);
   });
 
   it('counts wrong and missing codes as failed tries', async () => {

@@ -32,7 +32,7 @@ export interface WorktreeProject {
 }
 
 /** How a pre-prune archive pass went (BuildOutputArchive.archiveBeforePrune). */
-export type ArchiveOutcome = 'archived' | 'timeout' | 'failed';
+export type ArchiveOutcome = 'archived' | 'timeout' | 'failed' | 'no_room';
 
 /** Why garbage collection keeps a run's worktree. */
 export type KeptWorktreeReason = GarbageCollectRunsResponse['keptWorktrees'][number]['reason'];

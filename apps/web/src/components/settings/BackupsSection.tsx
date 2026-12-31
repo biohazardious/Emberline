@@ -18,6 +18,7 @@ import { MoreMenu } from '../ui/MoreMenu';
 import { SettingRow } from '../ui/SettingRow';
 import { RestoreDialog } from './backups/RestoreDialog';
 import { SecondPlaceGroup } from './backups/SecondPlaceGroup';
+import { SecretsKeyRow } from './backups/SecretsKeyRow';
 import { NumberRow, SettingsGroup, TypedForm, useTypedFields } from './fields';
 import { Select } from '../ui/Select';
 import { useAct } from './notifications/useAct';
@@ -199,16 +200,13 @@ export function BackupsSection() {
         <SettingRow
           label={t('Back up now')}
           summary={t('The newest {count} backups you make are kept.', { count: data.manualKeep })}
-          details={t(
-            'Saved tokens and keys are encrypted in a backup. Restoring them needs the same secrets key, which is not in the backup: keep a copy of /data/secrets.key somewhere else.',
-          )}
-          detailsLabel={t('Secrets key')}
           control={
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void backUp()}>
               {busy ? t('One moment…') : t('Back up now')}
             </button>
           }
         />
+        <SecretsKeyRow />
         <SettingRow
           label={t('Upload a backup')}
           summary={t(

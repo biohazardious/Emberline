@@ -22,6 +22,7 @@ import { plainReason } from '../disk.js';
 import { badRequest, notFound } from '../errors.js';
 import { refuseUnknownRunModel } from '../factory/settings.js';
 import { assertTimeZone, computeNextCronDate, previewCronRuns } from './schedule.js';
+import { successorChain } from '../runs/handoff-chain.js';
 import type { RunService } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
 
@@ -298,7 +299,8 @@ export class CronService {
       throw badRequest(UNATTENDED_MODE_REQUIRED);
     }
     const run = await this.dispatchJobRun(row, now, { watched: true });
-    const updated = this.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, id)).get()!;
+    // Deleted while its run started: the answer still tells of the run.
+    const updated = this.find(id) ?? { ...row, lastRunId: run.id, lastRunAt: now, lastError: null };
     return { job: toScheduledJob(updated, this.defaultTimeZone), run };
   }
 
@@ -358,11 +360,16 @@ export class CronService {
     return spawned;
   }
 
-  /** The job's last run is queued or its agent is still working (not ended, not finished). */
+  /**
+   * The job's last run is queued or its agent is still working (not ended, not finished), or the agent
+   * that took it over is, or one is about to.
+   */
   previousRunStillGoing(row: ScheduledJobRow): boolean {
     if (this.starting.has(row.id)) return true;
     if (!row.lastRunId) return false;
-    const last = this.db.select().from(runsTable).where(eq(runsTable.id, row.lastRunId)).get();
+    const lastId = successorChain(this.db, row.lastRunId).at(-1)!;
+    if (this.scheduler?.takingOver(lastId)) return true;
+    const last = this.db.select().from(runsTable).where(eq(runsTable.id, lastId)).get();
     return Boolean(last && !last.endedAt && last.state !== 'done' && last.state !== 'failed');
   }
 

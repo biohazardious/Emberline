@@ -4,7 +4,7 @@ import path from 'node:path';
 import { coerceModelForProvider, type Run, type RunDetail, type Ticket } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { projects, runs, settings } from './db/schema.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp, wsProtocols } from './test-utils.js';
@@ -573,6 +573,41 @@ describe('tickets', () => {
     expect(refused.statusCode).toBe(400);
   });
 
+  it('changes nothing of a task when one of the changes is refused', async () => {
+    const project = await createProject();
+    const first = await createTicket(project.id, { title: 'First' });
+    const second = await createTicket(project.id, { title: 'Second' });
+    const res = await api('PATCH', `/api/tickets/${second.id}`, {
+      dependsOn: [first.id],
+      testAccount: 'no-such-account',
+    });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect(t.tickets.get(second.id).dependsOn).toEqual([]);
+  });
+
+  it('does not start a task that was postponed while the one before it started', async () => {
+    const project = await createProject();
+    await api('PATCH', `/api/projects/${project.id}/factory-settings`, { maxConcurrentRuns: 3 });
+    const first = await createTicket(project.id, { title: 'First', status: 'ready' });
+    const later = await createTicket(project.id, { title: 'Later', status: 'ready' });
+    const third = await createTicket(project.id, { title: 'Third', status: 'ready' });
+    const start = t.tickets.start.bind(t.tickets);
+    const spy = vi.spyOn(t.tickets, 'start').mockImplementation(async (id, ...rest) => {
+      if (id === first.id) {
+        t.tickets.update(later.id, { startAt: new Date(Date.now() + 3_600_000).toISOString() });
+        t.tickets.update(third.id, { status: 'backlog' });
+      }
+      return start(id, ...rest);
+    });
+    try {
+      const started = await t.tickets.dispatchNextReadyTicket(project.id);
+      expect(started.map((s) => s.ticket.id)).toEqual([first.id]);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('marks factory-dispatched runs unattended and nudges a stalled one once, across restarts (R5, R9)', async () => {
     const project = await createProject();
     await createTicket(project.id, { title: 'Auto', status: 'ready' });
@@ -588,6 +623,16 @@ describe('tickets', () => {
       t.runs.get(manualRun.id).events.find((e) => e.type === 'queued')?.payload ?? {},
     ).not.toHaveProperty('unattended');
 
+    // Its question is for the person who started it.
+    const manualToken = await waitFile(`token-${manualRun.id}`);
+    await hook(manualRun.id, 'SessionStart', manualToken, { session_id: 'm' });
+    await hook(manualRun.id, 'UserPromptSubmit', manualToken, { prompt: 'go' });
+    await hook(manualRun.id, 'Notification', manualToken, {
+      notification_type: 'permission_prompt',
+      message: 'ok?',
+    });
+    expect(t.runs.getRun(manualRun.id).state).toBe('waiting_input');
+
     const token = await waitFile(`token-${runId}`);
     await hook(runId, 'SessionStart', token, { session_id: 's' });
     await hook(runId, 'UserPromptSubmit', token, { prompt: 'go' });
@@ -595,6 +640,7 @@ describe('tickets', () => {
     await expect
       .poll(() => t.runs.get(runId).events.filter((e) => e.type === 'auto_nudged').length, { timeout: 5_000 })
       .toBe(1);
+    expect(t.runs.get(manualRun.id).events.map((e) => e.type)).not.toContain('auto_nudged');
     const prompts = () => t.runs.get(runId).events.filter((e) => e.type === 'prompt_sent').length;
     await expect.poll(prompts, { timeout: 5_000 }).toBe(1);
 

@@ -354,8 +354,22 @@ export async function buildServer(
     personContinues: (runId) => tokenLimit.personContinues(runId),
     merged: async (run, number) => {
       // First: what waits for the task starts on what was merged there.
-      await gitPage.pull(run.projectId, { auto: true });
-      deps.tickets.mergedOnForge(run.id, number);
+      const pulled = await gitPage.pullMerged(run.projectId);
+      if (pulled.here) {
+        deps.tickets.mergedOnForge(run.id, number);
+        return true;
+      }
+      if (pulled.why && !deps.runs.hasEvent(run.id, 'pr_merged_not_here')) {
+        const message = `Pull request #${number} is merged, but its work is not in the project here yet: ${pulled.why} The task is done, and what waits for it starts, once it is pulled on the Git page.`;
+        deps.runs.note(run.id, 'pr_merged_not_here', { number, message });
+        notifications.notifyProject(run.projectId, `pr-merged:${run.id}`, {
+          event: 'waiting_input',
+          title: `Pull request #${number} is merged, but not pulled`,
+          body: message,
+          path: `/runs/${run.id}`,
+        });
+      }
+      return false;
     },
     notify: (run, number, { reason, message }) =>
       notifications.notifyProject(run.projectId, `pr-feedback:${run.id}:${Date.now()}`, {

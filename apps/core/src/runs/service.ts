@@ -493,6 +493,7 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'pr_feedback_pushed',
   'pr_feedback_stopped',
   'pr_feedback_closed',
+  'pr_merged_not_here',
   // The issue write-back reads these back so a comment or a close never repeats.
   'issue_commented',
   'issue_closed',
@@ -860,6 +861,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   private readonly sessionLock = new KeyedMutex();
   /** Runs that are being continued: a second request must not start a second agent in the same folder. */
   private readonly resuming = new Set<string>();
+  /** Runs being handed over, each with the worktree its successor is about to take: no clean-up removes that. */
+  private readonly handingOver = new Map<string, string>();
   /** Finished runs a clean-up removes right now, with their folder: nothing continues them any more. */
   private readonly clearing = new Set<string>();
   private readonly demoTokens: DemoTokens;
@@ -2242,7 +2245,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    */
   async handOff(id: string, route: Route, opts: HandOffOptions): Promise<Run> {
     // One handoff per run at a time: the guards are re-read inside the lock, so a second caller sees `handedOffTo`.
-    return this.handoffLock.run(id, () => this.handOffLocked(id, route, opts));
+    return this.handoffLock.run(id, async () => {
+      this.handingOver.set(id, this.row(id).worktreePath);
+      try {
+        return await this.handOffLocked(id, route, opts);
+      } finally {
+        this.handingOver.delete(id);
+      }
+    });
+  }
+
+  private beingHandedOver(worktreePath: string): boolean {
+    return [...this.handingOver.values()].includes(worktreePath);
   }
 
   private async handOffLocked(id: string, route: Route, opts: HandOffOptions): Promise<Run> {
@@ -2252,6 +2266,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const blocked = handoffBlocker(row, continuesHeld());
     if (blocked) throw conflict(blocked);
     this.refuseWhileCleared(row);
+    if (row.worktreePath && !existsSync(row.worktreePath))
+      throw conflict("this run's worktree was removed; start a new run", 'worktree_missing');
     // Gemini CLI is gone: a successor cannot run there (it would wait in the queue for ever), and a
     // step on it in the predecessor's chain is not carried over.
     refuseRemovedAgent(route);
@@ -3917,6 +3933,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // Only a sharer that is still active blocks a manual prune; two ended runs must not lock each other out.
     const shared = worktreeSharedWith(this.db, row, { stillRunning: true });
     if (shared) throw conflict(`run ${shared.id.slice(0, 8)} still works in this worktree`);
+    if (this.beingHandedOver(row.worktreePath))
+      throw conflict('another agent is about to go on in this worktree');
     const project = this.db.select().from(projects).where(eq(projects.id, row.projectId)).get();
     if (!project) throw notFound('no such project');
     if (!force && row.worktreePath !== project.path) await assertNothingToLose(row.worktreePath, project);
@@ -5604,6 +5622,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                 : 'timeout';
             if (archived === 'timeout') return 'archive_pending' as const;
             if (archived === 'failed' && this.archiveMayStillWork(row.id)) return 'archive_failed' as const;
+            if (archived === 'no_room') return 'archive_no_room' as const;
             if (!body.pruneWorktrees || worktreeSharedWith(this.db, row)) return 'remove' as const;
             if (!this.stillFinished(row.id)) return 'continued' as const;
             if (this.needsTeardown(proj.id, worktreePath)) {
@@ -5630,6 +5649,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             step === null ||
             step === 'archive_pending' ||
             step === 'archive_failed' ||
+            step === 'archive_no_room' ||
             step === 'prune_failed'
           ) {
             const reason = step ?? 'prune_running';
@@ -6115,6 +6135,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                 });
                 if (archived === 'timeout') return false;
                 if (archived === 'failed' && this.archiveMayStillWork(stale.id)) return false;
+                // The folder has the only copy: it goes once there is room, or when a person says so.
+                if (archived === 'no_room') return false;
                 // Archiving takes a while: it may have been continued, or handed to another run, since.
                 if (!this.stillFinished(stale.id) || worktreeSharedWith(this.db, stale)) return false;
                 if (this.needsTeardown(proj.id, worktreePath)) {
@@ -6161,8 +6183,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   /** Whether nobody continued the run since a clean-up listed it as finished. */
   private stillFinished(id: string): boolean {
-    const now = this.db.select({ endedAt: runs.endedAt }).from(runs).where(eq(runs.id, id)).get();
-    return Boolean(now?.endedAt) && !this.resuming.has(id);
+    const now = this.db
+      .select({ endedAt: runs.endedAt, worktreePath: runs.worktreePath })
+      .from(runs)
+      .where(eq(runs.id, id))
+      .get();
+    return Boolean(now?.endedAt) && !this.resuming.has(id) && !this.beingHandedOver(now!.worktreePath);
   }
 
   /** A copy that keeps failing (a worktree reached through a link, unreadable files) holds a run for 24 h at most. */

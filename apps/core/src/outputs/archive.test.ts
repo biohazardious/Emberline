@@ -663,6 +663,15 @@ describe('BuildOutputArchive by id', () => {
     expect(archive.get(other.id)).toBeUndefined();
   });
 
+  it('keeps a file listed that cannot be opened for a moment', async () => {
+    const row = await archived('p1', 'r1', 'app.apk', 321);
+    const files = (archive as unknown as { files: { openFile: (p: string) => Promise<unknown> } }).files;
+    const busy = Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' });
+    vi.spyOn(files, 'openFile').mockRejectedValueOnce(busy);
+    await expect(archive.open(row.id)).rejects.toMatchObject({ statusCode: 503 });
+    expect(await archive.open(row.id)).toMatchObject({ size: 321 });
+  });
+
   it('never serves a path outside the archive', async () => {
     const row = await archived('p1', 'r1');
     const secret = path.join(dir, 'secret.txt');
@@ -1131,8 +1140,11 @@ describe('BuildOutputArchive and free disk space', () => {
           payload: expect.objectContaining({ skipped: ['dist/app.apk'] }),
         }),
       ]);
+      // The worktree has the only copy: a clean-up is told so.
+      expect(await archive.archiveBeforePrune('r1')).toBe('no_room');
       free.mockResolvedValue(GIB + 1000);
-      expect(await archive.archiveRun('r1')).toEqual({ archived: 1, skipped: 0, failed: 0 });
+      expect(await archive.archiveBeforePrune('r1')).toBe('archived');
+      expect(rowsOf('p1')).toHaveLength(1);
     } finally {
       free.mockRestore();
     }

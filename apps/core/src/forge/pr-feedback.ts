@@ -51,8 +51,11 @@ export interface PrFeedbackOptions {
   completionHint?: (run: Run) => string;
   /** A person let the run go on: before its message is sent. */
   personContinues?: (runId: string) => Promise<void>;
-  /** A pull request of a project that opens them by itself was merged on the Git server. */
-  merged?: (run: Run, number: number) => Promise<void>;
+  /**
+   * A pull request of a project that opens them by itself was merged on the Git server. False: what was
+   * merged is not here yet, so it is asked again at the next look.
+   */
+  merged?: (run: Run, number: number) => Promise<boolean>;
   /** Tells the person that sending by itself stopped. */
   notify?: (run: Run, number: number, stop: PrFeedbackStop) => void;
 }
@@ -243,7 +246,7 @@ export class PrFeedbackService {
     if (settings.open) {
       const { pullRequest } = await this.forge.getRunForgeStatus(run.id);
       if (pullRequest?.state === 'merged') {
-        await this.options.merged?.(run, pullRequest.number);
+        if ((await this.options.merged?.(run, pullRequest.number)) === false) return;
         this.runService.note(runId, 'pr_feedback_closed', { number: pullRequest.number });
         return;
       }

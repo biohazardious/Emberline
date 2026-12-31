@@ -76,7 +76,7 @@ git clone emberline-code-shop-1a2b3c4d.bundle shop
 
 On the command line, `make backup` takes a consistent snapshot (`VACUUM INTO`, safe while running), keeps the newest `EMBERLINE_BACKUP_KEEP` in the data volume and copies it to `./backups/`.
 
-Core also snapshots the database before applying migrations. `make backup` copies the database only; its secrets are encrypted with `/data/secrets.key` (or `EMBERLINE_SECRETS_KEY`). Keep a copy of that key somewhere else, such as a password manager, not next to the backups. Restoring needs the same key.
+Core also snapshots the database before applying migrations. `make backup` copies the database only; its secrets are encrypted with `/data/secrets.key` (or `EMBERLINE_SECRETS_KEY`). Keep a copy of that key somewhere else, such as a password manager, not next to the backups: Settings → Backups → Secrets key downloads it after asking for your password. Restoring needs the same key.
 
 Snapshots taken before 0.5.0 (`emberline.db.pre-migration-*.bak` and older backups) still hold plaintext secrets; delete them once you no longer need to roll back.
 

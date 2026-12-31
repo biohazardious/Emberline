@@ -1770,6 +1770,7 @@ async function dispatchRoadmapItemsUnlocked(
 
   // 2. Create Kanban tickets for all selected roadmap items that don't have a ticket yet
   const createdTickets: Ticket[] = [];
+  const ticketIds: string[] = [];
   for (const ms of stored.milestones) {
     for (const item of ms.items) {
       if (!itemIdsToDispatch.has(item.id)) continue;
@@ -1779,6 +1780,8 @@ async function dispatchRoadmapItemsUnlocked(
         if (existing.status === 'backlog') {
           ticketService.update(existing.id, { status: 'ready' });
         }
+        if (input.autoStart && existing.startAt) ticketService.update(existing.id, { startAt: null });
+        ticketIds.push(existing.id);
         continue;
       }
       // No ticket yet, or it was deleted from the board: create a fresh one below.
@@ -1794,17 +1797,17 @@ async function dispatchRoadmapItemsUnlocked(
       item.ticketKey = ticket.key;
       item.status = 'planned';
       createdTickets.push(ticket);
+      ticketIds.push(ticket.id);
     }
   }
 
   await saveRoadmapFile(project, stored);
 
-  // 3. Optionally trigger the autonomous pipeline so agents immediately start executing the tickets
+  // 3. Start these tickets when asked to, and only these: the project's other tasks were not chosen.
   let startedRun = null;
-  if (input.autoStart && (createdTickets.length > 0 || itemIdsToDispatch.size > 0)) {
-    ticketService.setAutoChain(project.id, true);
-    const dispatched = await ticketService.dispatchNextReadyTicket(project.id);
-    startedRun = dispatched[0]?.run ?? null;
+  if (input.autoStart && ticketIds.length > 0) {
+    await ticketService.startTogether(project.id, ticketIds);
+    startedRun = ticketIds.map((id) => ticketService.newestRun(id)).find(Boolean) ?? null;
   }
 
   const finalStored = await readOrInitRoadmapFile(project, ticketService);

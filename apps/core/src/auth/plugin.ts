@@ -6,6 +6,8 @@ import {
   JOB_HOOK_PATH,
   LoginBody,
   OfferSecondStepBody,
+  SecretsKeyBody,
+  type SecretsKeyResponse,
   SECOND_STEP_REQUIRED,
   type SecondStepOffer,
   type SecondStepStatus,
@@ -26,6 +28,7 @@ import { type CoreConfig, normalizeHostName } from '../config.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { conflict, HttpError } from '../errors.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
+import { installedSecretsKey } from '../secrets/box.js';
 import { ContainerAddresses } from './container-addresses.js';
 import { isFromHome } from './home-network.js';
 import { isInside } from './inside.js';
@@ -452,6 +455,20 @@ export function registerAuth(
     forgetTries(request);
     turnOffSecondStep(db);
     return secondStepStatus(db);
+  });
+
+  // For a copy kept apart from the backups, whose secrets nothing else opens.
+  app.post('/api/auth/secrets-key', async (request, reply): Promise<SecretsKeyResponse> => {
+    const { password, code } = SecretsKeyBody.parse(request.body);
+    await confirmPassword(request, reply, password);
+    if (secondStepOn(db)) {
+      if (!code) throw new HttpError(403, SECOND_STEP_REQUIRED, 'enter the code from your authenticator app');
+      if (!takeSecondStep(db, code)) throw wrongCode(403);
+    }
+    forgetTries(request);
+    request.log.info('the secrets key was downloaded');
+    void reply.header('cache-control', 'no-store');
+    return { key: installedSecretsKey().toString('base64') };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {

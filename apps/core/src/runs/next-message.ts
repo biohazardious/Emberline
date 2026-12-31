@@ -102,7 +102,10 @@ export class NextMessages {
 
   remove(id: string, messageId: string): Run {
     this.waiting(id, messageId);
-    return this.store(id, null);
+    const run = this.store(id, null);
+    // Its last turn was not checked because the message asked for more work.
+    if (run.state === 'done' && !run.cancelled && !run.handedOffTo) this.options.finished(run);
+    return run;
   }
 
   /** Sends the waiting message now, because a person says so. A refusal leaves it waiting. */

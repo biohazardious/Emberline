@@ -19,6 +19,10 @@ export function keptWorktreesSummary(res: Pick<GarbageCollectRunsResponse, 'kept
       [count('in_review'), t('a ticket still in review')],
       [count('archive_pending'), t('build outputs not archived in time (run the clean-up again)')],
       [count('archive_failed'), t('build outputs that could not be saved first (tried again for a day)')],
+      [
+        count('archive_no_room'),
+        t('build outputs there was no room to save (free up space, or raise the quota in Settings)'),
+      ],
       [count('prune_failed'), t('a folder that could not be deleted (tried again at the next clean-up)')],
       [count('teardown_running'), t('its worktree.yml teardown still running (pruned when it ends)')],
     ] as const

@@ -27,7 +27,7 @@ import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
 import type { Db } from '../db/index.js';
 import { buildOutputs, projects, runEvents, runs, tickets } from '../db/schema.js';
-import { conflict, notFound } from '../errors.js';
+import { conflict, notFound, unavailable } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { predecessorChain, successorChain } from '../runs/handoff-chain.js';
@@ -36,6 +36,7 @@ import { isInBuildsDir, listBuildOutputs } from './find.js';
 import {
   copyBetweenHandles,
   createExclusiveFile,
+  isMissing,
   type OpenedFile,
   openFileUnder,
   realDirUnder,
@@ -80,6 +81,8 @@ type RunRow = typeof runs.$inferSelect;
 /** Set once a pass ran out of time: from then on it writes nothing. */
 interface PassControl {
   aborted: boolean;
+  /** Something was left out because the volume or the quota had no room for it. */
+  noRoom?: boolean;
 }
 
 const noCounts = (): ArchiveCounts => ({ archived: 0, skipped: 0, failed: 0 });
@@ -201,14 +204,15 @@ export class BuildOutputArchive {
    * The pass a prune waits for before it deletes a worktree, bounded by `timeoutMs` (queueing for
    * the project included). On timeout the pass stops writing and the run's timeline says so; with
    * `keepOnTimeout` the caller keeps the worktree and tries again later, otherwise it prunes anyway.
-   * 'failed' means some output could not be copied.
+   * 'failed' means some output could not be copied, 'no_room' that the disk or the quota had no place
+   * for one: the worktree has the only copy.
    */
   async archiveBeforePrune(
     runId: string,
     timeoutMs = PRE_PRUNE_ARCHIVE_TIMEOUT_MS,
     opts: { keepOnTimeout?: boolean } = {},
-  ): Promise<'archived' | 'timeout' | 'failed'> {
-    const { counts, timedOut } = await this.track(this.boundedPass(runId, timeoutMs));
+  ): Promise<'archived' | 'timeout' | 'failed' | 'no_room'> {
+    const { counts, timedOut, noRoom } = await this.track(this.boundedPass(runId, timeoutMs));
     if (timedOut) {
       this.notifyFailure(runId, {
         reason: 'timeout',
@@ -219,7 +223,8 @@ export class BuildOutputArchive {
       });
       return 'timeout';
     }
-    return counts.failed > 0 ? 'failed' : 'archived';
+    if (counts.failed > 0) return 'failed';
+    return noRoom ? 'no_room' : 'archived';
   }
 
   /**
@@ -330,12 +335,16 @@ export class BuildOutputArchive {
   /**
    * Opens an archived file for download through a verified descriptor; the stream is exactly
    * `size` bytes and closes the file when done. A file that vanished (or was replaced by a link)
-   * is forgotten: its row is removed and the caller gets 404.
+   * is forgotten: its row is removed and the caller gets 404. Any other trouble (too many open files, a
+   * disk that does not answer) says nothing about the file, so it stays listed.
    */
   async open(id: string): Promise<{ stream: Readable; fileName: string; size: number }> {
     const row = this.get(id);
     if (!row) throw notFound('no such build output');
-    const opened = await this.files.openFile(row.storedPath).catch(() => null);
+    const opened = await this.files.openFile(row.storedPath).catch((error: unknown) => {
+      if (isMissing(error) || error instanceof UnsafePathError) return null;
+      throw unavailable('file_unreadable', `This file cannot be read right now: ${errorText(error)}`);
+    });
     if (!opened) {
       this.db.delete(buildOutputs).where(eq(buildOutputs.id, id)).run();
       throw notFound('file no longer on disk');
@@ -534,7 +543,7 @@ export class BuildOutputArchive {
   private async boundedPass(
     runId: string,
     timeoutMs: number,
-  ): Promise<{ counts: ArchiveCounts; timedOut: boolean }> {
+  ): Promise<{ counts: ArchiveCounts; timedOut: boolean; noRoom?: boolean }> {
     const control: PassControl = { aborted: false };
     let timer: NodeJS.Timeout | undefined;
     const expired = new Promise<null>((resolve) => {
@@ -565,7 +574,7 @@ export class BuildOutputArchive {
       const result = await Promise.race([locked, expired]);
       if (result === null) return { counts: { archived: 0, skipped: 0, failed: 1 }, timedOut: true };
       if ('error' in result) throw result.error;
-      return { counts: result, timedOut: false };
+      return { counts: result, timedOut: false, noRoom: control.noRoom ?? false };
     } catch (error) {
       this.notifyFailure(runId, {
         failures: [{ path: '', error: errorText(error) }],
@@ -656,6 +665,7 @@ export class BuildOutputArchive {
       try {
         if (source.size > quota) {
           tooLarge.push({ path: output.path, name: output.name, sizeBytes: source.size });
+          control.noRoom = true;
           counts.skipped += 1;
           continue;
         }
@@ -705,6 +715,7 @@ export class BuildOutputArchive {
           existing?.pinned && live(existing) ? pinnedBytes - existing.sizeBytes : pinnedBytes;
         if (pinnedOthers + copiedBytes + source.size > quota) {
           overQuota.push(output.path);
+          control.noRoom = true;
           counts.skipped += 1;
           continue;
         }
@@ -712,6 +723,7 @@ export class BuildOutputArchive {
         freeBytes = await this.freeBytes();
         if (freeBytes < source.size + MIN_FREE_AFTER_COPY_BYTES) {
           noSpace.push(output.path);
+          control.noRoom = true;
           counts.skipped += 1;
           continue;
         }

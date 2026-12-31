@@ -51,6 +51,12 @@ beforeEach(() => {
   vi.mocked(api).mockImplementation(
     apiRoutes({
       'GET /api/backups': () => data,
+      'GET /api/auth/second-step': () => ({ on: false, since: null, recoveryCodesLeft: 0 }),
+      'POST /api/auth/secrets-key': (body) => {
+        if ((body as { password: string }).password !== 'right')
+          throw new ApiRequestError(403, 'invalid_password', 'current password is incorrect');
+        return { key: 'the-key' };
+      },
       'POST /api/backups': () => {
         sent.push('make');
         return data;
@@ -104,6 +110,26 @@ describe('Settings → Backups', () => {
     await click(getButton('Try and save', page));
     await waitFor(() => expect(page.textContent).toContain('The place works.'));
     expect(sent).toEqual([JSON.stringify({ place: { kind: 'server', serverId: 's1', folder: '~/copies' } })]);
+  });
+
+  it('hands out the secrets key for the password, and says when that is wrong', async () => {
+    const make = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:key');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const page = await open();
+    await click(getButton('Download…', page));
+    const type = (text: string) =>
+      typeInto(page.querySelector<HTMLInputElement>('#secrets-key-password')!, text);
+    await waitFor(() => expect(page.querySelector('#secrets-key-password')).not.toBeNull());
+    await type('wrong');
+    await waitFor(() => expect((getButton('Download', page) as HTMLButtonElement).disabled).toBe(false));
+    await click(getButton('Download', page));
+    await waitFor(() => expect(page.textContent).toContain('The current password is not correct.'));
+    expect(make).not.toHaveBeenCalled();
+    await type('right');
+    await click(getButton('Download', page));
+    await waitFor(() => expect(page.textContent).toContain('Downloaded.'));
+    expect(await (make.mock.calls[0]![0] as Blob).text()).toBe('the-key\n');
+    expect(page.querySelector('#secrets-key-password')).toBeNull();
   });
 
   it('makes a backup, and asks before it deletes one', async () => {

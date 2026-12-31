@@ -2991,6 +2991,8 @@ const tr: Catalog = {
     'zamanında arşivlenmeyen derleme çıktıları (temizliği yeniden çalıştırın)',
   'build outputs that could not be saved first (tried again for a day)':
     'önce kaydedilemeyen derleme çıktıları (bir gün boyunca yeniden denenir)',
+  'build outputs there was no room to save (free up space, or raise the quota in Settings)':
+    'kaydedilecek yer bulunamayan derleme çıktıları (yer açın ya da Ayarlar’da kotayı yükseltin)',
   'a folder that could not be deleted (tried again at the next clean-up)':
     'silinemeyen bir klasör (bir sonraki temizlikte yeniden denenir)',
   'its worktree.yml teardown still running (pruned when it ends)':
@@ -3614,8 +3616,11 @@ const tr: Catalog = {
     'Yedekte projeleriniz, görevleriniz, çalıştırmalarınız, incelemeleriniz ve ayarlarınız bulunur. Kod ve git geçmişi yedeğe girmez, ama ikinci yere kopyalanabilir. Yedekler canlı verilerin yanında durur; bu yüzden onlara ikinci bir yer seçin ya da arada bir tanesini indirin.',
   'Back up now': 'Şimdi yedekle',
   'The newest {count} backups you make are kept.': 'Aldığınız en yeni {count} yedek saklanır.',
-  'Saved tokens and keys are encrypted in a backup. Restoring them needs the same secrets key, which is not in the backup: keep a copy of /data/secrets.key somewhere else.':
-    "Kayıtlı token'lar ve anahtarlar yedekte şifrelidir. Geri yüklemek için aynı gizli anahtar gerekir ve bu anahtar yedekte yoktur: /data/secrets.key dosyasının bir kopyasını başka bir yerde saklayın.",
+  'Saved tokens and keys are encrypted in a backup, and only this key opens them. It is not in the backup: keep a copy somewhere else.':
+    "Kayıtlı token'lar ve anahtarlar yedekte şifrelidir ve onları yalnızca bu anahtar açar. Anahtar yedekte yoktur: bir kopyasını başka bir yerde saklayın.",
+  'Downloaded. Keep it apart from the backups, for example in a password manager.':
+    'İndirildi. Yedeklerden ayrı bir yerde, örneğin bir parola yöneticisinde saklayın.',
+  'Download…': 'İndir…',
   'Secrets key': 'Gizli anahtar',
   'One moment…': 'Bir dakika…',
   'Last restored on {time}, from the backup of {backupTime}.':
@@ -4116,6 +4121,7 @@ const tr: Catalog = {
   'pull request feedback sent': 'pull request geri bildirimi gönderildi',
   'pushed to the pull request': "pull request'e push edildi",
   'stopped sending pull request feedback': 'pull request geri bildirimi gönderme durduruldu',
+  'pull request merged, not pulled yet': 'pull request birleştirildi, henüz pull edilmedi',
   'pull request closed': 'pull request kapandı',
   'Nothing could be selected there. Try another place, or reload the page.':
     'Orada seçilecek bir şey bulunamadı. Başka bir yeri deneyin ya da sayfayı yenileyin.',

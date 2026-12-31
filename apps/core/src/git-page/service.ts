@@ -33,7 +33,14 @@ import { badRequest, conflict, notFound, PROJECT_FOLDER_MISSING } from '../error
 import type { buildWorkspaceDemo } from '../factory/demo.js';
 import { credentialAccountForRemote } from '../forge/account-store.js';
 import { parseForgeRemote, type ForgeService } from '../forge/service.js';
-import { aheadBehind, mainBranchState, originUrls, realGit, remoteUrlForDisplay } from '../repository/git.js';
+import {
+  aheadBehind,
+  isAncestorCommit,
+  mainBranchState,
+  originUrls,
+  realGit,
+  remoteUrlForDisplay,
+} from '../repository/git.js';
 import type { RepositoryService } from '../repository/service.js';
 import { withMainWorkspaceLock } from '../factory/merge.js';
 import { pruneWorktree } from '../runs/git.js';
@@ -259,6 +266,25 @@ export class GitPageService {
     if (opts.auto && (await this.releases.standing(projectId)) === 'running')
       return fetchOrigin(this.syncDeps(), projectId);
     return pull(this.syncDeps(), projectId, opts);
+  }
+
+  /**
+   * Auto-pull after a pull request was merged on origin. Whether the working branch here now has
+   * everything origin's has; when not, why, for the person (null: a pull still works on it).
+   */
+  async pullMerged(projectId: string): Promise<{ here: true } | { here: false; why: string | null }> {
+    const sync = await this.pull(projectId, { auto: true });
+    const { path: dir, defaultBranch } = this.project(projectId);
+    const branch = factoryWorkingBranch(this.db, projectId, defaultBranch) ?? defaultBranch;
+    const remote = await refTip(dir, `refs/remotes/origin/${branch}`);
+    const local = await localTip(dir, branch);
+    if (remote && local && (await isAncestorCommit(dir, remote, local))) return { here: true };
+    if (sync.state === 'idle' && sync.message) return { here: false, why: null };
+    const stopped = !['idle', 'pulled', 'up_to_date'].includes(sync.state);
+    return {
+      here: false,
+      why: (stopped && sync.message) || `${branch} here does not have the merged work yet.`,
+    };
   }
 
   /**

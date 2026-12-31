@@ -537,7 +537,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         run.state === 'waiting_input' &&
         run.lastEvent === 'Notification' &&
         run.projectId &&
+        !run.contender &&
         this.autoChainProjects.has(run.projectId) &&
+        // Whoever started one by hand wants to be asked.
+        this.runs.unattendedOrigin(run.id) === 'factory' &&
         !this.runs.hasEvent(run.id, 'auto_nudged')
       ) {
         this.runs.note(run.id, 'auto_nudged', { reason: 'permission_prompt' });
@@ -2197,10 +2200,13 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     let footprints = serialize ? this.overlapFootprints(projectId) : [];
     let refused: { ticketId: string; error: unknown } | null = null;
     let unexpected = 0;
-    for (const next of queue) {
+    for (const queued of queue) {
       // A run that failed at its start turned the chain off: the rest of the queue would fail as well.
       if (chain && !this.autoChainProjects.has(projectId)) break;
-      if (next.blockedBy.length > 0 || (only && !only.has(next.id))) continue;
+      // As it is now: a person may have postponed, moved or deleted it while the ones before it started.
+      const next = this.find(queued.id);
+      if (next?.status !== queued.status || next.startAt !== null || next.external?.triage) continue;
+      if (next.blockedBy.length > 0) continue;
       const places = full();
       if (places.working && places.waiting) break;
       // The budget counts every run started in this pass too.
@@ -2234,7 +2240,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         if (only) this.startList.putOff(next.id);
         unexpected += 1;
         // Two in a row look like more than the tasks: the others wait for the next look.
-        if (unexpected === 1 && next !== queue.at(-1)) continue;
+        if (unexpected === 1 && queued !== queue.at(-1)) continue;
         if (unexpected === 1 && started.length > 0) continue;
         this.startRefused(projectId, refused.ticketId, refused.error);
         throw refused.error;
@@ -3377,6 +3383,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     return row ? this.withDependencies([row])[0] : undefined;
   }
 
+  newestRun(id: string): Run | undefined {
+    return this.runs.latestRunForTicket(id);
+  }
+
   /**
    * `depth` is set by the factory for agent-created tickets; people always create depth 0.
    * `external` links the ticket to a forge issue in the same insert; the unique index on
@@ -3586,7 +3596,6 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const { dependsOn, startAt, ...patch } = UpdateTicketBodySchema.parse(input);
     if (patch.status && patch.status !== current.status) this.contenders.refuseWhileOpen(id);
     const blockedBefore = dependsOn ? this.dependenciesOf([id]) : undefined;
-    if (dependsOn) replaceDependencies(this.db, current, dependsOn);
     if (patch.persona) patch.persona = resolvePersona(patch.persona);
     assertTestAccountChoice(this.db, current.projectId, patch.testAccount);
     if (patch.labels) patch.labels = this.asSpelled(current.projectId, patch.labels);
@@ -3613,7 +3622,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         patch.status === 'done' ? 'top' : 'bottom',
       );
     }
-    const ticket = this.publish(this.db.update(tickets).set(set).where(eq(tickets.id, id)).returning().get());
+    const ticket = this.publish(
+      this.db.transaction(() => {
+        if (dependsOn) replaceDependencies(this.db, current, dependsOn);
+        return this.db.update(tickets).set(set).where(eq(tickets.id, id)).returning().get();
+      }),
+    );
     if ((patch.status && patch.status !== current.status) || (patch.title && patch.title !== current.title)) {
       this.publishDependents(id);
     }

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { ProjectNotice, ProjectRoadmapState } from '@emberline/protocol';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ProjectNotice, ProjectRoadmapState, Run } from '@emberline/protocol';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 let t: TestApp;
@@ -114,6 +114,31 @@ describe('roadmap.json', () => {
     expect(second.statusCode).toBe(200);
     expect(second.json().createdTickets).toHaveLength(1);
     expect(second.json().createdTickets[0].id).not.toBe(ticketId);
+  });
+});
+
+describe('starting one thing of the plan', () => {
+  it('starts that one alone, and leaves the switch for ready tasks as it is', async () => {
+    const project = await createProject();
+    const other = (
+      await api('POST', `/api/projects/${project.id}/tickets`, { title: 'Other', status: 'ready' })
+    ).json() as { id: string };
+    const added: ProjectRoadmapState = (
+      await api('POST', `/api/projects/${project.id}/roadmap/items`, { title: 'Ship the thing' })
+    ).json();
+    const item = added.milestones.flatMap((m) => m.items).find((i) => i.title === 'Ship the thing')!;
+    const start = vi
+      .spyOn(t.tickets, 'start')
+      .mockImplementation((id) => Promise.resolve({ ticket: t.tickets.get(id), run: {} as Run }));
+    const res = await api('POST', `/api/projects/${project.id}/roadmap/dispatch`, {
+      itemIds: [item.id],
+      autoStart: true,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const begun = start.mock.calls.map(([id]) => id);
+    expect(begun).toContain(res.json().createdTickets[0].id);
+    expect(begun).not.toContain(other.id);
+    expect(t.tickets.autoStart(project.id).enabled).toBe(false);
   });
 });
 

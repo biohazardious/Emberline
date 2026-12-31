@@ -876,6 +876,22 @@ describe('the next message', () => {
     await expect.poll(() => followups(run), { timeout: 10_000 }).toEqual(['also add B']);
   });
 
+  it('that is taken back once the agent has finished lets its work go through the checks', async () => {
+    const { ticket, run } = await factoryTicket();
+    await begin(run);
+    await put(run, { text: 'also add B' });
+    vi.spyOn(t.runs, 'prompt').mockRejectedValue(new Error('no agent session to continue'));
+    await stop(run, { summary: 'did A' });
+    await expect
+      .poll(() => waitingOf(run), { timeout: 10_000 })
+      .toMatchObject({ error: 'no agent session to continue' });
+    vi.mocked(t.runs.prompt).mockRestore();
+    const res = await api('DELETE', `/api/runs/${run.id}/next-message?id=${waitingOf(run)!.id}`);
+    expect(res.statusCode).toBe(200);
+    await expect.poll(() => statusOf(ticket.id), { timeout: 10_000 }).toBe('done');
+    expect(await eventTypes(run)).toContain('merged_to_main');
+  });
+
   describe('when Emberline is killed while it sends it', () => {
     /** Kills it there: `prompt` never returns, and another process looks after the message. */
     async function killed(ticketed: Awaited<ReturnType<typeof factoryTicket>>, typed: boolean) {

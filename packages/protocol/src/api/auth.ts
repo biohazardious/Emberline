@@ -87,3 +87,11 @@ export const TurnOffSecondStepBody = z.object({
   password: z.string().min(1).max(1024),
   code: SecondStepCode,
 });
+
+/** `POST /api/auth/secrets-key`: the key stored secrets are encrypted with; `code` while the second step is on. */
+export const SecretsKeyBody = z.object({
+  password: z.string().min(1).max(1024),
+  code: SecondStepCode.optional(),
+});
+export const SecretsKeyResponse = z.object({ key: z.string() });
+export type SecretsKeyResponse = z.infer<typeof SecretsKeyResponse>;
