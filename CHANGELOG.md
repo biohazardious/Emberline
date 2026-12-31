@@ -15,6 +15,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A file whose changes could not be loaded says why and can be tried again, and the error goes away with the next file.
 - The sign-in button no longer turns for ever when Emberline stops answering right after the password.
 - A screenshot can be pasted into the answer to an agent's question.
+- An agent's request for permission is answered with one click also while a message to it is half written, and that message stays.
 - A folder found by the search under **Code** opens in the list.
 - The introduction says that **Next** turns off an agent that is not signed in, and where to turn it on again.
 

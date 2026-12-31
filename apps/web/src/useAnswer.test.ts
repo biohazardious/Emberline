@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
-import { ANSWER_DRAFT_KEY, saveDraft } from './answer';
+import { ANSWER_DRAFT_KEY, loadDraft, saveDraft, saveDraftFiles } from './answer';
 import { apiRoutes, cleanup, deferred, renderDom, settle, waitFor } from './domRender';
 import { useAnswer } from './components/run/useAnswer';
 import { MATERIALS_TOO_LARGE_TEXT } from './components/wizard/materials';
@@ -66,6 +66,7 @@ beforeEach(() => {
   answer = () => ({ delivery: 'picker' });
   suggestion = () => ({ answer: 'Green' });
   localStorage.clear();
+  saveDraftFiles('r1', []);
 });
 afterEach(async () => {
   await cleanup();
@@ -190,6 +191,14 @@ describe('useAnswer: option chips', () => {
     await act(async () => pending.reject(new ApiRequestError(409, 'run_busy', 'busy')));
     await waitFor(() => expect(box.busy).toBe(false));
     expect(box.text).toBe('Blue');
+  });
+
+  it('a permission is answered with one click, and a message begun before it stays', async () => {
+    saveDraft('r1', 'also add B');
+    await open({ ...question, kind: 'permission' });
+    await act(async () => box.onOption(0));
+    await waitFor(() => expect(calls).toEqual(['answer {"option":0,"optionLabel":"Red"}', 'onSent']));
+    expect(loadDraft('r1')).toBe('also add B');
   });
 
   it('with files attached, a chip goes into the box so the files are not dropped', async () => {

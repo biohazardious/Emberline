@@ -14,6 +14,7 @@ import {
   answerErrorText,
   type AnswerProblem,
   answerProblems,
+  chipAnswers,
   clearDraft,
   loadDraft,
   loadDraftFiles,
@@ -75,6 +76,8 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
   }, []);
 
   const question = query.data ?? null;
+  // A permission is answered with its options alone. A message begun before it is not on screen, and stays.
+  const optionsOnly = question?.kind === 'permission' && !question.plan;
   const questionError = query.error ? errorText(query.error) : null;
 
   // Every change is the draft, so leaving the page never loses typed text. Any change but a chip's
@@ -103,8 +106,10 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
       filesSent = (request.attachments?.length ?? 0) > 0;
       const res = await api<AnswerResponse | Run>(`/api/runs/${run.id}/${path}`, 'POST', request);
       closed.current = true;
-      clearDraft(run.id);
-      saveDraftFiles(run.id, []);
+      if (!optionsOnly) {
+        clearDraft(run.id);
+        saveDraftFiles(run.id, []);
+      }
       const delivery = 'delivery' in res ? res.delivery : 'session';
       toastInfo(delivery === 'picker' ? t('Answer sent.') : `${deliveryNote(delivery)}.`);
       onSent?.();
@@ -136,6 +141,11 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
   // Where the options stand beside an empty box, one click is the whole answer.
   const quickOption = (i: number) => {
     const option = question?.options[i];
+    if (option && optionsOnly) {
+      const { label } = option;
+      void post(async () => (chipAnswers(question) ? { option: i, optionLabel: label } : { text: label }));
+      return;
+    }
     const choice = question ? optionChoice(question, i, text, files, placed.current) : null;
     if (option && choice && !choice.send && !text.trim() && files.length === 0)
       void post(async () => ({ text: option.label }));
