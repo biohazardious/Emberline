@@ -104,6 +104,15 @@ describe('the password in front of the previews', () => {
     expect(seen[0]!.headers.host).toBe(`127.0.0.1:${port}`);
   });
 
+  it('takes the right password when core sends the same settings again meanwhile', async () => {
+    const answer = logIn('let me in');
+    for (let i = 0; i < 20; i++) {
+      await gate.set({ ...settings });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect((await answer).status).toBe(303);
+  });
+
   it('refuses a cookie that is made up, too old or from before a new password', async () => {
     const cookie = cookieOf(await logIn('let me in'));
     const [name, value] = cookie.split('=') as [string, string];

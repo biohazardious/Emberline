@@ -321,7 +321,7 @@ export class PreviewGate {
     const right = await this.isPassword(form.get('password') ?? '');
     if (right === null) return this.ask(settings, req, res, to, 429, settings.texts.busy);
     // The password may have been changed meanwhile.
-    if (!right || this.settings !== settings)
+    if (!right || this.settings?.key !== settings.key)
       return this.ask(settings, req, res, to, 401, settings.texts.wrong);
     const expires = String(Math.floor(Date.now() / 1000) + COOKIE_TTL_S);
     const cookie = `${this.cookieName()}=${expires}.${this.sign(expires).toString('base64url')}`;
