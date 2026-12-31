@@ -5,7 +5,7 @@ import { dateLocale, t, tServer } from '../../../i18n';
 import { useKeptForm } from '../../../keptDrafts';
 import { Select } from '../../ui/Select';
 import { SettingRow } from '../../ui/SettingRow';
-import { SettingsGroup } from '../fields';
+import { SettingsGroup, SwitchRow } from '../fields';
 import { useAct } from '../notifications/useAct';
 
 const when = (iso: string) =>
@@ -48,6 +48,13 @@ export function SecondPlaceGroup({
         ? t('The place works. The backups you have are copied there now.')
         : t('Backups are no longer copied. The copies that are there stay.');
     });
+  const saveCode = (code: boolean) =>
+    act(async () => {
+      onChanged(await api<BackupsResponse>('/api/backups/second-place', 'PUT', { place, code }));
+      return code
+        ? t('The code of your projects is copied there now.')
+        : t('The code is no longer copied. The copies that are there stay.');
+    });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void save(
@@ -80,7 +87,7 @@ export function SecondPlaceGroup({
                   : t('Nothing has been copied yet.')
           }
           details={t(
-            'As many are kept there as here, and Emberline deletes only copies it made itself. A network folder has to be added to the core container as a volume first. Whoever can read that place can read your projects and tasks; saved tokens and keys stay encrypted.',
+            'As many are kept there as here, and Emberline deletes only copies it made itself. A network folder has to be added to the core container as a volume first. Whoever can read that place can read your projects, their code and your tasks; saved tokens and keys stay encrypted.',
           )}
           detailsLabel={t('About the second place')}
           control={
@@ -124,6 +131,29 @@ export function SecondPlaceGroup({
           }
         />
       </form>
+      {place && (
+        <SwitchRow
+          label={t('Copy the code too')}
+          summary={
+            second.code
+              ? t('Every project with its Git history. Copied so far: {count}.', { count: second.codeCopies })
+              : t('Only the backups are copied, without the code of your projects.')
+          }
+          details={t(
+            'One file per project, renewed when a branch or a tag changed. git clone opens it. Changes without a commit are not in it, and the copy of a deleted project stays.',
+          )}
+          checked={second.code}
+          onChange={(code) => void saveCode(code)}
+        />
+      )}
+      {second.onlyHere.length > 0 && (
+        <p className="muted small backup-only-here">
+          {t(
+            'The Git history of these projects is only on this server: {names}. Connect a repository to them, or copy the code to a second place.',
+            { names: second.onlyHere.join(', ') },
+          )}
+        </p>
+      )}
       {message}
       {second.lastError && (
         <p className="banner banner-error" role="alert">

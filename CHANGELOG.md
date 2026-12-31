@@ -9,6 +9,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - MCP servers and skills now reach Codex, Copilot, Antigravity and OpenCode too, not only Claude. Aider cannot use MCP servers, and a run that only plans gets them with Claude alone. The settings page says so.
 - An MCP server at an address (`sse` or `http`) takes headers, for example a key. They are stored encrypted and never shown again. Its variables, which did nothing, are no longer asked for.
 - Your own task templates also keep the agent, the model and the labels.
+- **The code in the second place**: the second place of the backups also gets each project's branches and tags, as one file per project that `git clone` opens. It is on for a place you choose now; for one you had, switch on **Copy the code too**. The Backups page names the projects whose Git history is on this server only.
 - Skills can be limited to projects, as MCP servers already could.
 
 ### Changed

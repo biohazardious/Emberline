@@ -12,6 +12,7 @@ import { accessOf, serverRow, serverRows } from '../deploy/servers.js';
 import { ServerConnection, SshError } from '../deploy/ssh.js';
 import { isDiskFull } from '../disk.js';
 import { badRequest, HttpError } from '../errors.js';
+import { bundleName, codeProjects, codeState, withBundle } from './code.js';
 import type { BackupFile } from './files.js';
 
 export const SECOND_PLACE_KEY = 'backups.second';
@@ -27,6 +28,10 @@ interface Stored {
   copied: Copied[];
   /** The folder is on another file system than the data: without its mount it is only an empty folder. */
   mounted?: boolean;
+  /** Absent in a place chosen before code could go there: it does not. */
+  code?: boolean;
+  /** By project: the file there and the state of its branches and tags. */
+  bundles?: Record<string, { name: string; state: string }>;
   lastAt: string | null;
   lastError: BackupSecondPlace['lastError'];
 }
@@ -107,6 +112,7 @@ export class SecondPlace {
   constructor(
     private readonly db: Db,
     private readonly dataDir: string,
+    private readonly workspacesDir: string,
   ) {}
 
   stop(): void {
@@ -115,18 +121,23 @@ export class SecondPlace {
 
   get(): BackupSecondPlace {
     const now = stored(this.db);
+    const all = codeProjects(this.db);
+    const copied = all.filter(({ id }) => now?.bundles?.[id]);
     return {
       place: now?.place ?? null,
       servers: serverRows(this.db).map(({ id, name }) => ({ id, name })),
       copying: this.copying > 0,
       copies: now?.copied.length ?? 0,
+      code: now?.code ?? false,
+      codeCopies: copied.length,
+      onlyHere: all.filter((p) => !p.published && !copied.includes(p)).map((p) => p.name),
       lastAt: now?.lastAt ?? null,
       lastError: now?.lastError ?? null,
     };
   }
 
   /** Tries the place before it keeps it: a wrong one shows now, not after a loss. */
-  async set(place: BackupPlace | null): Promise<void> {
+  async set(place: BackupPlace | null, code?: boolean): Promise<void> {
     if (!place) return setSetting(this.db, SECOND_PLACE_KEY, false);
     const mounted = place.kind === 'folder' ? await this.tryFolder(place.path) : undefined;
     if (place.kind === 'server') await this.tryServer(place);
@@ -136,6 +147,8 @@ export class SecondPlace {
       place,
       copied: same ? before.copied : [],
       ...(mounted === undefined ? {} : { mounted }),
+      code: code ?? (before ? before.code === true : true),
+      bundles: same ? before.bundles : {},
       lastAt: same ? before.lastAt : null,
       lastError: null,
     } satisfies Stored);
@@ -203,20 +216,25 @@ export class SecondPlace {
     if (!now) return null;
     const { place } = now;
     let way: Way | null = null;
+    const open = async (): Promise<Way> => {
+      if (way) return way;
+      if (place.kind === 'folder') await this.assertMounted(place.path, now.mounted);
+      way =
+        place.kind === 'folder'
+          ? folderWay(place.path)
+          : await serverWay(this.db, place, this.stopping.signal);
+      return way;
+    };
     try {
       const wanted = Object.entries(keep).flatMap(([kind, count]) =>
         backups.filter((b) => b.kind === kind).slice(0, count),
       );
       const missing = wanted.filter((b) => !now.copied.some((c) => c.name === b.name));
       if (missing.length > 0) {
-        if (place.kind === 'folder') await this.assertMounted(place.path, now.mounted);
-        way =
-          place.kind === 'folder'
-            ? folderWay(place.path)
-            : await serverWay(this.db, place, this.stopping.signal);
+        const to = await open();
         // The newest first: it is worth the most when the round breaks off.
         for (const backup of missing.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-          await way.put(backup);
+          await to.put(backup);
           this.change(place, (s) => ({
             ...s,
             copied: [{ name: backup.name, kind: backup.kind }, ...s.copied].sort((a, b) =>
@@ -227,25 +245,57 @@ export class SecondPlace {
         for (const [kind, count] of Object.entries(keep)) {
           const old = (stored(this.db)?.copied ?? []).filter((c) => c.kind === kind).slice(count);
           for (const { name } of old) {
-            await way.drop(name);
+            await to.drop(name);
             this.change(place, (s) => ({ ...s, copied: s.copied.filter((c) => c.name !== name) }));
           }
         }
       }
+      const code = now.code ? await this.copyCode(place, open) : { copied: 0, failed: null };
       this.change(place, (s) => ({
         ...s,
-        lastAt: missing.length > 0 ? new Date().toISOString() : s.lastAt,
-        lastError: null,
+        lastAt: missing.length + code.copied > 0 ? new Date().toISOString() : s.lastAt,
+        lastError: code.failed ? { at: new Date().toISOString(), message: code.failed } : null,
       }));
-      return null;
+      return code.failed;
     } catch (error) {
       if (this.stopping.signal.aborted) return null;
       const message = (error as Error).message;
       this.change(place, (s) => ({ ...s, lastError: { at: new Date().toISOString(), message } }));
       return message;
     } finally {
-      way?.close();
+      (way as Way | null)?.close();
     }
+  }
+
+  /** Copies each project whose branches or tags changed. One that cannot be packed does not stop the others. */
+  private async copyCode(
+    place: BackupPlace,
+    open: () => Promise<Way>,
+  ): Promise<{ copied: number; failed: string | null }> {
+    let copied = 0;
+    let failed: string | null = null;
+    for (const project of codeProjects(this.db)) {
+      if (this.stopping.signal.aborted) break;
+      // Of a place that fails, the next project would fail as well.
+      let placeFailed = false;
+      try {
+        const state = await codeState(project);
+        const name = bundleName(project);
+        const before = stored(this.db)?.bundles?.[project.id];
+        if (!state || (before?.state === state && before.name === name)) continue;
+        await withBundle(this.workspacesDir, project, async ({ file, size }) => {
+          placeFailed = true;
+          await (await open()).put({ name, file, sizeBytes: size });
+          placeFailed = false;
+        });
+        copied += 1;
+        this.change(place, (s) => ({ ...s, bundles: { ...s.bundles, [project.id]: { name, state } } }));
+      } catch (error) {
+        if (placeFailed) throw error;
+        failed ??= `The Git history of ${project.name} could not be copied: ${(error as Error).message}`;
+      }
+    }
+    return { copied, failed };
   }
 
   /** The person may have chosen another place meanwhile, whose record is not touched. */

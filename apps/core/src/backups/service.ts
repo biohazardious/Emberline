@@ -59,6 +59,7 @@ export interface ScheduleState {
 
 export interface BackupServiceOptions {
   dataDir: string;
+  workspacesDir: string;
   timeZone: string;
   manualKeep?: number;
   /** Stops core, so that its container starts it again on the restored database. */
@@ -84,7 +85,7 @@ export class BackupService {
     private readonly options: BackupServiceOptions,
   ) {
     this.manualKeep = options.manualKeep ?? DEFAULT_MANUAL_KEEP;
-    this.second = new SecondPlace(db, options.dataDir);
+    this.second = new SecondPlace(db, options.dataDir, options.workspacesDir);
   }
 
   start(now = new Date()): void {
@@ -117,7 +118,7 @@ export class BackupService {
   async setSecondPlace(rawBody: unknown): Promise<BackupsResponse> {
     const parsed = SetBackupPlaceBody.safeParse(rawBody);
     if (!parsed.success) throw badRequest(parsed.error.issues.map((i) => i.message).join('; '));
-    await this.second.set(parsed.data.place);
+    await this.second.set(parsed.data.place, parsed.data.code);
     void this.copyToSecond();
     return this.get();
   }

@@ -193,7 +193,7 @@ export function BackupsSection() {
       <SettingsGroup
         title={t('Backups')}
         help={t(
-          'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so choose a second place for them or download one now and then.',
+          'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it, but can be copied to the second place. Backups are stored beside the live data, so choose a second place for them or download one now and then.',
         )}
       >
         <SettingRow

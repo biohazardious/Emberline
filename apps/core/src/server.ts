@@ -286,6 +286,7 @@ export async function buildServer(
   );
   const backups = new BackupService(deps.db, deps.ptyd, {
     dataDir: deps.config.dataDir,
+    workspacesDir: deps.config.workspacesDir,
     timeZone: deps.config.timeZone,
     manualKeep: manualKeep(),
     // Once the answer to the request that asked for it is out.

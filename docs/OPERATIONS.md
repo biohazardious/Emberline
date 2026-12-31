@@ -51,7 +51,7 @@ In a tool such as Dockhand, Portainer or Dockge, redeploy the stack with its opt
 
 ## Backups
 
-**Settings → Backups** makes, schedules, downloads and restores backups of the database. Restoring makes a backup of the present state, then restarts core on the chosen one (the container's restart policy starts it again). Projects' code and git history live in the workspaces folder and are not in a backup.
+**Settings → Backups** makes, schedules, downloads and restores backups of the database. Restoring makes a backup of the present state, then restarts core on the chosen one (the container's restart policy starts it again). Projects' code and git history live in the workspaces folder and are not in a backup; the second place below gets them too, and the page names the projects that are on this server only.
 
 A new install makes a backup every night at 03:00 and keeps seven; one updated from an earlier version keeps the schedule it had, also when that is none.
 
@@ -65,6 +65,12 @@ services:
 ```
 
 The folder must be writable for core's user. While the share is not connected, nothing is copied and the page says so.
+
+With **Copy the code too**, on for a place you choose now and off for one chosen before 0.26.0, each project's branches and tags go there as one file, `emberline-code-<project>-<id>.bundle`, renewed whenever one of them changed. Work that is not committed is not in it. To get a project back, clone the file and add the folder as a project, or push it to a Git server:
+
+```bash
+git clone emberline-code-shop-1a2b3c4d.bundle shop
+```
 
 **Upload a backup** takes one from another Emberline, for example after moving to a new server, and lists it for restoring. If a proxy in front of Emberline refuses large uploads, copy the file into the data volume under its own name instead (`docker compose cp emberline-20261222T100000Z.db core:/data/backups/`).
 

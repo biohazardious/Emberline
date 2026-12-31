@@ -2784,6 +2784,8 @@ const tr: Catalog = {
   'Could not make the backup: {error}': 'Yedek alınamadı: {error}',
   'The backup was not copied to its second place': 'Yedek ikinci yerine kopyalanamadı',
   'The backup could not be copied to {folder}: {error}': 'Yedek {folder} klasörüne kopyalanamadı: {error}',
+  'The Git history of {name} could not be copied: {error}': '{name} projesinin Git geçmişi kopyalanamadı: {error}',
+  'the server has too little free space for it': 'sunucuda bunun için yeterli boş yer yok',
   'There is no space left in the second place.': 'İkinci yerde boş alan kalmadı.',
   'The backup could not be written to the server. Check that this login may write to the folder, and that there is space.':
     'Yedek sunucuya yazılamadı. Bu kullanıcının klasöre yazabildiğini ve yer olduğunu kontrol edin.',

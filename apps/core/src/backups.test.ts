@@ -8,6 +8,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
@@ -49,6 +50,7 @@ let service: BackupService;
 const serve = () =>
   new BackupService(live.db, new PtydBridge(path.join(dir, 'none.sock')), {
     dataDir: dir,
+    workspacesDir: dir,
     timeZone: 'Europe/Istanbul',
     manualKeep: 2,
     restart,
@@ -68,10 +70,10 @@ afterEach(() => {
   rmTemp(dir);
 });
 
-const addProject = (id: string) =>
+const addProject = (id: string, more: Partial<typeof projects.$inferInsert> = {}) =>
   live.db
     .insert(projects)
-    .values({ id, slug: id, name: id, path: `/workspaces/${id}`, createdAt: new Date() } as never)
+    .values({ id, slug: id, name: id, path: `/workspaces/${id}`, createdAt: new Date(), ...more } as never)
     .run();
 const addRun = (id: string, state: string, more: Partial<typeof runs.$inferInsert> = {}) =>
   live.db
@@ -198,6 +200,7 @@ describe('restoring', () => {
     } as unknown as PtydBridge;
     const other = new BackupService(live.db, gone, {
       dataDir: dir,
+      workspacesDir: dir,
       timeZone: 'UTC',
       manualKeep: 2,
       restart,
@@ -597,6 +600,70 @@ describe('the second place', () => {
     await copied();
     expect(names()).toHaveLength(3);
     expect(service.get().second.lastError).toBeNull();
+  });
+
+  it('gets the code of the projects too, anew only when it changed', async () => {
+    const repo = path.join(dir, 'shop');
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args], {
+        cwd: repo,
+        encoding: 'utf8',
+      });
+    mkdirSync(repo);
+    git('init', '-q', '-b', 'main');
+    git('commit', '-q', '--allow-empty', '-m', 'one');
+    addProject('shop', { path: repo });
+    addProject('gone', { path: path.join(dir, 'gone') });
+    addProject('elsewhere', { path: path.join(dir, 'elsewhere'), repoUrl: 'https://example.com/a.git' });
+    expect(service.get().second).toMatchObject({ code: false, onlyHere: ['shop', 'gone'] });
+
+    await service.setSecondPlace({ place: { kind: 'folder', path: place } });
+    await copied();
+    expect(service.get().second).toMatchObject({
+      code: true,
+      codeCopies: 1,
+      onlyHere: ['gone'],
+      lastError: null,
+    });
+    const [bundle] = names();
+    expect(bundle).toMatch(/^emberline-code-shop-[0-9a-f]{8}\.bundle$/);
+    expect(existsSync(path.join(repo, '.git', 'emberline-backup.bundle'))).toBe(false);
+    const made = statSync(path.join(place, bundle!)).mtimeMs;
+    await service.create();
+    await copied();
+    expect(statSync(path.join(place, bundle!)).mtimeMs).toBe(made);
+
+    git('commit', '-q', '--allow-empty', '-m', 'two');
+    git('tag', 'v1');
+    await service.create();
+    await copied();
+    const back = path.join(dir, 'back');
+    execFileSync('git', ['clone', '-q', path.join(place, bundle!), back], { stdio: 'pipe' });
+    expect(execFileSync('git', ['log', '--format=%s %D'], { cwd: back, encoding: 'utf8' })).toMatch(
+      /^two .*tag: v1.*\none/,
+    );
+  });
+
+  it('chosen before code could go there gets none until that is switched on', async () => {
+    setSetting(live.db, 'backups.second', {
+      place: { kind: 'folder', path: place },
+      copied: [],
+      lastAt: null,
+      lastError: null,
+    });
+    await service.setSecondPlace({ place: { kind: 'folder', path: place } });
+    expect(service.get().second.code).toBe(false);
+    await service.setSecondPlace({ place: { kind: 'folder', path: place }, code: true });
+    expect(service.get().second.code).toBe(true);
+    await copied();
+  });
+
+  it('that has room for the backup says which project it could not get', async () => {
+    mkdirSync(path.join(dir, 'broken', '.git'), { recursive: true });
+    addProject('broken', { path: path.join(dir, 'broken') });
+    await service.setSecondPlace({ place: { kind: 'folder', path: place } });
+    await copied();
+    expect(service.get().second.lastError?.message).toMatch(/^The Git history of broken could not be copied/);
   });
 
   it('can be a server, which then cannot be removed', async () => {

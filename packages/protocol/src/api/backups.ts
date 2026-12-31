@@ -51,7 +51,13 @@ export const BackupPlace = z.discriminatedUnion('kind', [
 ]);
 export type BackupPlace = z.infer<typeof BackupPlace>;
 
-export const SetBackupPlaceBody = z.object({ place: BackupPlace.nullable() }).strict();
+export const SetBackupPlaceBody = z
+  .object({
+    place: BackupPlace.nullable(),
+    /** Copy the projects' code and Git history as well. Left out: as it was, and yes for a first place. */
+    code: z.boolean().optional(),
+  })
+  .strict();
 export type SetBackupPlaceBody = z.input<typeof SetBackupPlaceBody>;
 
 export const BackupSecondPlace = z.object({
@@ -61,6 +67,12 @@ export const BackupSecondPlace = z.object({
   copying: z.boolean(),
   /** How many backups Emberline put there and has not deleted. */
   copies: z.number().int().nonnegative(),
+  /** The projects' code and Git history go there too. */
+  code: z.boolean(),
+  /** How many projects have a copy there. */
+  codeCopies: z.number().int().nonnegative(),
+  /** Names of the projects whose Git history is on this server only: no copy, no connected repository. */
+  onlyHere: z.array(z.string()),
   lastAt: z.string().nullable(),
   /** Why the latest copy failed; null once one works. */
   lastError: z.object({ at: z.string(), message: z.string() }).nullable(),

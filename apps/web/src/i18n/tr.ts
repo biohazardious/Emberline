@@ -3586,8 +3586,20 @@ const tr: Catalog = {
   'Copying to {place}…': 'Kopyalanıyor: {place}…',
   'Last copied on {time}. Copies there: {count}.': 'Son kopyalama: {time}. Oradaki kopya sayısı: {count}.',
   'Nothing has been copied yet.': 'Henüz bir şey kopyalanmadı.',
-  'As many are kept there as here, and Emberline deletes only copies it made itself. A network folder has to be added to the core container as a volume first. Whoever can read that place can read your projects and tasks; saved tokens and keys stay encrypted.':
-    "Orada da buradaki kadar yedek saklanır ve Emberline yalnızca kendi yaptığı kopyaları siler. Bir ağ klasörünün önce core container'ına volume olarak eklenmesi gerekir. O yeri okuyabilen herkes projelerinizi ve görevlerinizi okuyabilir; kayıtlı token'lar ve anahtarlar şifreli kalır.",
+  'As many are kept there as here, and Emberline deletes only copies it made itself. A network folder has to be added to the core container as a volume first. Whoever can read that place can read your projects, their code and your tasks; saved tokens and keys stay encrypted.':
+    "Orada da buradaki kadar yedek saklanır ve Emberline yalnızca kendi yaptığı kopyaları siler. Bir ağ klasörünün önce core container'ına volume olarak eklenmesi gerekir. O yeri okuyabilen herkes projelerinizi, kodlarını ve görevlerinizi okuyabilir; kayıtlı token'lar ve anahtarlar şifreli kalır.",
+  'Copy the code too': 'Kodu da kopyala',
+  'Every project with its Git history. Copied so far: {count}.':
+    'Her proje, Git geçmişiyle birlikte. Şimdiye kadar kopyalanan: {count}.',
+  'Only the backups are copied, without the code of your projects.':
+    'Yalnızca yedekler kopyalanıyor, projelerinizin kodu değil.',
+  'One file per project, renewed when a branch or a tag changed. git clone opens it. Changes without a commit are not in it, and the copy of a deleted project stays.':
+    'Proje başına bir dosya; bir dal ya da etiket değişince yenilenir. git clone ile açılır. Commit edilmemiş değişiklikler içinde yoktur, silinen bir projenin kopyası da kalır.',
+  'The Git history of these projects is only on this server: {names}. Connect a repository to them, or copy the code to a second place.':
+    'Şu projelerin Git geçmişi yalnızca bu sunucuda: {names}. Onlara bir depo bağlayın ya da kodu ikinci bir yere kopyalayın.',
+  'The code of your projects is copied there now.': 'Projelerinizin kodu şimdi oraya kopyalanıyor.',
+  'The code is no longer copied. The copies that are there stay.':
+    'Kod artık kopyalanmıyor. Oradaki kopyalar kalır.',
   'About the second place': 'İkinci yer hakkında',
   'Nowhere else': 'Başka yere kopyalama',
   'A folder': 'Bir klasör',
@@ -3598,8 +3610,8 @@ const tr: Catalog = {
   'Delete the backup of {time}? It cannot be brought back.':
     '{time} tarihli yedek silinsin mi? Geri getirilemez.',
   'Backup deleted.': 'Yedek silindi.',
-  'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so choose a second place for them or download one now and then.':
-    'Yedekte projeleriniz, görevleriniz, çalıştırmalarınız, incelemeleriniz ve ayarlarınız bulunur. Kod ve git geçmişi yedeğe girmez. Yedekler canlı verilerin yanında durur; bu yüzden onlara ikinci bir yer seçin ya da arada bir tanesini indirin.',
+  'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it, but can be copied to the second place. Backups are stored beside the live data, so choose a second place for them or download one now and then.':
+    'Yedekte projeleriniz, görevleriniz, çalıştırmalarınız, incelemeleriniz ve ayarlarınız bulunur. Kod ve git geçmişi yedeğe girmez, ama ikinci yere kopyalanabilir. Yedekler canlı verilerin yanında durur; bu yüzden onlara ikinci bir yer seçin ya da arada bir tanesini indirin.',
   'Back up now': 'Şimdi yedekle',
   'The newest {count} backups you make are kept.': 'Aldığınız en yeni {count} yedek saklanır.',
   'Saved tokens and keys are encrypted in a backup. Restoring them needs the same secrets key, which is not in the backup: keep a copy of /data/secrets.key somewhere else.':
@@ -4884,8 +4896,8 @@ const tr: Catalog = {
     'Önizlemelerin parolası yoktur. Çalıştıkları sürece ağınızdaki herkes açabilir.',
   'Turn on <b>Back up automatically</b>. It keeps tasks, runs and settings.':
     '<b>Otomatik yedekle</b> ayarını açın. Görevleri, çalıştırmaları ve ayarları saklar.',
-  'Your code is not in it. Push it to a Git server, so that it is in a second place.':
-    'Kodunuz yedekte yoktur. İkinci bir yerde de bulunması için bir Git sunucusuna push edin.',
+  'Your code is not in it. Push it to a Git server, or choose a second place, which gets the code too.':
+    'Kodunuz yedekte yoktur. Bir Git sunucusuna push edin ya da kodu da alan bir ikinci yer seçin.',
   'Forgot your password?': 'Parolanızı mı unuttunuz?',
   'Someone with access to the server can reset it. On the sign-in page, <b>Forgot your password?</b> shows the command. Projects and tasks stay.':
     'Sunucuya erişimi olan biri sıfırlayabilir. Giriş sayfasındaki <b>Parolanızı mı unuttunuz?</b> gereken komutu gösterir. Projeler ve görevler kalır.',

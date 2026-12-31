@@ -832,7 +832,9 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
         heading: t('Backups'),
         text: [
           tx('Turn on <b>Back up automatically</b>. It keeps tasks, runs and settings.', { b }),
-          t('Your code is not in it. Push it to a Git server, so that it is in a second place.'),
+          t(
+            'Your code is not in it. Push it to a Git server, or choose a second place, which gets the code too.',
+          ),
         ],
       },
       {
