@@ -2,7 +2,14 @@ import type { Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { addAnswerFiles, leftAfterSend, loadDraft, saveDraft } from '../../answer';
+import {
+  addAnswerFiles,
+  leftAfterSend,
+  loadDraft,
+  loadDraftFiles,
+  saveDraft,
+  saveDraftFiles,
+} from '../../answer';
 import { api, ApiRequestError, errorMessage } from '../../api';
 import { liveKeys } from '../../hooks/liveData';
 import { MoreMenu } from '../ui/MoreMenu';
@@ -50,7 +57,7 @@ export function MessageBox({
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [files, setFiles] = useState<WizardMaterial[]>([]);
+  const [files, setFilesState] = useState(() => loadDraftFiles(run.id));
   const [problems, setProblems] = useState<string[]>([]);
   const later = takesMessageLater(run);
   // A working agent that reads along can also be left alone until it has finished.
@@ -62,6 +69,11 @@ export function MessageBox({
     textNow.current = value;
     setTextState(value);
     saveDraft(run.id, value);
+  };
+
+  const setFiles = (next: WizardMaterial[]) => {
+    setFilesState(next);
+    saveDraftFiles(run.id, next);
   };
 
   const addText = (more: string) => setText(text.trim() ? `${text.trimEnd()}\n\n${more}` : more);
@@ -198,7 +210,7 @@ export function MessageBox({
       </div>
       <MaterialList
         materials={files}
-        onRemove={busy ? undefined : (id) => setFiles((now) => now.filter((file) => file.id !== id))}
+        onRemove={busy ? undefined : (id) => setFiles(files.filter((file) => file.id !== id))}
       />
       {problems.map((problem) => (
         <p key={problem} className="form-error" role="alert">

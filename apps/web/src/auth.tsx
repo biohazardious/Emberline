@@ -79,14 +79,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
     document.title = pageTitle(instanceName);
   }, [instanceName]);
 
-  const refresh = useCallback(async () => {
+  /** What went wrong, or nothing. */
+  const refresh = useCallback(async (): Promise<unknown> => {
     try {
       setState(await currentAuthState(() => api<AuthState>('/api/auth/state')));
       setError(undefined);
+      return undefined;
     } catch (e) {
       setError(errorMessage(e));
+      return e;
     }
   }, []);
+  /** After a password was accepted: the form says why the app does not open yet, while it is asked again. */
+  const enter = useCallback(async () => {
+    const problem = await refresh();
+    if (problem) throw problem;
+  }, [refresh]);
 
   useEffect(() => {
     void refresh();
@@ -148,14 +156,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
         </AuthLayout>
       );
     }
-    return <SetupForm onDone={refresh} onTaken={onTaken} instanceName={instanceName} />;
+    return <SetupForm onDone={enter} onTaken={onTaken} instanceName={instanceName} />;
   }
   const gate = authGateState(state, getSessionKey(), storageBlocked);
   if (!gate.signedIn)
     return (
       <LoginForm
         onDone={async () => {
-          await refresh();
+          await enter();
           setSetupTaken(false);
         }}
         notice={gate.notice}
@@ -372,7 +380,7 @@ function SetupForm({
 }: {
   onDone: () => Promise<void>;
   /** The password was already chosen elsewhere: shows the sign-in page. */
-  onTaken: () => Promise<void>;
+  onTaken: () => Promise<unknown>;
   instanceName?: string;
 }) {
   const [password, setPassword] = useState('');
@@ -398,6 +406,7 @@ function SetupForm({
       const issued = await api<SessionIssued>('/api/auth/setup', 'POST', { password });
       setSessionKey(issued.sessionKey);
       await onDone();
+      setBusy(false);
     } catch (e) {
       if (e instanceof ApiRequestError && e.status === 409) return onTaken();
       setError(errorMessage(e));
@@ -492,7 +501,7 @@ function LoginForm({
   instanceName?: string;
   containerId?: string;
   /** Asks core again: once the password is reset, the page to choose a new one takes this one's place. */
-  checkReset: () => Promise<void>;
+  checkReset: () => Promise<unknown>;
 }) {
   const [password, setPassword] = useState('');
   /** Null until core asks for the second step. */
@@ -515,6 +524,7 @@ function LoginForm({
       const body = code === null ? { password } : { password, code };
       setSessionKey((await api<SessionIssued>('/api/auth/login', 'POST', body)).sessionKey);
       await onDone();
+      setBusy(false);
     } catch (e) {
       setBusy(false);
       if (e instanceof ApiRequestError && e.code === SECOND_STEP_REQUIRED) return setCode('');

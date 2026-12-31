@@ -4,6 +4,20 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- A task that the assistant started for you and that you postponed waits for its time, also when what it waited for is done.
+- A run's folder that you remove by hand stays when an agent goes on in it at that moment.
+- The ideas of two brainstorms are both kept when you did not open the plan between them.
+- Files added to a message or an answer are still there after a look at the changes or another page.
+- On a computer, text in the changes can be selected and copied. A click on a line still starts a comment.
+- Comments on the changes that could not be loaded are no longer shown as none.
+- A file whose changes could not be loaded says why and can be tried again, and the error goes away with the next file.
+- The sign-in button no longer turns for ever when Emberline stops answering right after the password.
+- A screenshot can be pasted into the answer to an agent's question.
+- A folder found by the search under **Code** opens in the list.
+- The introduction says that **Next** turns off an agent that is not signed in, and where to turn it on again.
+
 ## [0.27.0] - 2026-12-31
 
 ### Added

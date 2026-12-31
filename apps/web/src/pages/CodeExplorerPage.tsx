@@ -526,6 +526,12 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     });
   };
 
+  /** A folder found by its name: the whole list again, with that folder open in it. */
+  const showDir = (dirPath: string) => {
+    setFilterText('');
+    setOpenDirs((prev) => new Set([...prev, ...foldersOf(dirPath), dirPath]));
+  };
+
   const visibleEntries = useMemo(() => {
     const all = fileList.data?.entries ?? [];
     if (filterText.trim()) return rankFiles(all, filterText);
@@ -580,6 +586,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           onFilterTextChange={setFilterText}
           openDirs={openDirs}
           onToggleDir={toggleDir}
+          onShowDir={showDir}
           activePath={activePath}
           onOpenFile={showFile}
           picked={picked}

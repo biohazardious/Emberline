@@ -192,6 +192,23 @@ await scenario('ticket: the card follows the agent from Backlog to Done', async 
   await page.locator('#col-in_progress').getByText(title).waitFor();
   await seeInColumn(page, title, 'review');
   await openChanges(page, title);
+  // Pulling over text or pressing it twice selects it for copying; a click starts a comment.
+  const code = page.locator('.editor.modified .view-line').filter({ hasText: 'work' }).first();
+  const comment = page.locator('.comment-composer textarea');
+  await code.waitFor();
+  const { x, y, height } = await code.boundingBox();
+  await page.mouse.move(x + 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + 25, y + height / 2, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  assert.equal(await comment.count(), 0, 'selecting text started a comment');
+  await page.mouse.dblclick(x + 10, y + height / 2);
+  await page.waitForTimeout(600);
+  assert.equal(await comment.count(), 0, 'selecting a word started a comment');
+  await page.mouse.click(x + 60, y + height / 2);
+  await comment.waitFor();
+  await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Activity', exact: true }).click();
   const turn = page.locator('.run-activity');
   await turn.getByText('Finished work.').waitFor();

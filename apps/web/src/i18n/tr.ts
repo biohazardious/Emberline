@@ -1884,7 +1884,8 @@ const tr: Catalog = {
     'Bu bir metin dosyası değil, bu yüzden karşılaştırılacak satır yok.',
   'This file is too large to show in full. What you see is only its beginning, so more may have changed.':
     'Bu dosya tamamı gösterilemeyecek kadar büyük. Yalnızca başını görüyorsunuz, yani başka değişiklikler de olabilir.',
-  "This file's changes could not be loaded.": 'Bu dosyanın değişiklikleri yüklenemedi.',
+  "This file's changes could not be loaded": 'Bu dosyanın değişiklikleri yüklenemedi',
+  'Could not load the comments': 'Yorumlar yüklenemedi',
   '{viewed} of {count} viewed': '{count} dosyadan {viewed} tanesine bakıldı',
   'Expand all': 'Tümünü genişlet',
   'Collapse all': 'Tümünü daralt',
@@ -5150,8 +5151,8 @@ const tr: Catalog = {
     '<b>Oturum aç</b> bir terminal açar. Nasıl görüneceğini ya da hangi hesabı kullandığınızı sorarsa Enter tuşuna basın. Gösterdiği bağlantıyı açın, erişime izin verin, kod isterse yapıştırın, sonra buraya dönmek için <b>Geri</b> düğmesine basın.',
   'You can also use <key>an API key or another agent</key>, or <local>a model on your own computer</local>.':
     '<key>Bir API anahtarı ya da başka bir ajan</key> veya <local>kendi bilgisayarınızdaki bir modeli</local> de kullanabilirsiniz.',
-  'New tasks will go to {agent}, because {other} is not signed in.':
-    '{other} oturumu açık olmadığı için yeni görevler {agent} ajanına gidecek.',
+  '{other} is not signed in. <b>Next</b> gives new tasks to {agent} and turns {other} off. You can turn it on again under <settings>Settings → Agents</settings>.':
+    '{other} oturumu açık değil. <b>İleri</b> düğmesi yeni görevleri {agent} ajanına verir ve {other} ajanını kapatır. <settings>Ayarlar → Ajanlar</settings> altından yeniden açabilirsiniz.',
   'A task you start yourself always waits for your yes. What about work that the assistant or a plan starts?':
     'Kendi başlattığınız görev her zaman onayınızı bekler. Peki asistanın ya da bir planın başlattığı işler?',
   'Who merges finished work': 'Biten işi kim birleştirir',

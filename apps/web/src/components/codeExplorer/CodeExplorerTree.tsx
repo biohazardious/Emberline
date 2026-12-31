@@ -55,6 +55,7 @@ export function CodeExplorerTree({
   onFilterTextChange,
   openDirs,
   onToggleDir,
+  onShowDir,
   activePath,
   onOpenFile,
   picked,
@@ -82,6 +83,8 @@ export function CodeExplorerTree({
   onFilterTextChange: (next: string) => void;
   openDirs: ReadonlySet<string>;
   onToggleDir: (dirPath: string) => void;
+  /** Leaves the search and opens the folder where it is in the list. */
+  onShowDir: (dirPath: string) => void;
   activePath: string | null;
   onOpenFile: (relPath: string) => void;
   /** The picked paths; null while nothing is being picked, and a press opens a row. */
@@ -110,6 +113,18 @@ export function CodeExplorerTree({
   const listRef = useRef<HTMLDivElement>(null);
   /** The row picked last: Shift picks from here. */
   const anchor = useRef<string | null>(null);
+
+  /** The folder that was picked in the search: its row comes into view once the whole list is back. */
+  const found = useRef<string | null>(null);
+  useEffect(() => {
+    if (found.current === null || filterText.trim()) return;
+    const row = [...(listRef.current?.querySelectorAll<HTMLElement>('.code-tree-row') ?? [])].find(
+      (each) => each.dataset.path === found.current,
+    );
+    found.current = null;
+    row?.scrollIntoView({ block: 'center' });
+    row?.querySelector<HTMLElement>(ROW_NAME)?.focus({ preventScroll: true });
+  }, [filterText, visibleEntries]);
 
   const fileCount = allEntries.filter((f) => f.kind === 'file').length;
   const rows = visibleEntries.filter((entry) => canChange(entry.path)).map((entry) => entry.path);
@@ -174,7 +189,10 @@ export function CodeExplorerTree({
   };
   const open = (entry: WorkspaceFileEntry) => {
     if (entry.kind === 'file') return onOpenFile(entry.path);
-    onToggleDir(entry.path);
+    if (filterText.trim()) {
+      found.current = entry.path;
+      onShowDir(entry.path);
+    } else onToggleDir(entry.path);
     onUploadTargetDirChange(entry.path);
   };
 
@@ -197,6 +215,7 @@ export function CodeExplorerTree({
         }
       }
     } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      if (filterText.trim()) return;
       if (entry.kind !== 'directory' || openDirs.has(entry.path) === (e.key === 'ArrowRight')) return;
       onToggleDir(entry.path);
     } else if (e.key === ' ') toggle(entry.path);

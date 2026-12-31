@@ -739,6 +739,28 @@ describe('gate re-prompts and the completion tool', () => {
     expect(t.runs.getRun(code).status.kind).toBe('ready');
   });
 
+  it('keeps the ideas of two brainstorm runs when nobody looked at the plan between them', async () => {
+    const project = await createProject();
+    for (const title of ['First idea', 'Second idea']) {
+      const run = await t.tickets.startBrainstormRun(project.id, { prompt: 'ideas' });
+      await begin(run);
+      mkdirSync(path.join(run.worktreePath, '.emberline'), { recursive: true });
+      writeFileSync(
+        path.join(run.worktreePath, '.emberline', 'brainstorm-suggestions.json'),
+        JSON.stringify({ suggestions: [{ title }] }),
+      );
+      const passes = trackPipelines();
+      await stop(run);
+      await settled(passes, 1);
+    }
+    const plan = (await api('GET', `/api/projects/${project.id}/roadmap`)).json() as {
+      suggestions: { title: string }[];
+    };
+    const titles = plan.suggestions.map((s) => s.title);
+    expect(titles).toContain('First idea');
+    expect(titles).toContain('Second idea');
+  });
+
   it('a Claude run is asked to call ticket_complete again after the clean-up', async () => {
     const { run } = await sloppyTicket();
     const passes = trackPipelines();

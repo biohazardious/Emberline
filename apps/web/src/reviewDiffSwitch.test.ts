@@ -30,8 +30,14 @@ const fake = vi.hoisted(() => {
   type Model = { value: string; getValue(): string; setValue(v: string): void; getLanguageId(): string };
   let shown: { original: Model; modified: Model } | null = null;
   const sub = { dispose: () => undefined };
+  type Press = (event: unknown) => void;
+  const mouse: { down: Press[]; up: Press[] } = { down: [], up: [] };
+  let selected = false;
   const side = {
-    onMouseDown: () => sub,
+    onMouseDown: (press: Press) => (mouse.down.push(press), sub),
+    onMouseUp: (press: Press) => (mouse.up.push(press), sub),
+    getSelection: () => ({ isEmpty: () => !selected }),
+    getModel: () => shown?.modified,
     onDidChangeCursorPosition: () => sub,
     onDidChangeConfiguration: () => sub,
     getRawOptions: () => ({}),
@@ -42,7 +48,7 @@ const fake = vi.hoisted(() => {
   };
   const monaco = {
     editor: {
-      MouseTargetType: { GUTTER_GLYPH_MARGIN: 2 },
+      MouseTargetType: { GUTTER_GLYPH_MARGIN: 2, GUTTER_LINE_NUMBERS: 3, CONTENT_TEXT: 6 },
       setTheme: () => undefined,
       setModelLanguage: () => undefined,
       createModel(value: string, language: string) {
@@ -80,11 +86,23 @@ const fake = vi.hoisted(() => {
   return {
     counts,
     monaco,
+    /** Presses on one line of the new version and lets go on another, maybe with text selected by it. */
+    pull(from: number, to: number, { type = 6, selects = false } = {}) {
+      const event = (lineNumber: number) => ({
+        target: { type, position: { lineNumber } },
+        event: { leftButton: true },
+      });
+      selected = false;
+      mouse.down[0]?.(event(from));
+      selected = selects;
+      mouse.up[0]?.(event(to));
+    },
     shownText: () => shown?.modified.getValue() ?? null,
     shownModel: () => shown?.modified ?? null,
     reset() {
       Object.assign(counts, { editors: 0, editorsDisposed: 0, models: 0, modelsDisposed: 0 });
       shown = null;
+      Object.assign(mouse, { down: [], up: [] });
     },
   };
 });
@@ -252,6 +270,66 @@ describe('ChangesView: reading again', () => {
     await click(getButton(/^(Retry|Try again)/));
     await waitFor(() => expect(fake.shownText()).toBe('new a.ts'));
     expect(document.body.textContent).not.toContain('git is busy');
+  });
+});
+
+describe('ChangesView: what could not be read', () => {
+  it('says why one file is missing, only at that file, and reads it again', async () => {
+    held.set('b.ts', deferred<RunFileDiff>());
+    await openReview();
+    await press('j');
+    await act(async () => held.get('b.ts')!.reject(new Error('git is busy')));
+    await waitFor(() => expect(document.body.textContent).toContain('git is busy'));
+    await press('j');
+    await waitFor(() => expect(fake.shownText()).toBe('new c.ts'));
+    expect(document.body.textContent).not.toContain('git is busy');
+    held.set('b.ts', deferred<RunFileDiff>());
+    await press('k');
+    await act(async () => held.get('b.ts')!.reject(new Error('git is busy')));
+    await waitFor(() => expect(document.body.textContent).toContain('git is busy'));
+    held.delete('b.ts');
+    await click(getButton('Retry'));
+    await waitFor(() => expect(fake.shownText()).toBe('new b.ts'));
+    expect(document.body.textContent).not.toContain('git is busy');
+  });
+
+  it('does not show comments it could not load as none', async () => {
+    const routes = vi.mocked(api).getMockImplementation()!;
+    let broken = true;
+    vi.mocked(api).mockImplementation((async (url: string, ...rest: []) => {
+      if (broken && url.endsWith('/review')) throw new Error('the server is busy');
+      return routes(url, ...rest);
+    }) as typeof api);
+    await renderDom(createElement(ChangesView, { run, merge }), { path: '/runs/r1?view=changes' });
+    await waitFor(() => expect(document.body.textContent).toContain('Could not load the comments'));
+    broken = false;
+    await click(getButton('Retry'));
+    await waitFor(() => expect(document.body.textContent).not.toContain('Could not load the comments'));
+  });
+});
+
+describe('ChangesView: the mouse on a line', () => {
+  const composer = () => document.querySelector('.diff-pane textarea');
+
+  it('selects text without starting a comment', async () => {
+    await openReview();
+    await act(async () => fake.pull(1, 1, { selects: true }));
+    await act(async () => fake.pull(1, 3, { selects: true }));
+    await settle(400);
+    expect(composer()).toBeNull();
+  });
+
+  it('starts a comment with a click on the text, and at once with one beside it', async () => {
+    await openReview();
+    await act(async () => fake.pull(1, 1));
+    expect(composer()).toBeNull();
+    await waitFor(() => expect(composer()).not.toBeNull());
+    await cleanup();
+    localStorage.clear();
+    fake.reset();
+    await openReview();
+    await act(async () => fake.pull(1, 1, { type: 3 }));
+    expect(composer()).not.toBeNull();
   });
 });
 

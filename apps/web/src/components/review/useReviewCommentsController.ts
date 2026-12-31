@@ -294,6 +294,11 @@ export function useReviewCommentsController({
 
   return {
     reviewData: reviewQuery.data,
+    /** Why the comments are not known; none on screen would look like none written. */
+    reviewError: reviewQuery.data ? null : reviewQuery.error,
+    retryReview: async () => {
+      await reviewQuery.refetch();
+    },
     comments,
     requestable,
     viewedByPath,

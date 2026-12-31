@@ -11,6 +11,8 @@ import { translateFoldedLines } from '../monacoFoldedLines';
 import { t, tx } from '../i18n';
 
 const PREVIEW_LINE_CAP = 140;
+/** A second press within this time belongs to the first. */
+const DOUBLE_CLICK_MS = 300;
 
 interface Props {
   filePath: string;
@@ -188,11 +190,22 @@ export function MonacoDiff({
             MouseTargetType.CONTENT_VIEW_ZONE,
             MouseTargetType.OVERLAY_WIDGET,
           ]);
-          const onDown = (side: 'modified' | 'original') => (e: Monaco.editor.IEditorMouseEvent) => {
-            const line = e.target.position?.lineNumber;
+          const lineAt = (e: Monaco.editor.IEditorMouseEvent) =>
             // The bar over folded lines, and removed lines shown inline, are not lines of this side.
-            if (!line || notALine.has(e.target.type)) return;
-            handlersRef.current.onActiveLineChange?.({ line, side });
+            notALine.has(e.target.type) ? undefined : e.target.position?.lineNumber;
+          let pressed: { line: number; side: 'modified' | 'original' } | null = null;
+          let clickTimer: ReturnType<typeof setTimeout> | undefined;
+          const onDown = (side: 'modified' | 'original') => (e: Monaco.editor.IEditorMouseEvent) => {
+            clearTimeout(clickTimer);
+            const line = lineAt(e);
+            pressed = line && e.event.leftButton ? { line, side } : null;
+            if (line) handlersRef.current.onActiveLineChange?.({ line, side });
+          };
+          const onUp = (side: 'modified' | 'original') => (e: Monaco.editor.IEditorMouseEvent) => {
+            const line = lineAt(e);
+            const clicked = line !== undefined && pressed?.line === line && pressed.side === side;
+            pressed = null;
+            if (!clicked) return;
             if (e.target.type === MouseTargetType.GUTTER_GLYPH_MARGIN) {
               const hit = commentsRef.current.find(
                 (c) => c.side === side && (c.currentLine ?? null) === line,
@@ -202,11 +215,25 @@ export function MonacoDiff({
                 return;
               }
             }
-            handlersRef.current.onLineClick(line, side);
+            if (e.target.type !== MouseTargetType.CONTENT_TEXT) {
+              handlersRef.current.onLineClick(line, side);
+              return;
+            }
+            // On the text itself a second press selects a word, and a pull selects more: that is for copying.
+            const editor = side === 'modified' ? modEditor : origEditor;
+            const model = editor.getModel();
+            clickTimer = setTimeout(() => {
+              if (editor.getModel() !== model) return;
+              if (editor.getSelection()?.isEmpty() !== false) handlersRef.current.onLineClick(line, side);
+            }, DOUBLE_CLICK_MS);
           };
 
-          const subMod = modEditor.onMouseDown(onDown('modified'));
-          const subOrig = origEditor.onMouseDown(onDown('original'));
+          const subsMouse = [
+            modEditor.onMouseDown(onDown('modified')),
+            origEditor.onMouseDown(onDown('original')),
+            modEditor.onMouseUp(onUp('modified')),
+            origEditor.onMouseUp(onUp('original')),
+          ];
           const subCursorMod = modEditor.onDidChangeCursorPosition((e) => {
             handlersRef.current.onActiveLineChange?.({ line: e.position.lineNumber, side: 'modified' });
           });
@@ -225,8 +252,8 @@ export function MonacoDiff({
           setReady(true);
 
           disposeSubs = () => {
-            subMod.dispose();
-            subOrig.dispose();
+            clearTimeout(clickTimer);
+            for (const sub of subsMouse) sub.dispose();
             subCursorMod.dispose();
             subCursorOrig.dispose();
             for (const sub of subNames) sub.dispose();
@@ -369,7 +396,9 @@ export function MonacoDiff({
                 <div
                   key={idx}
                   className={`review-fast-diff-line review-fast-diff-${line.kind}`}
-                  onClick={() => onLineClick(place.line, place.side)}
+                  onClick={() => {
+                    if (!window.getSelection()?.toString()) onLineClick(place.line, place.side);
+                  }}
                 >
                   <span className="review-fast-diff-ln">{place.line}</span>
                   <span className="review-fast-diff-code">

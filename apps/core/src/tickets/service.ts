@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
-import { cp, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
   type AddGroupPlanBody,
@@ -72,6 +71,7 @@ import { isArchived } from '../project-archive.js';
 import type { AgentFileRejection } from '../factory/agent-files.js';
 import type { HealFailure } from '../factory/conflict-heal.js';
 import { runCommit } from '../factory/commit-identity.js';
+import { BRAINSTORM_OUT_REL_PATH, bringBrainstormIdeas } from '../factory/roadmap.js';
 import { checkMustNotChange } from './browser-check.js';
 import { hasTwoVersions } from '../runs/branching.js';
 import { EXISTING_TICKETS_MAX, existingTicketsSection } from './existing-tickets.js';
@@ -195,6 +195,7 @@ import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { costHold, waitsForCosts } from '../usage/cost-hold.js';
 import { stoppedWithoutSignIn } from '../runs/cut-off.js';
 import { isRunnerGone } from '../command-exec.js';
+import { toProject } from '../routes/projects.js';
 import { signInOf } from '../factory/sign-in-watch.js';
 import { isHeldRun, type RunOrigin, type RunService } from '../runs/service.js';
 import type { Scheduler } from '../scheduler/service.js';
@@ -1683,7 +1684,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const problems = new Map<string, string>();
     for (const { id, projectId } of tasks) {
       if (waiting.has(id)) continue;
-      const problem = await this.startAgreed(ids.get(id)!);
+      // As it is now: a person may have postponed, moved or deleted it while the ones before it started.
+      const now = this.find(ids.get(id)!);
+      if (now?.status !== 'ready' || now.startAt !== null) continue;
+      const problem = await this.startAgreed(now.id);
       if (problem && !problems.has(projectId)) problems.set(projectId, problem);
     }
     return { ticketIds, problems };
@@ -1755,13 +1759,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /**
    * The next step of such a request: starts the task when it is its turn and it never ran. Null: it
-   * started, or it still waits.
+   * started, or it still waits, also for the time a person set.
    */
   async startWhenDue(id: string): Promise<string | null> {
     const ticket = this.get(id);
-    return ticket.status === 'ready' && ticket.blockedBy.length === 0 && !ticket.waitingOn
-      ? this.startAgreed(id)
-      : null;
+    const itsTurn = ticket.status === 'ready' && ticket.blockedBy.length === 0 && !ticket.waitingOn;
+    return itsTurn && ticket.startAt === null ? this.startAgreed(id) : null;
   }
 
   /** A new check takes the place of one that found problems: what waited for that one waits for it. */
@@ -2356,16 +2359,17 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       return;
     }
 
-    // 0. If this was a standalone Brainstorming run, copy any worktree brainstorm output to main,
+    // 0. If this was a standalone Brainstorming run, bring its ideas to main,
     //    close the idle CLI process, and return immediately without triggering Kanban ticket pipelines.
     if (run.title?.includes('[Brainstorm]')) {
       if (run.worktreePath && run.worktreePath !== projectRow.path) {
-        const wtBrainstorm = path.join(run.worktreePath, '.emberline', 'brainstorm-suggestions.json');
-        const mainBrainstorm = path.join(projectRow.path, '.emberline', 'brainstorm-suggestions.json');
-        if (existsSync(wtBrainstorm) && !existsSync(mainBrainstorm)) {
-          await mkdir(path.dirname(mainBrainstorm), { recursive: true }).catch(() => undefined);
-          await cp(wtBrainstorm, mainBrainstorm, { force: true }).catch(() => undefined);
-        }
+        await bringBrainstormIdeas(toProject(projectRow), run.worktreePath, this).catch((error: unknown) =>
+          this.noticeProject(projectRow.id, {
+            file: BRAINSTORM_OUT_REL_PATH,
+            rejectedAs: path.join(run.worktreePath, BRAINSTORM_OUT_REL_PATH),
+            issue: (error as Error).message.slice(0, 500),
+          }),
+        );
       }
       if (!run.endedAt) {
         // Not stopped: a stopped run asks nobody to look at what it changed, and cannot go on.

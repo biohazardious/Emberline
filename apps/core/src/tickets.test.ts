@@ -608,6 +608,48 @@ describe('tickets', () => {
     }
   });
 
+  it('leaves a task of a request alone that waits for its time, until that time', async () => {
+    const project = await createProject();
+    const ticket = await createTicket(project.id, { title: 'Next step', status: 'ready' });
+    t.tickets.update(ticket.id, { startAt: new Date(Date.now() + 3_600_000).toISOString() });
+    expect(await t.tickets.startWhenDue(ticket.id)).toBeNull();
+    expect(t.runs.latestRunForTicket(ticket.id)).toBeUndefined();
+    t.tickets.update(ticket.id, { startAt: null });
+    expect(await t.tickets.startWhenDue(ticket.id)).toBeNull();
+    expect(t.runs.latestRunForTicket(ticket.id)).toBeDefined();
+  });
+
+  it('starts none of several agreed tasks that was postponed while the one before it started', async () => {
+    const project = await createProject();
+    const start = t.tickets.start.bind(t.tickets);
+    let made: string[] = [];
+    const spy = vi.spyOn(t.tickets, 'start').mockImplementation(async (id, ...rest) => {
+      if (id === made[0]) {
+        t.tickets.update(made[1]!, { startAt: new Date(Date.now() + 3_600_000).toISOString() });
+        t.tickets.remove(made[2]!);
+      }
+      return start(id, ...rest);
+    });
+    const task = (id: string) => ({
+      id,
+      projectId: project.id,
+      title: id,
+      body: '',
+      persona: 'coder' as const,
+      after: [],
+      attachments: [],
+    });
+    try {
+      const { problems } = await t.tickets.startInOrder(['a', 'b', 'c'].map(task), (ids) => {
+        made = ids;
+      });
+      expect(problems.size).toBe(0);
+      expect(spy.mock.calls.map(([id]) => id)).toEqual([made[0]]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('marks factory-dispatched runs unattended and nudges a stalled one once, across restarts (R5, R9)', async () => {
     const project = await createProject();
     await createTicket(project.id, { title: 'Auto', status: 'ready' });

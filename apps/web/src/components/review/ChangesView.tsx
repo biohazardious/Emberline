@@ -392,6 +392,13 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           onRetry={refresh}
         />
       )}
+      {ctrl.reviewError && (
+        <ViewErrorBanner
+          label={t('Could not load the comments')}
+          error={ctrl.reviewError}
+          onRetry={ctrl.retryReview}
+        />
+      )}
       {offDiff.length > 0 && (
         <section className="off-diff" aria-labelledby="off-diff-title">
           <h3 id="off-diff-title">{t('Comments on files that are no longer changed')}</h3>
@@ -459,6 +466,10 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
             selectedFile={selectedFile}
             activeFileDiff={diff.fileDiff}
             loadingFile={diff.loadingFile}
+            fileError={diff.fileError}
+            onRetryFile={async () => {
+              if (selectedFile) await diff.loadFile(selectedFile, scope);
+            }}
             renderSideBySide={sideBySide}
             draft={ctrl.draft}
             onDraftChange={ctrl.setDraft}

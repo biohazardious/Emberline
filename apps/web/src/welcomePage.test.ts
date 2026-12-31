@@ -129,7 +129,9 @@ describe('the introduction', () => {
   it('gives new tasks to the agent that is signed in', async () => {
     settings = { ...settings, introSeen: true, providerAuth: signedIn('codex') };
     const { container } = await page('agent');
-    await waitFor(() => expect(container.textContent).toContain('New tasks will go to Codex'));
+    await waitFor(() =>
+      expect(container.textContent).toContain('gives new tasks to Codex and turns Claude Code off'),
+    );
     await click(getButton('Next'));
     await waitFor(() => expect(at()).toBe('/welcome?step=merging'));
     expect(saved).toEqual([{ defaultAgent: 'codex', enabledProviders: ['codex'] }]);

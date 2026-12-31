@@ -2447,6 +2447,35 @@ describe('build output archive', () => {
     expect(t.runs.list().map((r) => r.id)).not.toContain(stale.id);
   });
 
+  it('a run cannot be continued while a person has its folder removed', async () => {
+    const { stale } = await staleRunForAutoGc('Prune no resume');
+    let during: number | undefined;
+    const spy = vi.spyOn(t.runs.outputs, 'archiveBeforePrune').mockImplementation(async () => {
+      during = (await api('POST', `/api/runs/${stale.id}/resume`, { text: 'more' })).statusCode;
+      return 'archived';
+    });
+    try {
+      const res = await api('POST', `/api/runs/${stale.id}/worktree/prune`, { force: true });
+      expect(res.json()).toMatchObject({ removed: true });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(during).toBe(409);
+  });
+
+  it('a folder is not removed while its run is being continued', async () => {
+    const { stale, kept } = await staleRunForAutoGc('Prune resumed');
+    const resuming = (t.runs as unknown as { resuming: Set<string> }).resuming;
+    resuming.add(stale.id);
+    try {
+      const res = await api('POST', `/api/runs/${stale.id}/worktree/prune`, { force: true });
+      expect(res.statusCode).toBe(409);
+    } finally {
+      resuming.delete(stale.id);
+    }
+    expect(kept()).toBe(true);
+  });
+
   it('auto-GC prunes as before once archiving has failed for 24 h', async () => {
     const { stale, autoGc, failureNote, kept } = await staleRunForAutoGc('Archive auto GC gives up');
     failureNote(new Date(Date.now() - 25 * 3_600_000));

@@ -91,6 +91,17 @@ export function clearDraft(runId: string): void {
   saveDraft(runId, '');
 }
 
+/**
+ * Files added to a message or an answer that is not sent yet. The browser cannot store them, so they
+ * stay while Emberline is open: looking at another page does not lose them.
+ */
+const draftFiles = new Map<string, WizardMaterial[]>();
+export const loadDraftFiles = (runId: string): WizardMaterial[] => draftFiles.get(runId) ?? [];
+export function saveDraftFiles(runId: string, files: WizardMaterial[]): void {
+  if (files.length > 0) draftFiles.set(runId, files);
+  else draftFiles.delete(runId);
+}
+
 /** What stays in a box whose text was sent: only what was typed while it was on its way. */
 export const leftAfterSend = (sent: string, now: string): string =>
   now === sent ? '' : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now;

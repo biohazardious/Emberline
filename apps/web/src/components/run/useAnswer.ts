@@ -16,8 +16,10 @@ import {
   answerProblems,
   clearDraft,
   loadDraft,
+  loadDraftFiles,
   optionChoice,
   saveDraft,
+  saveDraftFiles,
   suggestionAction,
 } from '../../answer';
 import { deliveryNote } from '../../holdRecovery';
@@ -50,7 +52,7 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
   const [text, setTextState] = useState(() => loadDraft(run.id));
   // The latest text for a suggestion that arrives after the person typed on.
   const textNow = useRef(text);
-  const [files, setFiles] = useState<WizardMaterial[]>([]);
+  const [files, setFilesState] = useState(() => loadDraftFiles(run.id));
   const [problems, setProblems] = useState<AnswerProblem[]>([]);
   const [busy, setBusy] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -84,6 +86,11 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
     saveDraft(run.id, v);
   };
 
+  const setFiles = (next: WizardMaterial[]) => {
+    setFilesState(next);
+    saveDraftFiles(run.id, next);
+  };
+
   // Busy from the first moment, so reading large files does not leave Send and the chips clickable.
   const post = async (body: () => Promise<AnswerRequest>, path: 'answer' | 'start-work' = 'answer') => {
     if (sending.current) return;
@@ -97,6 +104,7 @@ export function useAnswer({ run, onSent }: { run: Run; onSent?: () => void }) {
       const res = await api<AnswerResponse | Run>(`/api/runs/${run.id}/${path}`, 'POST', request);
       closed.current = true;
       clearDraft(run.id);
+      saveDraftFiles(run.id, []);
       const delivery = 'delivery' in res ? res.delivery : 'session';
       toastInfo(delivery === 'picker' ? t('Answer sent.') : `${deliveryNote(delivery)}.`);
       onSent?.();

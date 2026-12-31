@@ -3,6 +3,7 @@ import { MessageSquarePlus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { detectLanguage } from '../../diffLanguage';
 import type { CommentDraft } from '../../reviewDrafts';
+import { ViewErrorBanner } from '../ErrorBoundary';
 import { MonacoDiff } from '../MonacoDiff';
 import { CommentComposer } from './CommentComposer';
 import { DrawingDiff, DrawingSwitch, isDrawing, PictureDiff } from './PictureDiff';
@@ -17,6 +18,9 @@ interface Props {
   selectedFile: string | null;
   activeFileDiff: RunFileDiff | null;
   loadingFile: boolean;
+  /** Why the file's changes could not be read. */
+  fileError: string | null;
+  onRetryFile: () => Promise<void>;
   renderSideBySide: boolean;
   draft: Line | 'file' | null;
   onDraftChange: (next: Line | 'file' | null) => void;
@@ -35,6 +39,8 @@ export function ReviewDiffPane({
   selectedFile,
   activeFileDiff,
   loadingFile,
+  fileError,
+  onRetryFile,
   renderSideBySide,
   draft,
   onDraftChange,
@@ -127,7 +133,11 @@ export function ReviewDiffPane({
       ) : activeFileDiff ? null : loadingFile ? (
         !editorDiff && <p className="changes-none muted">{t('Loading the file…')}</p>
       ) : (
-        <p className="changes-none">{t("This file's changes could not be loaded.")}</p>
+        <ViewErrorBanner
+          label={t("This file's changes could not be loaded")}
+          error={fileError}
+          onRetry={onRetryFile}
+        />
       )}
     </div>
   );

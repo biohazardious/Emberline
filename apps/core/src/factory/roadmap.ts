@@ -58,7 +58,7 @@ const roadmapLock = new KeyedMutex();
 function lockedByProject<A extends [Project, ...unknown[]], R>(fn: (...args: A) => Promise<R>) {
   return (...args: A): Promise<R> => roadmapLock.run(args[0].id, () => fn(...args));
 }
-const BRAINSTORM_OUT_REL_PATH = '.emberline/brainstorm-suggestions.json';
+export const BRAINSTORM_OUT_REL_PATH = '.emberline/brainstorm-suggestions.json';
 const ROADMAP_GEN_OUT_REL_PATH = '.emberline/roadmap-generated.json';
 
 function defaultRoutingForPersona(
@@ -1331,6 +1331,22 @@ async function getProjectRoadmapUnlocked(
   return toRoadmapState(project, stored);
 }
 
+/**
+ * Ideas a brainstorm run wrote in its own folder go where the Plan page reads them. Those of a run
+ * before it that nobody looked at yet are taken into the plan first, so neither takes the other's place.
+ */
+async function bringBrainstormIdeasUnlocked(
+  project: Project,
+  worktreePath: string,
+  ticketService: TicketService,
+): Promise<void> {
+  const ideas = await readProjectText(worktreePath, BRAINSTORM_OUT_REL_PATH);
+  if (ideas === null) return;
+  if (existsSync(path.join(project.path, BRAINSTORM_OUT_REL_PATH)))
+    await readOrInitRoadmapFile(project, ticketService);
+  await writeProjectText(project.path, BRAINSTORM_OUT_REL_PATH, ideas);
+}
+
 async function addRoadmapMilestoneUnlocked(
   project: Project,
   ticketService: TicketService,
@@ -1819,6 +1835,7 @@ async function dispatchRoadmapItemsUnlocked(
 }
 
 export const getProjectRoadmap = lockedByProject(getProjectRoadmapUnlocked);
+export const bringBrainstormIdeas = lockedByProject(bringBrainstormIdeasUnlocked);
 export const addRoadmapMilestone = lockedByProject(addRoadmapMilestoneUnlocked);
 export const deleteRoadmapMilestone = lockedByProject(deleteRoadmapMilestoneUnlocked);
 export const addRoadmapItem = lockedByProject(addRoadmapItemUnlocked);

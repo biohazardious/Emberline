@@ -75,6 +75,26 @@ describe('a message for the next turn', () => {
     await waitFor(() => expect(document.body.textContent).not.toContain('broken.png'));
   });
 
+  it('keeps its files while another page is looked at, until it is sent', async () => {
+    vi.mocked(api).mockResolvedValue(undefined);
+    const box = createElement(MessageBox, { run: working, onTask: false });
+    await renderDom(box);
+    await pickFiles(document.querySelector<HTMLInputElement>('input[type="file"]')!, [
+      new File(['x'], 'screen.png', { type: 'image/png' }),
+    ]);
+    await cleanup();
+    await renderDom(createElement(MessageBox, { run: { ...working, id: 'r2' }, onTask: false }));
+    expect(document.body.textContent).not.toContain('screen.png');
+    await cleanup();
+    await renderDom(box);
+    expect(document.body.textContent).toContain('screen.png');
+    await click(getButton('Send'));
+    await waitFor(() => expect(document.body.textContent).not.toContain('screen.png'));
+    await cleanup();
+    await renderDom(box);
+    expect(document.body.textContent).not.toContain('screen.png');
+  });
+
   it('keeps what is typed while a message is on its way', async () => {
     let arrived = () => {};
     vi.mocked(api).mockReturnValueOnce(new Promise<void>((resolve) => (arrived = resolve)));

@@ -21,7 +21,7 @@ export function useReviewDiffLoader(params: {
   const queryClient = useQueryClient();
   const [summary, setSummary] = useState<RunDiffSummary | null>(null);
   const [loaded, setLoaded] = useState<{ key: string; diff: RunFileDiff } | null>(null);
-  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
   const [loadingDiff, setLoadingDiff] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   /** Grows with every list that was read: the open file is read again with it. */
@@ -50,7 +50,7 @@ export function useReviewDiffLoader(params: {
       }
       const existingFlight = inFlightFileRef.current.get(cacheKey);
       if (existingFlight) return existingFlight;
-      setFailedKey((prev) => (prev === cacheKey ? null : prev));
+      setFailed((prev) => (prev?.key === cacheKey ? null : prev));
       // A cleared cache (a refresh, a stage toggle) orphans this flight: its answer may predate the
       // change, so it is not cached, and it is dropped once a newer flight or answer exists.
       const isCurrentFlight = () => inFlightFileRef.current.get(cacheKey) === task;
@@ -73,8 +73,7 @@ export function useReviewDiffLoader(params: {
           if (isSelected()) setLoaded({ key: cacheKey, diff: res });
         } catch (e) {
           if (isSuperseded()) return;
-          setFailedKey(cacheKey);
-          if (isSelected()) setError(errorMessage(e));
+          setFailed({ key: cacheKey, message: errorMessage(e) });
         } finally {
           if (isCurrentFlight()) inFlightFileRef.current.delete(cacheKey);
         }
@@ -82,7 +81,7 @@ export function useReviewDiffLoader(params: {
       inFlightFileRef.current.set(cacheKey, task);
       return task;
     },
-    [runId, setError],
+    [runId],
   );
 
   const loadSummary = useCallback(
@@ -135,7 +134,8 @@ export function useReviewDiffLoader(params: {
       : loaded?.key === selectedKey
         ? loaded.diff
         : (fileDiffCacheRef.current.get(selectedKey) ?? null);
-  const loadingFile = selectedKey !== null && fileDiff === null && failedKey !== selectedKey;
+  const fileError = fileDiff === null && failed?.key === selectedKey ? failed.message : null;
+  const loadingFile = selectedKey !== null && fileDiff === null && fileError === null;
 
   return {
     summary,
@@ -144,6 +144,8 @@ export function useReviewDiffLoader(params: {
     summaryError,
     /** The diff of the selected file, or null while it loads (or when its load failed). */
     fileDiff,
+    /** Why the diff of the selected file could not be read. */
+    fileError,
     loadingDiff,
     loadingFile,
     clearDiffCache,

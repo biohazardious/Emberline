@@ -278,10 +278,15 @@ function AgentStep({ form }: { form: SettingsForm }) {
       </p>
       {instead && (
         <p role="status">
-          {t('New tasks will go to {agent}, because {other} is not signed in.', {
-            agent: nameOf(instead),
-            other: nameOf(settings.defaultAgent),
-          })}
+          {tx(
+            '{other} is not signed in. <b>Next</b> gives new tasks to {agent} and turns {other} off. You can turn it on again under <settings>Settings → Agents</settings>.',
+            {
+              agent: nameOf(instead),
+              other: nameOf(settings.defaultAgent),
+              b: <strong />,
+              settings: <Link href={settingsPath('providers')} />,
+            },
+          )}
         </p>
       )}
     </>

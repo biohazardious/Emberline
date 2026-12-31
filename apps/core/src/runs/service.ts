@@ -888,6 +888,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   private readonly handingOver = new Map<string, string>();
   /** Finished runs a clean-up removes right now, with their folder: nothing continues them any more. */
   private readonly clearing = new Set<string>();
+  /** Folders a person has removed right now, one entry for each request. */
+  private readonly pruning: string[] = [];
   private readonly demoTokens: DemoTokens;
   /** Archived build outputs; passes run when a run ends a turn or fails, and before any worktree prune. */
   readonly outputs: BuildOutputArchive;
@@ -2138,7 +2140,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   /** A clean-up checked that nobody works in the run's folder, and removes both. */
   private refuseWhileCleared(row: Pick<RunRow, 'id' | 'worktreePath'>): void {
-    if (this.clearing.has(row.id) || this.teardowns.removing(row.id, row.worktreePath))
+    if (
+      this.clearing.has(row.id) ||
+      this.pruning.includes(row.worktreePath) ||
+      this.teardowns.removing(row.id, row.worktreePath)
+    )
       throw conflict('the clean-up is removing this run; start a new run', 'run_removing');
   }
 
@@ -3988,6 +3994,17 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    */
   async pruneWorktree(id: string, rawBody?: PruneWorktreeBody): Promise<PruneWorktreeResponse> {
     const { force } = PruneWorktreeBodySchema.parse(rawBody ?? {});
+    // From before the checks until it is gone (or its teardown keeps it): no agent goes on in it meanwhile.
+    const { worktreePath } = this.row(id);
+    this.pruning.push(worktreePath);
+    try {
+      return await this.pruneWorktreeNow(id, force);
+    } finally {
+      this.pruning.splice(this.pruning.indexOf(worktreePath), 1);
+    }
+  }
+
+  private async pruneWorktreeNow(id: string, force: boolean): Promise<PruneWorktreeResponse> {
     let row = this.row(id);
     // A prune that goes on in the background records its outcome after this event (`since`).
     const since =
@@ -4009,7 +4026,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // Only a sharer that is still active blocks a manual prune; two ended runs must not lock each other out.
     const shared = worktreeSharedWith(this.db, row, { stillRunning: true });
     if (shared) throw conflict(`run ${shared.id.slice(0, 8)} still works in this worktree`);
-    if (this.beingHandedOver(row.worktreePath))
+    const goesOn = this.db
+      .select({ id: runs.id })
+      .from(runs)
+      .where(eq(runs.worktreePath, row.worktreePath))
+      .all()
+      .some((run) => this.resuming.has(run.id));
+    if (goesOn || this.beingHandedOver(row.worktreePath))
       throw conflict('another agent is about to go on in this worktree');
     const project = this.db.select().from(projects).where(eq(projects.id, row.projectId)).get();
     if (!project) throw notFound('no such project');

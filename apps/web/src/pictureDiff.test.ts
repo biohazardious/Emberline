@@ -29,6 +29,8 @@ const pane = (activeFileDiff: RunFileDiff) =>
     selectedFile: activeFileDiff.path,
     activeFileDiff,
     loadingFile: false,
+    fileError: null,
+    onRetryFile: () => Promise.resolve(),
     renderSideBySide: true,
     draft: null,
     onDraftChange: none,
