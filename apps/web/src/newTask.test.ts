@@ -248,6 +248,29 @@ describe('New task', () => {
     expect(sent).toMatchObject([{ to: 'p2', body: { prompt: 'An idea for Alpha', permissionMode: 'plan' } }]);
   });
 
+  it('asks before it replaces the draft of another project, and keeps both when told not to', async () => {
+    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const first = await open({ projectId: 'p2' });
+    await typeInto(box(), 'Waits in Beta');
+    await first.unmount();
+    const second = await open();
+    await typeInto(box(), 'An idea for Alpha');
+    await pick('Project', 'p2');
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked.mock.calls[0]![0]).toContain('"Waits in Beta"');
+    expect(box().value).toBe('Waits in Beta');
+    await second.unmount();
+    const third = await open();
+    expect(box().value).toBe('An idea for Alpha');
+    asked.mockReturnValue(true);
+    await pick('Project', 'p2');
+    expect(box().value).toBe('An idea for Alpha');
+    await third.unmount();
+    asked.mockRestore();
+    await open({ projectId: 'p2' });
+    expect(box().value).toBe('An idea for Alpha');
+  });
+
   it("saves the task as a template of the person's own, and deletes one", async () => {
     const own = { id: 'own-1', label: 'Mine', category: '', titlePlaceholder: '', own: true };
     const template = { ...own, persona: 'qa', permissionMode: 'auto', promptTemplate: 'My text' };

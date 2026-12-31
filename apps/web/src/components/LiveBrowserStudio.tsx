@@ -160,7 +160,10 @@ export function LiveBrowserStudio({
         targetId,
       });
       setSnap(res);
-      if (res.targetUrl) setUrlInput(res.targetUrl);
+      if (res.targetUrl) {
+        setUrlInput(res.targetUrl);
+        setEditingUrl(false);
+      }
       const refusal = playtestRefusalBanner(res);
       if (refusal) setBanner(refusal);
       return res;
@@ -178,7 +181,8 @@ export function LiveBrowserStudio({
     if (!trimmed) return;
     setEditingUrl(false);
     setBanner(undefined);
-    await sendAction({ action: 'navigate', url: trimmed });
+    // Not opened: the address stays, to be put right.
+    if (!(await sendAction({ action: 'navigate', url: trimmed }))) setEditingUrl(true);
   };
 
   const targetBrowserUrl = async (): Promise<string | null> => {
@@ -403,7 +407,10 @@ export function LiveBrowserStudio({
         errorCount={errorCount}
         urlInput={urlInput}
         onUrlInputChange={setUrlInput}
-        onEditingUrlChange={setEditingUrl}
+        onUrlFocus={() => setEditingUrl(true)}
+        // A typed address stays until it is opened, taken back with Escape or emptied.
+        onUrlBlur={() => setEditingUrl(urlInput.trim() !== '' && urlInput !== (snap?.targetUrl ?? ''))}
+        onUrlReset={() => setUrlInput(snap?.targetUrl ?? '')}
         onNavigateSubmit={(e) => void handleNavigateSubmit(e)}
         onBack={() => void sendAction({ action: 'back' })}
         onForward={() => void sendAction({ action: 'forward' })}

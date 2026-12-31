@@ -9,6 +9,13 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - An agent that two devices continue at the same moment is started once. Two could start in the same folder.
 - A clean-up looks again, right before it removes a run or its folder, whether the run was continued meanwhile, and nothing can be continued while it is being removed.
 - The clean-up you start by hand keeps a run whose build outputs could not be saved, as the automatic one does, and says so.
+- New task asks before the text you typed replaces an unfinished one in the project you switch to. If you say no, each project keeps its own.
+- Moving a task to Done asks first when files are attached to it that are not saved.
+- An address typed in the live browser stays until it is opened. Escape brings back the address of the open page.
+- The live browser's full screen scrolls when the keyboard or the panel does not fit on the screen.
+- A menu closes when you leave it with Tab.
+- **Open shell** and **Open Claude** show that they are working, and open one terminal however often they are pressed.
+- A screen reader hears which tab of the live browser a close button closes.
 
 ## [0.25.0] - 2026-12-31
 

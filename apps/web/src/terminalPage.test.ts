@@ -73,6 +73,22 @@ describe('a terminal page', () => {
     await waitFor(() => expect(deleted()).toBe(true));
   });
 
+  it('opens one shell when the button is pressed twice', async () => {
+    await renderDom(createElement(ProjectShells, { projectId: 'p1' }));
+    let opened = 0;
+    const other = vi.mocked(api).getMockImplementation()!;
+    vi.mocked(api).mockImplementation(((url: string, method?: 'POST', body?: unknown) => {
+      if (method !== 'POST') return other(url, method, body);
+      opened += 1;
+      return new Promise(() => undefined);
+    }) as typeof api);
+    await click(button('#new-shell'));
+    expect(button('#new-shell').textContent).toBe('Opening…');
+    expect(button('#new-claude')).toHaveProperty('disabled', true);
+    await click(button('#new-shell'));
+    expect(opened).toBe(1);
+  });
+
   it('asks in the list of shells too', async () => {
     busy = true;
     await renderDom(createElement(ProjectShells, { projectId: 'p1' }));

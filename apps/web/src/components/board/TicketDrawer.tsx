@@ -114,9 +114,10 @@ export function TicketDrawer({
 
   const panelRef = useRef<HTMLElement>(null);
   /** What is typed is kept, files are not: closing asks first. */
+  const mayLoseFiles = () =>
+    files.length === 0 || window.confirm(t('Close without saving? The files you attached are lost.'));
   const close = () => {
-    if (files.length === 0 || window.confirm(t('Close without saving? The files you attached are lost.')))
-      onClose();
+    if (mayLoseFiles()) onClose();
   };
   useModalFocus(panelRef, close);
 
@@ -209,7 +210,9 @@ export function TicketDrawer({
             id: 'close-without-merge',
             label: t('Move to Done without merging'),
             disabled: Boolean(busy),
-            onSelect: () => void act('done', onDiscard),
+            onSelect: () => {
+              if (mayLoseFiles()) void act('done', onDiscard);
+            },
           },
         ]
       : []),
@@ -255,7 +258,10 @@ export function TicketDrawer({
     setBusyAction: setBusy,
     save,
     onChanged,
-    onMove,
+    // Done closes the task.
+    onMove: (status) => {
+      if (status !== 'done' || mayLoseFiles()) onMove(status);
+    },
   };
 
   return (

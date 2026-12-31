@@ -122,6 +122,11 @@ export function MoreMenu({
       closeAndRestoreFocus();
       return;
     }
+    // Tab goes on from the button, as if the menu had not been opened.
+    if (event.key === 'Tab') {
+      closeAndRestoreFocus();
+      return;
+    }
     if (enabledIndices.length === 0) return;
 
     const currentPos = enabledIndices.indexOf(activeIndex);

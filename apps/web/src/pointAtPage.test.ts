@@ -219,6 +219,32 @@ describe('pointing in the live browser', () => {
     expect(presets[0]?.text).not.toContain('#save');
   });
 
+  it('keeps a typed address until it is opened or taken back', async () => {
+    const container = await open('main');
+    const address = container.querySelector<HTMLInputElement>('.browser-address-input')!;
+    const reads = () => vi.mocked(api).mock.calls.filter(([url]) => url.includes('browser-viewport')).length;
+    const nextRead = async () => {
+      const before = reads();
+      await waitFor(() => expect(reads()).toBeGreaterThan(before + 1), 5_000);
+      await settle();
+    };
+    await act(async () => address.focus());
+    await typeInto(address, 'http://localhost:9999/new');
+    await act(async () => address.blur());
+    await nextRead();
+    expect(address.value).toBe('http://localhost:9999/new');
+    await act(async () => {
+      address.focus();
+      address.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(address.value).toBe(snap.targetUrl);
+    await typeInto(address, 'http://localhost:9999/new');
+    await act(async () => address.blur());
+    await click(getButton('Go', container));
+    await waitFor(() => expect(actions).toHaveLength(1));
+    expect(actions[0]).toMatchObject({ action: 'navigate', url: 'http://localhost:9999/new' });
+  }, 15_000);
+
   it('selects with the keyboard alone', async () => {
     const container = await open('main');
     const img = container.querySelector<HTMLImageElement>('.live-browser-canvas-img')!;

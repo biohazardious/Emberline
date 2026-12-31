@@ -42,7 +42,10 @@ export interface LiveBrowserToolbarProps {
   errorCount: number;
   urlInput: string;
   onUrlInputChange: (next: string) => void;
-  onEditingUrlChange: (editing: boolean) => void;
+  onUrlFocus: () => void;
+  onUrlBlur: () => void;
+  /** Back to the address of the page that is open. */
+  onUrlReset: () => void;
   onNavigateSubmit: (e: FormEvent) => void;
   onBack: () => void;
   onForward: () => void;
@@ -84,7 +87,9 @@ export function LiveBrowserToolbar({
   errorCount,
   urlInput,
   onUrlInputChange,
-  onEditingUrlChange,
+  onUrlFocus,
+  onUrlBlur,
+  onUrlReset,
   onNavigateSubmit,
   onBack,
   onForward,
@@ -237,7 +242,7 @@ export function LiveBrowserToolbar({
                   type="button"
                   className="live-browser-tab-close"
                   onClick={() => onCloseTab(tab.id)}
-                  aria-label={t('Close tab')}
+                  aria-label={t('Close {title}', { title: tab.title || tab.url || t('New tab') })}
                 >
                   <X className="icon" aria-hidden />
                 </button>
@@ -308,8 +313,14 @@ export function LiveBrowserToolbar({
           type="text"
           className="input mono browser-address-input"
           value={urlInput}
-          onFocus={() => onEditingUrlChange(true)}
-          onBlur={() => onEditingUrlChange(false)}
+          onFocus={onUrlFocus}
+          onBlur={onUrlBlur}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            // Not the Escape that leaves the full screen.
+            e.stopPropagation();
+            onUrlReset();
+          }}
           onChange={(e) => onUrlInputChange(e.target.value)}
           aria-label={t("Address as the runner's browser sees it")}
           placeholder="http://localhost:5173"

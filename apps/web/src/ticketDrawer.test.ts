@@ -360,6 +360,28 @@ describe('what was typed in a task', () => {
     expect(sent[0]!.attachments).toEqual([expect.objectContaining({ name: 'a.txt' })]);
   });
 
+  it('asks before a move to Done loses attached files', async () => {
+    onMove.mockClear();
+    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await renderDom(drawer('review'));
+    const column = [...document.querySelectorAll('.drawer label')].find((l) =>
+      l.textContent?.startsWith('Column'),
+    )!;
+    const move = (to: string) => choose(column.querySelector<HTMLButtonElement>('.ui-select')!, to);
+    await pickFiles(document.querySelector<HTMLInputElement>('.drawer input[type="file"]')!, [
+      new File(['a'], 'a.txt', { type: 'text/plain' }),
+    ]);
+    await move('ready');
+    expect(asked).not.toHaveBeenCalled();
+    await move('done');
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(onMove.mock.calls).toEqual([['ready']]);
+    asked.mockReturnValue(true);
+    await move('done');
+    expect(onMove.mock.calls).toEqual([['ready'], ['done']]);
+    asked.mockRestore();
+  });
+
   it('takes no files while the agent works', async () => {
     await renderDom(drawer('in_progress', testRun('r1', { ticketId: 't1' })));
     expect(document.querySelector('.drawer input[type="file"]')).toBeNull();

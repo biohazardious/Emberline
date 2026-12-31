@@ -124,15 +124,29 @@ export function NewTask({
   /** What is typed goes along to the project it turns out to be for; an empty box shows that one's draft. */
   const moveTo = (value: string) => {
     const group = value.startsWith(GROUP) ? value.slice(GROUP.length) : undefined;
-    setGroupId(group);
-    if (!group) setProjectId(value);
-    if (!drafted || value === place) return;
-    if (text.trim()) {
+    const goTo = () => {
+      setGroupId(group);
+      if (!group) setProjectId(value);
+    };
+    if (!drafted || value === place) return goTo();
+    const draft = loadTaskDraft(value);
+    const waiting = draft.text.trim();
+    const replaces =
+      !waiting ||
+      waiting === text.trim() ||
+      window.confirm(
+        t('{name} has an unfinished task of its own: "{text}". Replace it with what you typed here?', {
+          name: groups.find((g) => g.id === group)?.name ?? projects.find((p) => p.id === value)?.name ?? '',
+          text: waiting.length > 80 ? `${waiting.slice(0, 80)}…` : waiting,
+        }),
+      );
+    goTo();
+    // Not replaced: each text stays with its own project, and the box shows the one of the new place.
+    if (text.trim() && replaces) {
       saveTaskDraft(place, null);
       saveTaskDraft(value, { text, permissionMode: choices.permissionMode });
       return;
     }
-    const draft = loadTaskDraft(value);
     setTextState(draft.text);
     if (draft.text) setChoices((c) => ({ ...c, permissionMode: draft.permissionMode }));
   };

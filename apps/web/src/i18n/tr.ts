@@ -445,6 +445,8 @@ const tr: Catalog = {
   'No shells are open.': 'Açık kabuk yok.',
   '{endedText}, started {timeAgo}': '{endedText}, {timeAgo} başladı',
   'Close {title}': 'Kapat: {title}',
+  '{name} has an unfinished task of its own: "{text}". Replace it with what you typed here?':
+    '{name} için yarım kalmış bir görev var: "{text}". Yerine burada yazdığınız geçsin mi?',
   "Make a new key for this project? The current key stops working at once: replace it in the repository's Settings → Deploy keys.":
     'Bu proje için yeni bir anahtar oluşturulsun mu? Geçerli anahtar hemen çalışmaz olur: deponun Settings → Deploy keys bölümünde değiştirin.',
   "Delete this project's key? Its ssh operations fail until you create a new one or choose the shared key. Also remove it from the repository's deploy keys on the forge.":
@@ -1572,7 +1574,6 @@ const tr: Catalog = {
   'Exit fullscreen': 'Tam ekrandan çık',
   'Enter fullscreen': 'Tam ekrana geç',
   'New tab': 'Yeni sekme',
-  'Close tab': 'Sekmeyi kapat',
   'Open tab': 'Sekmeyi aç',
   'Agent active': 'Ajan etkin',
   Back: 'Geri',

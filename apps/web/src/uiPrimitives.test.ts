@@ -164,6 +164,20 @@ describe('Shared UI primitives', () => {
   });
 
   describe('MoreMenu', () => {
+    it('closes on Tab, which goes on from its button', async () => {
+      const { container } = await renderDom(
+        createElement(MoreMenu, { items: [{ id: 'one', label: 'One' }] }),
+      );
+      const trigger = getButton('More', container);
+      await click(trigger);
+      const menu = container.querySelector<HTMLElement>('[role="menu"]')!;
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      await act(async () => void menu.dispatchEvent(tab));
+      expect(container.querySelector('[role="menu"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(tab.defaultPrevented).toBe(false);
+    });
+
     it('opens, moves focus with Arrow/Home/End keys, closes on Esc and returns focus', async () => {
       const onFirst = vi.fn();
       const onThird = vi.fn();

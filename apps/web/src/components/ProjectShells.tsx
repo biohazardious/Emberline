@@ -43,11 +43,15 @@ export function ProjectShells({ projectId }: { projectId: string }) {
     error: endError,
     dialog,
   } = useEndTerminal(t('Something is still running in it and stops too.'), terminals.refresh);
-  const open = (kind: 'shell' | 'claude') =>
-    attempt(async () => {
+  const [opening, setOpening] = useState<'shell' | 'claude'>();
+  const open = async (kind: 'shell' | 'claude') => {
+    setOpening(kind);
+    await attempt(async () => {
       const terminal = await api<TerminalInfo>('/api/terminals', 'POST', { kind, projectId });
       navigate(`/terminals/${terminal.id}`);
     });
+    setOpening(undefined);
+  };
 
   return (
     <>
@@ -62,11 +66,23 @@ export function ProjectShells({ projectId }: { projectId: string }) {
         }
         actions={
           <>
-            <button id="new-shell" type="button" className="btn btn-sm" onClick={() => void open('shell')}>
-              {t('Open shell')}
+            <button
+              id="new-shell"
+              type="button"
+              className="btn btn-sm"
+              disabled={opening !== undefined}
+              onClick={() => void open('shell')}
+            >
+              {opening === 'shell' ? t('Opening…') : t('Open shell')}
             </button>
-            <button id="new-claude" type="button" className="btn btn-sm" onClick={() => void open('claude')}>
-              {t('Open Claude')}
+            <button
+              id="new-claude"
+              type="button"
+              className="btn btn-sm"
+              disabled={opening !== undefined}
+              onClick={() => void open('claude')}
+            >
+              {opening === 'claude' ? t('Opening…') : t('Open Claude')}
             </button>
           </>
         }

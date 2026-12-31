@@ -195,6 +195,8 @@
 .live-browser-shell-fullscreen .browser-studio-grid {
   flex: 1;
   min-height: 0;
+  /* The keyboard and the panel under the picture can be taller than the screen. */
+  overflow-y: auto;
 }
 
 .live-browser-stage-col {
