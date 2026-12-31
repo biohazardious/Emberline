@@ -21,9 +21,9 @@ const files: DiffFile[] = Array.from({ length: 100 }, (_, i) => ({
 }));
 
 const opened: string[] = [];
-const tree = (selectedFile: string | null) =>
+const tree = (selectedFile: string | null, listed = files) =>
   createElement(ReviewFileTree, {
-    files,
+    files: listed,
     loading: false,
     selectedFile,
     keyboardFocusedFile: null,
@@ -87,6 +87,27 @@ describe('ReviewFileTree: scrolling a virtualised tree', () => {
     await settle();
     expect(viewport().scrollTop).toBe(0);
   });
+});
+
+it('Tab always leads to one row, also when the open file is out of view or in a closed folder', async () => {
+  const stops = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="treeitem"][tabindex="0"]')].map(
+      (el) => el.dataset.treeKey,
+    );
+  await renderDom(tree('f000.ts'));
+  const first = stops();
+  expect(first).toHaveLength(1);
+  await userScroll(1500);
+  expect(stops()).toHaveLength(1);
+  expect(stops()).not.toEqual(first);
+  await cleanup();
+
+  await renderDom(tree('src/a.ts', [{ ...files[0]!, path: 'src/a.ts' }]));
+  await settle();
+  expect(document.querySelector('[data-file-path="src/a.ts"]')).not.toBeNull();
+  await act(async () => document.querySelector<HTMLElement>('.files-dir')!.click());
+  expect(document.querySelector('[data-file-path="src/a.ts"]')).toBeNull();
+  expect(stops()).toHaveLength(1);
 });
 
 it('a key on the Viewed box of a row does not open its file', async () => {

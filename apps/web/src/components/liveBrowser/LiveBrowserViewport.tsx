@@ -4,10 +4,11 @@ import type {
   BrowserPickedElement,
   BrowserViewportSnapshot,
 } from '@emberline/protocol';
-import { type FormEvent, type KeyboardEvent, type MouseEvent, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from 'react';
 import { shownPointer } from '../../containerPreview';
 import { Disclosure } from '../ui/Disclosure';
 import { BrowserKeyboard } from './BrowserKeyboard';
+import { type PageScroll, usePageInput } from './usePageInput';
 import { t } from '../../i18n';
 
 export interface LiveBrowserViewportProps {
@@ -25,6 +26,11 @@ export interface LiveBrowserViewportProps {
   onPick?: ((picture: HTMLImageElement, x: number, y: number) => void) | undefined;
   onTypeSubmit: (e: FormEvent, submitKey: boolean) => void;
   onPressKey: (press: BrowserKeyPress) => void;
+  /** Text pasted on the picture. */
+  onPasteText: (text: string) => void;
+  onScroll: (scroll: PageScroll) => void;
+  /** Over the picture: why it stands still. */
+  notice: ReactNode;
 }
 
 /** As large as the browser's pictures (1280x720), so that the first one moves nothing. */
@@ -44,6 +50,9 @@ export function LiveBrowserViewport({
   onPick,
   onTypeSubmit,
   onPressKey,
+  onPasteText,
+  onScroll,
+  notice,
 }: LiveBrowserViewportProps) {
   const frameSizeClass =
     deviceSize === 'tablet'
@@ -69,19 +78,26 @@ export function LiveBrowserViewport({
     e.preventDefault();
   };
 
+  const picture = useRef<HTMLImageElement>(null);
+  const page = usePageInput(picture, onPick ? null : { onScroll, onKey: onPressKey, onText: onPasteText });
+
   const pointer = selected ? null : shownPointer(snap);
   const pct = (part: number) => `${part * 100}%`;
 
   return (
     <div className="live-browser-stage-col">
       <div className="live-browser-canvas-wrap">
+        {notice}
         {snap?.imageDataUrl ? (
           <div className={`live-browser-frame${frameSizeClass}`}>
             <img
+              ref={picture}
               src={snap.imageDataUrl}
               alt={t('Shared live browser viewport')}
               className="live-browser-canvas-img"
               onClick={onCanvasClick}
+              draggable={false}
+              {...page.props}
               {...(onPick && {
                 tabIndex: 0,
                 role: 'application',
@@ -138,6 +154,13 @@ export function LiveBrowserViewport({
       </div>
 
       <div className="live-browser-controls-bar">
+        {snap?.imageDataUrl && !onPick && (
+          <p className="muted small live-browser-input-note">
+            {page.active
+              ? t('What you type and scroll goes to the page. Tab leaves it.')
+              : t('Click the page to type and scroll in it.')}
+          </p>
+        )}
         <Disclosure label={t('Send keys')}>
           <div className="live-browser-controls-body">
             <form onSubmit={(e) => onTypeSubmit(e, true)} className="browser-type-form">

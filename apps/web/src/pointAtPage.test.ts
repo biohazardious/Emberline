@@ -219,6 +219,63 @@ describe('pointing in the live browser', () => {
     expect(presets[0]?.text).not.toContain('#save');
   });
 
+  it('passes typing, the wheel and pasted text to the page once it was clicked', async () => {
+    const container = await open('main');
+    const img = container.querySelector<HTMLImageElement>('.live-browser-canvas-img')!;
+    const wheel = async (deltaY: number) => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY });
+      await act(async () => void img.dispatchEvent(event));
+      return event.defaultPrevented;
+    };
+    const key = async (name: string, more = {}) => {
+      const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more });
+      await act(async () => void img.dispatchEvent(event));
+      return event.defaultPrevented;
+    };
+    // Until then the wheel scrolls Emberline's own page.
+    expect(await wheel(100)).toBe(false);
+    await clickPicture(container);
+    await act(async () => img.focus());
+    actions.length = 0;
+    expect(await wheel(50)).toBe(true);
+    await waitFor(() => expect(actions).toHaveLength(1));
+    expect(actions[0]).toMatchObject({ action: 'scroll', dx: 0, dy: 100 });
+    expect(await key('ş')).toBe(true);
+    await waitFor(() => expect(actions).toHaveLength(2));
+    expect(actions[1]).toMatchObject({ action: 'key', keys: [{ key: 'ş' }] });
+    for (const [name, more] of [['Tab'], ['Escape'], ['r', { ctrlKey: true }]] as const)
+      expect(await key(name, more)).toBe(false);
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    Object.assign(paste, { clipboardData: { getData: () => 'pasted' } });
+    await act(async () => void img.dispatchEvent(paste));
+    await waitFor(() => expect(actions).toHaveLength(3));
+    expect(actions[2]).toMatchObject({ action: 'type', text: 'pasted' });
+  });
+
+  it('says that the picture stands still, paused or without a connection', async () => {
+    const container = await open('main');
+    const still = () => container.querySelector('.live-browser-still');
+    expect(still()).toBeNull();
+    await click(container.querySelector('button[aria-label="Browser tools"]')!);
+    const pause = [...container.querySelectorAll('[role="menuitem"]')].find((el) =>
+      el.textContent?.includes('Pause live stream'),
+    )!;
+    await click(pause);
+    expect(still()?.textContent).toContain('Paused');
+    await click(getButton('Resume', container));
+    expect(still()).toBeNull();
+    const routes = vi.mocked(api).getMockImplementation()!;
+    let away = true;
+    vi.mocked(api).mockImplementation((async (url: string, ...rest: []) => {
+      if (away && url.includes('browser-viewport')) throw new Error('away');
+      return routes(url, ...rest);
+    }) as typeof api);
+    await waitFor(() => expect(still()?.textContent).toMatch(/Connection lost. This picture is from/), 6_000);
+    away = false;
+    await click(getButton('Try again', container));
+    await waitFor(() => expect(still()).toBeNull());
+  }, 15_000);
+
   it('keeps a typed address until it is opened or taken back', async () => {
     const container = await open('main');
     const address = container.querySelector<HTMLInputElement>('.browser-address-input')!;
@@ -248,7 +305,7 @@ describe('pointing in the live browser', () => {
   it('selects with the keyboard alone', async () => {
     const container = await open('main');
     const img = container.querySelector<HTMLImageElement>('.live-browser-canvas-img')!;
-    expect(img.tabIndex).toBe(-1);
+    expect(img.getAttribute('role')).toBeNull();
     await click(getButton('Select element', container));
     expect(img.tabIndex).toBe(0);
     Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 1280 });

@@ -6,7 +6,17 @@ import { api } from './api';
 import type * as ApiModule from './api';
 import { ChangesView } from './components/review/ChangesView';
 import type { RunMerge } from './components/run/useRunMerge';
-import { apiRoutes, cleanup, deferred, renderDom, settle, typeInto, waitFor } from './domRender';
+import {
+  apiRoutes,
+  cleanup,
+  click,
+  deferred,
+  getButton,
+  renderDom,
+  settle,
+  typeInto,
+  waitFor,
+} from './domRender';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -210,6 +220,38 @@ describe('ChangesView: switching files keeps one Monaco diff editor', () => {
     expect(pending()).toBe(false);
     expect(fake.counts.editors).toBe(1);
     expect(fake.counts.editorsDisposed).toBe(0);
+  });
+});
+
+describe('ChangesView: reading again', () => {
+  it('reads the open file again with the list', async () => {
+    const view = await renderDom(createElement(ChangesView, { run, merge }), {
+      path: '/runs/r1?view=changes',
+    });
+    await waitFor(() => expect(fake.shownText()).toBe('new a.ts'));
+    held.set('a.ts', deferred<RunFileDiff>());
+    await view.rerender(
+      createElement(ChangesView, { run: { ...run, stateChangedAt: '2026-11-12T12:00:00.000Z' }, merge }),
+    );
+    await waitFor(() => expect(fileRequests).toEqual(['a.ts', 'a.ts']));
+    await act(async () => held.get('a.ts')!.resolve({ ...fileDiff('a.ts'), modified: 'newer a.ts' }));
+    await waitFor(() => expect(fake.shownText()).toBe('newer a.ts'));
+  });
+
+  it('says that the list could not be read, and tries again', async () => {
+    const routes = vi.mocked(api).getMockImplementation()!;
+    let broken = true;
+    vi.mocked(api).mockImplementation((async (url: string, ...rest: []) => {
+      if (broken && url.endsWith('/diff?scope=branch')) throw new Error('git is busy');
+      return routes(url, ...rest);
+    }) as typeof api);
+    await renderDom(createElement(ChangesView, { run, merge }), { path: '/runs/r1?view=changes' });
+    await waitFor(() => expect(document.body.textContent).toContain('git is busy'));
+    expect(document.body.textContent).not.toContain('No file matches the filter.');
+    broken = false;
+    await click(getButton(/^(Retry|Try again)/));
+    await waitFor(() => expect(fake.shownText()).toBe('new a.ts'));
+    expect(document.body.textContent).not.toContain('git is busy');
   });
 });
 

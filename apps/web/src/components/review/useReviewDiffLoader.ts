@@ -23,6 +23,9 @@ export function useReviewDiffLoader(params: {
   const [loaded, setLoaded] = useState<{ key: string; diff: RunFileDiff } | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [loadingDiff, setLoadingDiff] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  /** Grows with every list that was read: the open file is read again with it. */
+  const [readings, setReadings] = useState(0);
 
   const fileDiffCacheRef = useRef<Map<string, RunFileDiff>>(new Map());
   const inFlightFileRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -85,6 +88,7 @@ export function useReviewDiffLoader(params: {
   const loadSummary = useCallback(
     async (targetScope: DiffScope, keepSelection = true) => {
       setLoadingDiff(true);
+      setSummaryError(null);
       setError(null);
       fileDiffCacheRef.current.clear();
       inFlightFileRef.current.clear();
@@ -100,12 +104,15 @@ export function useReviewDiffLoader(params: {
             staleTime: 0,
           }));
         setSummary(res);
+        setReadings((n) => n + 1);
         const treeOrder = orderedTreeFiles(buildReviewTree(res.files, EMPTY_COUNTS, EMPTY_VIEWED));
         const defaultFirst = treeOrder[0]?.path ?? null;
         // A file chosen before, or named by the link that opened this, stays; it loads on its own.
         setSelectedFile((prev) => (prev && res.files.some((f) => f.path === prev) ? prev : defaultFirst));
       } catch (e) {
-        setError(errorMessage(e));
+        setSummaryError(errorMessage(e));
+        // A list of other changes would pass for the one that was asked for.
+        setSummary((prev) => (prev?.scope === targetScope ? prev : null));
       } finally {
         setLoadingDiff(false);
       }
@@ -119,7 +126,7 @@ export function useReviewDiffLoader(params: {
 
   useEffect(() => {
     if (selectedFile && !listOnly) void loadFile(selectedFile, scope);
-  }, [selectedFile, scope, loadFile, listOnly]);
+  }, [selectedFile, scope, loadFile, listOnly, readings]);
 
   // A diff already fetched is served on the render that selects its file, not an effect later.
   const fileDiff =
@@ -133,6 +140,8 @@ export function useReviewDiffLoader(params: {
   return {
     summary,
     setSummary,
+    /** Why the list of files could not be read. */
+    summaryError,
     /** The diff of the selected file, or null while it loads (or when its load failed). */
     fileDiff,
     loadingDiff,

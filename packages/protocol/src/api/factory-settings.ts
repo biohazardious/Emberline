@@ -565,6 +565,8 @@ export const BrowserActionBody = z.object({
     'start_playtest',
     'stop_playtest',
     'follow_agent',
+    // Turns the wheel by dx and dy at x and y.
+    'scroll',
     // Describes the element at x and y without clicking it.
     'inspect',
     // Gives the project's own page the size of `device`.
@@ -573,9 +575,12 @@ export const BrowserActionBody = z.object({
   device: BrowserDevice.optional(),
   url: z.string().optional(),
   tabId: z.string().optional(),
-  /** A click's or an inspected element's place, in pixels of the screenshot. */
+  /** The place of a click, a scroll or an inspected element, in pixels of the screenshot. */
   x: z.number().optional(),
   y: z.number().optional(),
+  /** How far to scroll, in pixels of the screenshot. */
+  dx: z.number().optional(),
+  dy: z.number().optional(),
   /** With `inspect`: this many larger elements around the one at that place. */
   up: z.number().int().min(0).max(BROWSER_PICK_UP_MAX).optional(),
   button: z.enum(['left', 'right']).optional(),

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { BROWSER_CHECK_TITLE, type StartCheck, type TestAccount } from '@emberline/protocol';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
@@ -204,6 +204,33 @@ describe('New task', () => {
     expect(sent[0]?.body).toMatchObject({ prompt: '', attachments: [{ name: 'mock.png' }] });
   });
 
+  it('pastes the words of a document, not the picture that is copied with them', async () => {
+    await open();
+    const paste = (types: string[]) => {
+      const file = new File(['x'], 'image.png', { type: 'image/png' });
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.assign(event, { clipboardData: { types, files: [file], items: [{ kind: 'file' }] } });
+      act(() => void box().dispatchEvent(event));
+      return event.defaultPrevented;
+    };
+    expect(paste(['text/plain', 'text/html', 'Files'])).toBe(false);
+    expect(document.body.textContent).not.toContain('image.png');
+    expect(paste(['Files'])).toBe(true);
+    expect(document.body.textContent).toContain('image.png');
+  });
+
+  it('takes no more words while it is sent', async () => {
+    let done = () => {};
+    answer = () => new Promise((resolve) => (done = () => resolve({ ticket, run, startError: null })));
+    await open();
+    await typeInto(box(), 'Add a dark theme');
+    await click(getButton('Start'));
+    expect(box().readOnly).toBe(true);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    done();
+    await waitFor(() => expect(onStarted).toHaveBeenCalled());
+  });
+
   it('keeps what was typed until it is started, also after a refusal', async () => {
     answer = () => {
       throw new ApiRequestError(409, 'headless_needs_auto', 'This agent needs Autonomous.');
@@ -259,6 +286,15 @@ describe('New task', () => {
     expect(asked).toHaveBeenCalledTimes(1);
     expect(asked.mock.calls[0]![0]).toContain('"Waits in Beta"');
     expect(box().value).toBe('Waits in Beta');
+    // Files stay with the text they were attached to.
+    await pickFiles(document.querySelector<HTMLInputElement>('input[type="file"]')!, [
+      new File(['b'], 'beta.txt', { type: 'text/plain' }),
+    ]);
+    await pick('Project', 'p1');
+    expect(document.body.textContent).not.toContain('beta.txt');
+    await pick('Project', 'p2');
+    expect(document.body.textContent).toContain('beta.txt');
+    asked.mockClear();
     await second.unmount();
     const third = await open();
     expect(box().value).toBe('An idea for Alpha');

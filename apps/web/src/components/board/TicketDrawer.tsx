@@ -28,6 +28,8 @@ import { Disclosure } from '../ui/Disclosure';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { encodeMaterials, type WizardMaterial } from '../wizard/materials';
 import '../composer/composer.css';
+import { columnLabel } from '../../boardColumns';
+import { dropIntoInProgress } from '../../ticketDeps';
 import type { DrawerCtx } from './boardMeta';
 import { DrawerDetailsSection } from './DrawerDetailsSection';
 import { DrawerStartSection } from './DrawerStartSection';
@@ -226,6 +228,19 @@ export function TicketDrawer({
     },
   ];
 
+  const startsAgent = ticket.status !== 'in_progress' && dropIntoInProgress(ticket, live) === 'start';
+  const merges = ticket.status !== 'done' && Boolean(run?.branch);
+  /** What an agent starts on, and what is merged, is what stands here. Done closes the task. */
+  const moveTo = (status: TicketStatus) => {
+    if (status === ticket.status) return;
+    if (!dirty || !(status === 'done' || (status === 'in_progress' && startsAgent))) return onMove(status);
+    if (!title.trim()) return setError(t('The task needs a title.'));
+    void act('save', async () => {
+      await saveTyped();
+      onMove(status);
+    });
+  };
+
   const ctx: DrawerCtx = {
     ticket,
     allTickets,
@@ -258,10 +273,13 @@ export function TicketDrawer({
     setBusyAction: setBusy,
     save,
     onChanged,
-    // Done closes the task.
-    onMove: (status) => {
-      if (status !== 'done' || mayLoseFiles()) onMove(status);
-    },
+    onMove: moveTo,
+    moveNote: [
+      startsAgent && t('Choosing {column} starts an agent.', { column: columnLabel('in_progress') }),
+      merges && t('Choosing {column} merges its work.', { column: columnLabel('done') }),
+    ]
+      .filter(Boolean)
+      .join(' '),
   };
 
   return (
@@ -272,6 +290,15 @@ export function TicketDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-key"
+        onClickCapture={(e) => {
+          // A link leaves the task as closing it does, unless it opens in another tab.
+          const link = (e.target as Element).closest('a[href]');
+          if (!link || e.ctrlKey || e.metaKey || e.shiftKey || link.getAttribute('target') === '_blank')
+            return;
+          if (mayLoseFiles()) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="drawer-head">

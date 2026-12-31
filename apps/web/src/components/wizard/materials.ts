@@ -70,6 +70,10 @@ export const droppedFiles = (data: Pick<DataTransfer, 'files' | 'items'>): Mater
   }));
 };
 
+/** The files to attach of what is pasted; none when it is text, which office programs copy with a picture of it. */
+export const pastedFiles = (data: Pick<DataTransfer, 'files' | 'items' | 'types'>): MaterialCandidate[] =>
+  data.types.includes('text/plain') ? [] : droppedFiles(data);
+
 /** The files that fit, in order, and a plain sentence for each one that does not. */
 export function addMaterials(
   current: readonly WizardMaterial[],

@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.11.0';
+export const BROWSER_DAEMON_VERSION = '1.12.0';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -1050,6 +1050,19 @@ async function pressWithModifiers(call, press) {
   for (const m of held.reverse()) await modifier('keyUp', m, (bits &= ~m.bit));
 }
 
+/** Turns the wheel at a place. Everything comes in the pixels of the screenshot. */
+async function scrollAt(call, { x, y, dx, dy }) {
+  const view = await viewportOf(call);
+  const inside = (v, max) => Math.max(0, Math.min(max - 1, (Number(v) || 0) / view.ratio));
+  await call('Input.dispatchMouseEvent', {
+    type: 'mouseWheel',
+    x: inside(x, view.width),
+    y: inside(y, view.height),
+    deltaX: (Number(dx) || 0) / view.ratio,
+    deltaY: (Number(dy) || 0) / view.ratio,
+  });
+}
+
 async function clickAt(call, x, y, button = 'left') {
   await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
   await call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button, clickCount: 1 });
@@ -1509,7 +1522,7 @@ async function handleAction(body, q) {
     return captureState(q);
   }
 
-  if (action === 'click' || action === 'type' || action === 'key') {
+  if (action === 'click' || action === 'type' || action === 'key' || action === 'scroll') {
     ownInputUntil.set(tab.id, Date.now() + 1000);
     pointerByTab.delete(tab.id);
   }
@@ -1535,6 +1548,9 @@ async function handleAction(body, q) {
       const inside = (v, max) => Math.max(0, Math.min(max - 1, (Number(v) || 0) / view.ratio));
       await clickAt(call, inside(body.x, view.width), inside(body.y, view.height), body.button === 'right' ? 'right' : 'left');
       await new Promise((r) => setTimeout(r, 180));
+    } else if (action === 'scroll') {
+      await scrollAt(call, body);
+      await new Promise((r) => setTimeout(r, 120));
     } else if (action === 'type') {
       const text = String(body.text ?? '');
       if (text) {

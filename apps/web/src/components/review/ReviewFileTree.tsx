@@ -147,6 +147,12 @@ export function ReviewFileTree({
     [rows, windowSlice.startIndex, windowSlice.endIndex],
   );
 
+  // Tab always leads to one row that is there: where the arrows went, else the open file, else the first in view.
+  const inSlice = (index: number) => index >= windowSlice.startIndex && index < windowSlice.endIndex;
+  const focusedIndex = focusedRowKey ? rows.findIndex((r) => r.key === focusedRowKey) : -1;
+  const firstInView = isVirtualised ? Math.min(Math.ceil(scrollTop / ROW_HEIGHT_PX), rows.length - 1) : 0;
+  const tabStop = [focusedIndex, selectedRowIndex].find(inSlice) ?? firstInView;
+
   const toggleDir = (dirPath: string) => {
     setCollapsedDirs((prev) => {
       const next = new Set(prev);
@@ -254,13 +260,12 @@ export function ReviewFileTree({
               const indentPx = 8 + row.depth * 14;
 
               if (row.kind === 'dir') {
-                const isTabStop = focusedRowKey === row.key || (!selectedFile && absoluteIdx === 0);
                 return (
                   <div
                     key={row.key}
                     data-tree-key={row.key}
                     role="treeitem"
-                    tabIndex={isTabStop ? 0 : -1}
+                    tabIndex={absoluteIdx === tabStop ? 0 : -1}
                     aria-expanded={!row.collapsed}
                     aria-level={row.ariaLevel}
                     aria-posinset={row.posInSet}
@@ -295,14 +300,17 @@ export function ReviewFileTree({
                   data-file-path={row.path}
                   data-focused={kbdFocused ? 'true' : undefined}
                   role="treeitem"
-                  tabIndex={active || (!selectedFile && absoluteIdx === 0) ? 0 : -1}
+                  tabIndex={absoluteIdx === tabStop ? 0 : -1}
                   aria-selected={active}
                   aria-level={row.ariaLevel}
                   aria-posinset={row.posInSet}
                   aria-setsize={row.setSize}
                   className="files-file"
                   style={{ paddingLeft: `${indentPx}px`, height: `${ROW_HEIGHT_PX}px` }}
-                  onClick={() => onSelectFile(row.path, false)}
+                  onClick={() => {
+                    setFocusedRowKey(null);
+                    onSelectFile(row.path, false);
+                  }}
                   onKeyDown={(e) => handleRowKeyDown(e, row, absoluteIdx)}
                 >
                   <label className="files-viewed" onClick={(e) => e.stopPropagation()}>

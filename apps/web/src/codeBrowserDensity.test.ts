@@ -438,6 +438,7 @@ describe('LiveBrowserStudio clicks and the QA check', () => {
       el.textContent?.includes('Run QA check'),
     )!;
     await click(qa);
+    expect(actions.at(-1)).toMatchObject({ action: 'navigate' });
     await waitFor(() => expect(preset?.persona).toBe('qa'));
     await act(async () => preset!.onStarted!(testRun('r7')));
     await waitFor(() => expect(container.textContent).toContain('Not in the browser yet'));

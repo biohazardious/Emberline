@@ -97,11 +97,13 @@ export function CodeExplorerTree({
   uploading: boolean;
   uploadTargetDir: string;
   onUploadTargetDirChange: (next: string) => void;
-  onUploadFiles: (files: FileList | File[]) => Promise<void>;
+  /** Into the target folder, unless another one is named. */
+  onUploadFiles: (files: FileList | File[], folder?: string) => Promise<void>;
   onCreate: (kind: 'file' | 'directory', relPath: string) => Promise<boolean>;
 }) {
   const [showUploadBox, setShowUploadBox] = useState(false);
-  const [dragOverTree, setDragOverTree] = useState(false);
+  /** The folder that files dragged over the list would go to. */
+  const [dropDir, setDropDir] = useState<string | null>(null);
   const [creating, setCreating] = useState<'file' | 'directory' | null>(null);
   const [newPath, setNewPath] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -263,28 +265,46 @@ export function CodeExplorerTree({
     ];
   };
 
-  const triggerUpload = async (files: FileList | File[]) => {
-    await onUploadFiles(files);
+  /** A folder's row stands for the folder, a file's for the one it is in, and the rest for the project. */
+  const dropDirAt = (target: EventTarget): string => {
+    if (!(target instanceof Element)) return '';
+    if (target.closest('.code-tree-upload-box')) return uploadTargetDir;
+    const path = target.closest<HTMLElement>('.code-tree-row')?.dataset.path;
+    const entry = visibleEntries.find((each) => each.path === path);
+    if (!entry) return '';
+    return entry.kind === 'directory' ? entry.path : folderOf(entry.path);
+  };
+
+  const triggerUpload = async (files: FileList | File[], folder?: string) => {
+    await onUploadFiles(files, folder);
     setShowUploadBox(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   return (
     <aside
-      className={`panel code-tree-panel${dragOverTree ? ' code-tree-panel-drag' : ''}`}
+      className={`panel code-tree-panel${dropDir !== null ? ' code-tree-panel-drag' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
-        setDragOverTree(true);
+        setDropDir(dropDirAt(e.target));
       }}
-      onDragLeave={() => setDragOverTree(false)}
+      onDragLeave={(e) => {
+        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
+          setDropDir(null);
+      }}
       onDrop={(e) => {
         e.preventDefault();
-        setDragOverTree(false);
+        setDropDir(null);
         if (e.dataTransfer.files?.length) {
-          void triggerUpload(e.dataTransfer.files);
+          void triggerUpload(e.dataTransfer.files, dropDirAt(e.target));
         }
       }}
     >
+      {dropDir !== null && (
+        <p className="code-tree-drop-note" role="status">
+          {t('Drop to add to: {folder}', { folder: dropDir || t('Project root') })}
+        </p>
+      )}
       <input
         ref={fileInputRef}
         type="file"
@@ -476,7 +496,9 @@ export function CodeExplorerTree({
             <div
               key={entry.path}
               className={`code-tree-row${isSelected ? ' code-tree-row-selected' : ''}`}
+              data-path={entry.path}
               data-dir={isDir || undefined}
+              data-drop={(isDir && dropDir === entry.path) || undefined}
               data-picked={isPicked || undefined}
               style={{ paddingLeft: `${6 + (filterText.trim() ? 0 : depth) * 12}px` }}
               onClick={(e) => press(e, entry)}

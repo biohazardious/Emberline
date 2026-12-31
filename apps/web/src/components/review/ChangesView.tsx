@@ -18,6 +18,7 @@ import {
   type ReviewTreeFilterMode,
 } from '../../reviewTree';
 import { toastInfo } from '../../toast';
+import { ViewErrorBanner } from '../ErrorBoundary';
 import type { RunMerge } from '../run/useRunMerge';
 import { Disclosure } from '../ui/Disclosure';
 import { ColumnResizer } from '../ui/ColumnResizer';
@@ -384,6 +385,13 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           {error}
         </p>
       )}
+      {diff.summaryError && (
+        <ViewErrorBanner
+          label={t('Could not load the changed files')}
+          error={diff.summaryError}
+          onRetry={refresh}
+        />
+      )}
       {offDiff.length > 0 && (
         <section className="off-diff" aria-labelledby="off-diff-title">
           <h3 id="off-diff-title">{t('Comments on files that are no longer changed')}</h3>
@@ -395,7 +403,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
           ))}
         </section>
       )}
-      {removed && state !== 'merged' ? (
+      {diff.summaryError && !diff.summary ? null : removed && state !== 'merged' ? (
         <p className="changes-none muted">
           {t('The files of this run were removed, so its changes cannot be shown.')}
         </p>

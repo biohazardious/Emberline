@@ -66,7 +66,29 @@
 }
 
 .code-tree-panel-drag {
-  border: 2px dashed var(--ember-1);
+  position: relative;
+  outline: 2px dashed var(--ember-1);
+  outline-offset: -2px;
+}
+
+/* Over the list: rows that moved under the pointer would be other ones to drop on. */
+.code-tree-drop-note {
+  position: absolute;
+  inset: auto 8px 8px;
+  z-index: 2;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--ember-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.code-tree-row[data-drop] {
+  outline: 2px solid var(--ember-1);
+  outline-offset: -2px;
 }
 
 .code-tree-file-input {

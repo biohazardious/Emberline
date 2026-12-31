@@ -276,6 +276,37 @@
   user-select: none;
 }
 
+/* Clicked: swipes on it scroll the page it shows. */
+.live-browser-canvas-img:focus {
+  outline: 2px solid var(--ember-1);
+  outline-offset: -2px;
+  touch-action: none;
+}
+
+.live-browser-input-note {
+  margin: 0;
+  padding: 6px 12px 0;
+}
+
+/* Over the picture, which stays where it is. */
+.live-browser-still {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
 .live-browser-shell-fullscreen .live-browser-frame,
 .live-browser-shell-fullscreen .live-browser-canvas-img {
   max-height: calc(100vh - 210px);

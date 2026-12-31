@@ -21,13 +21,13 @@ import { sortedLabels } from '../../taskFilter';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
 import { Modal } from '../ui/Modal';
-import { MoreMenu } from '../ui/MoreMenu';
 import { MaterialList } from '../wizard/MaterialList';
 import {
   droppedFiles,
   encodeMaterials,
   type MaterialCandidate,
   materialsErrorMessage,
+  pastedFiles,
   type WizardMaterial,
 } from '../wizard/materials';
 import { AttachFiles } from './AttachFiles';
@@ -35,6 +35,7 @@ import { agentName, StartNotice, useStartCheck } from './StartNotice';
 import { OwnTemplates } from './OwnTemplates';
 import { type TaskChoices, TaskOptions } from './TaskOptions';
 import { nextNight, startMoment, StartTimeField } from '../StartTime';
+import { TemplateMenu } from './TemplateMenu';
 import { TestAccountField } from './TestAccountField';
 import './composer.css';
 import { Select } from '../ui/Select';
@@ -73,6 +74,8 @@ export function NewTask({
   const [text, setTextState] = useState(preset.text ?? kept?.text ?? '');
   const [files, setFiles] = useState<WizardMaterial[]>(() => addAnswerFiles([], preset.files ?? []).added);
   const [given] = useState(files);
+  /** Files of the drafts that were left for another project's. */
+  const [parked, setParked] = useState<ReadonlyMap<string, WizardMaterial[]>>(new Map());
   const [problems, setProblems] = useState<AnswerProblem[]>([]);
   const [choices, setChoices] = useState<TaskChoices>({
     agent: undefined,
@@ -131,9 +134,11 @@ export function NewTask({
     if (!drafted || value === place) return goTo();
     const draft = loadTaskDraft(value);
     const waiting = draft.text.trim();
+    const typed = Boolean(text.trim()) || files.length > 0;
     const replaces =
       !waiting ||
       waiting === text.trim() ||
+      !typed ||
       window.confirm(
         t('{name} has an unfinished task of its own: "{text}". Replace it with what you typed here?', {
           name: groups.find((g) => g.id === group)?.name ?? projects.find((p) => p.id === value)?.name ?? '',
@@ -141,14 +146,26 @@ export function NewTask({
         }),
       );
     goTo();
-    // Not replaced: each text stays with its own project, and the box shows the one of the new place.
-    if (text.trim() && replaces) {
+    // Not replaced: each text stays with its own project, files too, and the box shows those of the new place.
+    const theirs = parked.get(value) ?? [];
+    if (typed && replaces) {
       saveTaskDraft(place, null);
       saveTaskDraft(value, { text, permissionMode: choices.permissionMode });
+      setParked(new Map(parked).set(value, []));
+      if (!waiting) setFiles([...files, ...theirs]);
       return;
     }
+    setParked(new Map(parked).set(place, files).set(value, []));
+    setFiles(theirs);
+    setProblems([]);
     setTextState(draft.text);
     if (draft.text) setChoices((c) => ({ ...c, permissionMode: draft.permissionMode }));
+  };
+  const applyTemplate = (template: TaskTemplate) => {
+    const next = text.trim() ? `${text.trimEnd()}\n\n${template.promptTemplate}` : template.promptTemplate;
+    setTextState(next);
+    setChoices((c) => withTemplate(c, template));
+    if (drafted) saveTaskDraft(place, { text: next, permissionMode: template.permissionMode });
   };
   const addFiles = (candidates: readonly MaterialCandidate[]) => {
     const { added, problems: refused } = addAnswerFiles(files, candidates);
@@ -159,7 +176,8 @@ export function NewTask({
   /** Files, and changes to a prepared text, are kept nowhere: closing asks first. Whether it closed. */
   const leave = (): boolean => {
     const loses =
-      files.some((file) => !given.includes(file)) || (!drafted && text.trim() && text !== preset.text);
+      [...files, ...[...parked.values()].flat()].some((file) => !given.includes(file)) ||
+      (!drafted && text.trim() && text !== preset.text);
     if (
       loses &&
       !window.confirm(t('Close without saving? The files you attached and your changes are lost.'))
@@ -253,6 +271,7 @@ export function NewTask({
               id="task-project"
               className="input"
               value={group ? `${GROUP}${group.id}` : project.id}
+              disabled={Boolean(busy)}
               onChange={moveTo}
             >
               {projects.map((p) => (
@@ -291,11 +310,14 @@ export function NewTask({
               : t('What should be done? The first line becomes the title.')
           }
           value={text}
+          // What is typed while it is sent would be lost with the box.
+          readOnly={Boolean(busy)}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => {
-            if (e.clipboardData.files.length === 0) return;
+            const pasted = pastedFiles(e.clipboardData);
+            if (pasted.length === 0) return;
             e.preventDefault();
-            addFiles(droppedFiles(e.clipboardData));
+            if (!busy) addFiles(pasted);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
@@ -307,34 +329,11 @@ export function NewTask({
         <div className="composer-row">
           <AttachFiles disabled={Boolean(busy)} onFiles={addFiles} />
           {templates.data && (
-            <MoreMenu
-              label={t('Templates')}
-              ariaLabel={t('Task templates')}
-              align="left"
-              items={[
-                ...templates.data.map((template) => ({
-                  id: template.id,
-                  label: template.label,
-                  description: template.own
-                    ? t('Yours, {persona}', { persona: personaMeta(template.persona).label })
-                    : personaMeta(template.persona).label,
-                  onSelect: () => {
-                    const next = text.trim()
-                      ? `${text.trimEnd()}\n\n${template.promptTemplate}`
-                      : template.promptTemplate;
-                    setTextState(next);
-                    setChoices((c) => withTemplate(c, template));
-                    if (drafted)
-                      saveTaskDraft(place, { text: next, permissionMode: template.permissionMode });
-                  },
-                })),
-                {
-                  id: 'own-templates',
-                  label: t('My templates…'),
-                  description: t('Save this task as a template, rename or delete one'),
-                  onSelect: () => setManaging(true),
-                },
-              ]}
+            <TemplateMenu
+              templates={templates.data}
+              disabled={Boolean(busy)}
+              onUse={applyTemplate}
+              onManage={() => setManaging(true)}
             />
           )}
         </div>

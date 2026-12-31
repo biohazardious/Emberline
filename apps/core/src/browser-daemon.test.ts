@@ -238,7 +238,21 @@ describe('browser daemon keys', () => {
   });
 
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.11.0');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.12.0');
+  });
+
+  it("turns the wheel in the page's own pixels, inside the page", async () => {
+    const source = /async function scrollAt\([\s\S]*?\n\}/.exec(BROWSER_DAEMON_SCRIPT)?.[0];
+    const scrollAt = new Function('viewportOf', `${source}\nreturn scrollAt;`)(async () => ({
+      width: 640,
+      height: 360,
+      ratio: 2,
+    })) as (call: (method: string, event: object) => Promise<void>, body: object) => Promise<void>;
+    const sent: unknown[] = [];
+    await scrollAt(async (method, event) => void sent.push([method, event]), { x: 200, y: 9000, dy: 100 });
+    expect(sent).toEqual([
+      ['Input.dispatchMouseEvent', { type: 'mouseWheel', x: 100, y: 359, deltaX: 0, deltaY: 50 }],
+    ]);
   });
 });
 

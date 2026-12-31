@@ -95,4 +95,6 @@ export interface DrawerCtx {
   save: () => Promise<void>;
   onChanged: (ticket: Ticket) => void;
   onMove: (status: TicketStatus) => void;
+  /** What moving it to another column sets off, if anything. */
+  moveNote: string;
 }

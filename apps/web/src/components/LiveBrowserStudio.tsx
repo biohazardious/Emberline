@@ -38,16 +38,23 @@ import {
 import { useApi } from '../hooks/useApi';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { useNewTask } from '../newTask';
+import { timeAgo } from '../time';
 import { runPath } from '../projectPaths';
 import { LiveBrowserSidePanel } from './liveBrowser/LiveBrowserSidePanel';
 import { LiveBrowserToolbar } from './liveBrowser/LiveBrowserToolbar';
 import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
 import { type PointedElement, PointPanel } from './liveBrowser/PointPanel';
 import { QaCheckNote, useQaCheck } from './liveBrowser/QaCheckNote';
+import type { PageScroll } from './liveBrowser/usePageInput';
 import { previewApiPath } from './PreviewAndBuildView';
 import { needsValue } from './PreviewPageBar';
 import './liveBrowser/live-browser.css';
 import { language, t } from '../i18n';
+
+/** One picture that did not come is soon made up for; after two the picture is called old. */
+const LOST_AFTER = 2;
+/** A picture on its way for this long counts as one that did not come. */
+const SLOW_MS = 10_000;
 
 export function LiveBrowserStudio({
   project,
@@ -90,6 +97,12 @@ export function LiveBrowserStudio({
 
   /** The target whose picture is on its way. */
   const inFlightRef = useRef<string | null>(null);
+  const askedAt = useRef(0);
+  /** Pictures in a row that did not come, and when the last one did. */
+  const [missed, setMissed] = useState(0);
+  const pictureAt = useRef(0);
+  const waitingScroll = useRef<PageScroll | null>(null);
+  const sendingScroll = useRef(false);
   const waitingKeys = useRef<BrowserKeyPress[]>([]);
   const sendingKeys = useRef(false);
   const prevErrorCountRef = useRef(0);
@@ -104,6 +117,7 @@ export function LiveBrowserStudio({
     async (silent = false) => {
       if (inFlightRef.current === targetId) return;
       inFlightRef.current = targetId;
+      askedAt.current = Date.now();
       if (!silent) setLoading(true);
       try {
         const res = await api<BrowserViewportSnapshot>(
@@ -112,6 +126,8 @@ export function LiveBrowserStudio({
         // Another target was chosen meanwhile.
         if (targetRef.current !== targetId) return;
         setSnap(res);
+        setMissed(0);
+        pictureAt.current = Date.now();
         setBanner((b) => bannerAfterSnapshot(b, res));
         if (!editingRef.current && res.targetUrl) {
           setUrlInput(res.targetUrl);
@@ -123,7 +139,9 @@ export function LiveBrowserStudio({
         }
         prevErrorCountRef.current = nextErrCount;
       } catch (err) {
-        if (!silent && targetRef.current === targetId) setBanner({ kind: 'err', text: errorMessage(err) });
+        if (targetRef.current !== targetId) return;
+        setMissed((n) => n + 1);
+        if (!silent) setBanner({ kind: 'err', text: errorMessage(err) });
       } finally {
         if (inFlightRef.current === targetId) inFlightRef.current = null;
         if (!silent) setLoading(false);
@@ -145,13 +163,19 @@ export function LiveBrowserStudio({
     if (!liveFollow) return;
     const intervalMs = snap?.agentActive || snap?.playtestActive ? 750 : 1_400;
     const timer = setInterval(() => {
-      if (!document.hidden) void fetchSnapshot(true);
+      if (document.hidden) return;
+      if (inFlightRef.current && Date.now() - askedAt.current > SLOW_MS) setMissed((n) => n + 1);
+      void fetchSnapshot(true);
     }, intervalMs);
     return () => clearInterval(timer);
   }, [liveFollow, snap?.agentActive, snap?.playtestActive, fetchSnapshot]);
 
-  const sendAction = async (body: BrowserActionBody): Promise<BrowserViewportSnapshot | null> => {
-    setActing(true);
+  /** `quiet` for typing and scrolling, which would otherwise turn every button off and on. */
+  const sendAction = async (
+    body: BrowserActionBody,
+    { quiet = false } = {},
+  ): Promise<BrowserViewportSnapshot | null> => {
+    if (!quiet) setActing(true);
     // Anything else leads to another picture than the one the element was chosen on.
     if (body.action !== 'inspect') setPointed(null);
     try {
@@ -160,6 +184,8 @@ export function LiveBrowserStudio({
         targetId,
       });
       setSnap(res);
+      setMissed(0);
+      pictureAt.current = Date.now();
       if (res.targetUrl) {
         setUrlInput(res.targetUrl);
         setEditingUrl(false);
@@ -171,7 +197,7 @@ export function LiveBrowserStudio({
       setBanner({ kind: 'err', text: errorMessage(err) });
       return null;
     } finally {
-      setActing(false);
+      if (!quiet) setActing(false);
     }
   };
 
@@ -337,16 +363,44 @@ export function LiveBrowserStudio({
     if (sendingKeys.current) return;
     sendingKeys.current = true;
     while (waitingKeys.current.length > 0) {
-      const sent = await sendAction({ action: 'key', keys: waitingKeys.current.splice(0, 50) });
+      const keys = waitingKeys.current.splice(0, 50);
+      const sent = await sendAction({ action: 'key', keys }, { quiet: true });
       if (!sent) waitingKeys.current = [];
     }
     sendingKeys.current = false;
   };
 
+  // The wheel turns faster than the browser answers too: what was turned meanwhile goes as one.
+  const handleScroll = async (scroll: PageScroll) => {
+    const waiting = waitingScroll.current;
+    waitingScroll.current = {
+      ...scroll,
+      dx: scroll.dx + (waiting?.dx ?? 0),
+      dy: scroll.dy + (waiting?.dy ?? 0),
+    };
+    if (sendingScroll.current) return;
+    sendingScroll.current = true;
+    while (waitingScroll.current) {
+      const next: PageScroll = waitingScroll.current;
+      waitingScroll.current = null;
+      if (!(await sendAction({ action: 'scroll', ...next }, { quiet: true }))) waitingScroll.current = null;
+    }
+    sendingScroll.current = false;
+  };
+
   // The agent's check is watched here, so the browser is on the app's page before it starts.
   const handleRunQaBrowserCheck = async () => {
-    const url = await targetBrowserUrl().catch(() => null);
-    if (url) await sendAction({ action: 'navigate', url }).catch(() => null);
+    setActing(true);
+    setBanner({ kind: 'info', text: t('Preparing the QA check…') });
+    try {
+      const url = await targetBrowserUrl();
+      if (url) await sendAction({ action: 'navigate', url });
+    } catch (err) {
+      // The agent can open the app itself, so the check is offered all the same.
+      setBanner({ kind: 'err', text: errorMessage(err) });
+    } finally {
+      setActing(false);
+    }
     setLiveFollow(true);
     setSideTab('activity');
     setPanelOpen(true);
@@ -387,6 +441,34 @@ export function LiveBrowserStudio({
       setPanelOpen(true);
     }
   };
+
+  const lost = missed >= LOST_AFTER;
+  const still = lost ? (
+    <div className="live-browser-still" role="status">
+      <span>
+        {snap
+          ? t('Connection lost. This picture is from {ago}.', {
+              ago: timeAgo(new Date(pictureAt.current).toISOString()),
+            })
+          : t('Connection lost.')}
+      </span>
+      <button
+        type="button"
+        className="btn btn-sm"
+        disabled={loading}
+        onClick={() => void fetchSnapshot(false)}
+      >
+        {t('Try again')}
+      </button>
+    </div>
+  ) : !liveFollow ? (
+    <div className="live-browser-still" role="status">
+      <span>{t('Paused')}</span>
+      <button type="button" className="btn btn-sm" onClick={() => setLiveFollow(true)}>
+        {t('Resume')}
+      </button>
+    </div>
+  ) : null;
 
   return (
     <div
@@ -501,6 +583,9 @@ export function LiveBrowserStudio({
           }
           onTypeSubmit={(e, submitKey) => void handleTypeSubmit(e, submitKey)}
           onPressKey={(press) => void handlePressKey(press)}
+          onPasteText={(text) => void sendAction({ action: 'type', text }, { quiet: true })}
+          onScroll={(scroll) => void handleScroll(scroll)}
+          notice={still}
         />
 
         {panelOpen && (

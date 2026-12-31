@@ -39,7 +39,7 @@ import { settingsPath } from '../settings/sections';
 import { MoreMenu } from '../ui/MoreMenu';
 import { Select } from '../ui/Select';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
-import { droppedFiles } from '../wizard/materials';
+import { droppedFiles, pastedFiles } from '../wizard/materials';
 import { MaterialList } from '../wizard/MaterialList';
 import { ChatSearch } from './ChatSearch';
 import { fetchFile, FileChips, fileUrl, useFileViewer } from './FileChips';
@@ -841,10 +841,10 @@ function Chat({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onPaste={(e) => {
-              // Copied from a document there is a picture of the words beside the words.
-              if (e.clipboardData.files.length === 0 || e.clipboardData.types.includes('text/plain')) return;
+              const pasted = pastedFiles(e.clipboardData);
+              if (pasted.length === 0) return;
               e.preventDefault();
-              files.add(droppedFiles(e.clipboardData));
+              files.add(pasted);
             }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' || e.shiftKey || touch || e.nativeEvent.isComposing) return;

@@ -360,10 +360,9 @@ describe('what was typed in a task', () => {
     expect(sent[0]!.attachments).toEqual([expect.objectContaining({ name: 'a.txt' })]);
   });
 
-  it('asks before a move to Done loses attached files', async () => {
+  it('saves what is typed and attached before a move to Done or one that starts an agent', async () => {
     onMove.mockClear();
-    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await renderDom(drawer('review'));
+    await renderDom(drawer('review', finished));
     const column = [...document.querySelectorAll('.drawer label')].find((l) =>
       l.textContent?.startsWith('Column'),
     )!;
@@ -371,14 +370,32 @@ describe('what was typed in a task', () => {
     await pickFiles(document.querySelector<HTMLInputElement>('.drawer input[type="file"]')!, [
       new File(['a'], 'a.txt', { type: 'text/plain' }),
     ]);
+    expect(document.querySelector('#drawer-status-note')!.textContent).toMatch(/In progress starts an agent/);
     await move('ready');
-    expect(asked).not.toHaveBeenCalled();
+    expect(saved).toEqual([]);
     await move('done');
+    await waitFor(() => expect(onMove.mock.calls).toEqual([['ready'], ['done']]));
+    expect(saved).toEqual([expect.objectContaining({ attachments: [expect.anything()] })]);
+    await typeInto(document.querySelector<HTMLTextAreaElement>('.drawer textarea')!, 'Do it well');
+    await move('in_progress');
+    await waitFor(() => expect(onMove).toHaveBeenCalledTimes(3));
+    expect(saved[1]).toMatchObject({ body: 'Do it well' });
+  });
+
+  it('asks before a link loses attached files', async () => {
+    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await renderDom(drawer('review', finished));
+    const before = window.location.pathname;
+    await pickFiles(document.querySelector<HTMLInputElement>('.drawer input[type="file"]')!, [
+      new File(['a'], 'a.txt', { type: 'text/plain' }),
+    ]);
+    await click(document.querySelector('#drawer-run')!);
     expect(asked).toHaveBeenCalledTimes(1);
-    expect(onMove.mock.calls).toEqual([['ready']]);
+    expect(window.location.pathname).toBe(before);
     asked.mockReturnValue(true);
-    await move('done');
-    expect(onMove.mock.calls).toEqual([['ready'], ['done']]);
+    await click(document.querySelector('#drawer-run')!);
+    expect(window.location.pathname).not.toBe(before);
+    window.history.replaceState(null, '', before);
     asked.mockRestore();
   });
 

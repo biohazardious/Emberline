@@ -137,8 +137,12 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           ),
         );
       } catch (err) {
-        setError(errorMessage(err));
-        setTabs((prev) => prev.filter((t) => t.path !== relPath));
+        // It stays open and says why, with a way to try again.
+        setTabs((prev) =>
+          prev.map((t) =>
+            t.path === relPath ? { ...t, loading: false, unloaded: false, error: errorMessage(err) } : t,
+          ),
+        );
       }
     },
     [loadWorkspaceFile],
@@ -349,10 +353,10 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   );
 
   const handleUploadFiles = useCallback(
-    async (fileItems: FileList | File[]) => {
+    async (fileItems: FileList | File[], folder = uploadTargetDir) => {
       const list = Array.from(fileItems);
       if (list.length === 0) return;
-      const cleanPrefix = uploadTargetDir
+      const cleanPrefix = folder
         .trim()
         .replace(/\\/g, '/')
         .replace(/^\/+|\/+$/g, '');

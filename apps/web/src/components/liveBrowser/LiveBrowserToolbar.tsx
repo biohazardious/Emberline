@@ -143,6 +143,7 @@ export function LiveBrowserToolbar({
       label: t('Run QA check'),
       description: t('Start an agent that tests the app, and watch it here'),
       icon: <Bot className="icon" aria-hidden />,
+      disabled: acting,
       onSelect: onRunQaCheck,
     },
     {

@@ -4091,6 +4091,19 @@ const tr: Catalog = {
   'Emberline looks the project over regularly, at the time you choose.':
     'Emberline projeyi seçtiğiniz zamanda düzenli olarak gözden geçirir.',
   'What it looks at by itself': 'Kendiliğinden baktığı konular',
+  'Could not load the changed files': 'Değişen dosyalar yüklenemedi',
+  'Drop to add to: {folder}': 'Bırakınca eklenecek yer: {folder}',
+  'Click the page to type and scroll in it.': 'Yazmak ve kaydırmak için sayfaya tıkla.',
+  'What you type and scroll goes to the page. Tab leaves it.':
+    'Yazdıkların ve kaydırman sayfaya gider. Tab ile çıkılır.',
+  'Preparing the QA check…': 'QA kontrolü hazırlanıyor…',
+  'Connection lost.': 'Bağlantı koptu.',
+  'Connection lost. This picture is from {ago}.': 'Bağlantı koptu. Bu görüntü eski: {ago}.',
+  Paused: 'Duraklatıldı',
+  Resume: 'Sürdür',
+  'Choosing {column} starts an agent.': '{column} seçilince bir ajan başlar.',
+  'Choosing {column} merges its work.': '{column} seçilince yaptığı iş birleştirilir.',
+  'The task needs a title.': 'Görevin bir başlığı olmalı.',
   '{parts}: {by} did this instead of {instead}.': '{parts}: {instead} yerine {by} yaptı.',
   'You get a message only when it finds something new. No agent starts on what it finds. Quick scans use no tokens unless an agent explains them. Reading the project uses tokens each time.':
     'Yalnızca yeni bir şey bulduğunda mesaj alırsınız. Bulduklarını düzeltmeye kendiliğinden başlamaz. Hızlı taramalar, bir ajan açıklamadıkça token harcamaz. Projeyi okumak her seferinde token harcar.',

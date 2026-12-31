@@ -44,6 +44,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
     save,
     onChanged,
     onMove,
+    moveNote,
   } = ctx;
   const persona = personaMeta(run?.persona ?? chosen);
   const [depError, setDepError] = useState<string>();
@@ -179,6 +180,8 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
             id="drawer-status"
             className="input"
             value={ticket.status}
+            disabled={!!busyAction}
+            aria-describedby={moveNote ? 'drawer-status-note' : undefined}
             onChange={(chosen) => onMove(chosen as TicketStatus)}
           >
             {BOARD_COLUMNS.map((c) => (
@@ -205,6 +208,11 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
           </Select>
         </label>
       </div>
+      {moveNote && (
+        <p id="drawer-status-note" className="muted small">
+          {moveNote}
+        </p>
+      )}
 
       <TaskLabels id="drawer-labels" ticket={ticket} tickets={allTickets} onChanged={onChanged} />
 

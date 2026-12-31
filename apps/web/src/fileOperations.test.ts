@@ -64,6 +64,7 @@ let saveFails: boolean;
 /** How the server answers a save that says which version it was made from. */
 let refuses: string | null;
 let uploads: string[];
+let uploadedTo: string[];
 /** Files load only once this is over. */
 let loadsAfter: Promise<void> | null;
 
@@ -87,6 +88,7 @@ beforeEach(() => {
   });
   refuses = null;
   uploads = [];
+  uploadedTo = [];
   loadsAfter = null;
   vi.mocked(api).mockImplementation(
     apiRoutes({
@@ -115,6 +117,7 @@ beforeEach(() => {
         const { files, onConflict } = body as { files: { path: string }[]; onConflict: string };
         uploads.push(onConflict);
         const paths = files.map((file) => file.path);
+        uploadedTo.push(...paths);
         return onConflict === 'ask'
           ? { targetId: 'main', uploadedPaths: [], conflicts: paths }
           : { targetId: 'main', uploadedPaths: paths, conflicts: [] };
@@ -396,6 +399,8 @@ describe('closing files', () => {
   const question = () => document.querySelector<HTMLElement>('#close-dialog');
   const openAll = async () => {
     await open();
+    // The first file opens by itself.
+    await click(labelled('Close .emberline/worktree.yml'));
     for (const path of ['a.md', 'b.md', 'c.md']) {
       await click(row(path));
       await waitFor(() => expect(editor()?.value).toBe(path));
@@ -510,6 +515,37 @@ describe('closing files', () => {
     expect(saved).toEqual([]);
     await click(row('c.md'));
     await waitFor(() => expect(editor()?.value).toBe('c.md'));
+  });
+
+  it('keeps a file open that could not be loaded, and loads it on another try', async () => {
+    let fail = () => {};
+    await open();
+    loadsAfter = new Promise((_, reject) => (fail = () => reject(new Error('The disk is away'))));
+    await click(row('b.md'));
+    fail();
+    await waitFor(() => expect(document.body.textContent).toContain('The disk is away'));
+    expect(tabs()).toContain('b.md');
+    loadsAfter = null;
+    await click(getButton('Retry'));
+    await waitFor(() => expect(editor()?.value).toBe('b.md'));
+  });
+
+  it('adds dropped files to the folder they are dropped on, and names it before', async () => {
+    await open();
+    const drag = async (type: string, on: Element) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { dataTransfer: { files: [new File(['x'], 'x.txt')] } });
+      await act(async () => void on.dispatchEvent(event));
+    };
+    const note = () => document.querySelector('.code-tree-drop-note')?.textContent;
+    await drag('dragover', row('docs'));
+    expect(note()).toBe('Drop to add to: docs');
+    expect(row('docs').dataset.drop).toBe('true');
+    await drag('dragover', row('a.md'));
+    expect(note()).toBe('Drop to add to: Project root');
+    await drag('drop', row('docs'));
+    expect(note()).toBeUndefined();
+    await waitFor(() => expect(uploadedTo).toEqual(['docs/x.txt']));
   });
 
   it('shows the size of small files', async () => {
