@@ -436,6 +436,8 @@ li > .upload-needed {
 .code-copies {
   display: grid;
   gap: 8px;
+  padding: 12px 0;
+  font-size: 0.875rem;
 }
 
 .code-copies ul {

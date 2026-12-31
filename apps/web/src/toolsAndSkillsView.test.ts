@@ -60,7 +60,7 @@ describe('Settings, Tools and skills', () => {
       { path: '/settings?tab=mcp_plugins' },
     );
 
-    await waitFor(() => expect(view.container.textContent).toContain('1 of 5 on'));
+    await waitFor(() => expect(view.container.textContent).toContain('1 of 4 on'));
     expect(view.container.textContent).toContain('Skills');
     expect(view.container.textContent).toContain('4 of 4 on');
 
@@ -71,7 +71,7 @@ describe('Settings, Tools and skills', () => {
     expect(context7Switch.getAttribute('aria-checked')).toBe('false');
     await click(context7Switch);
     expect(context7Switch.getAttribute('aria-checked')).toBe('true');
-    expect(view.container.textContent).toContain('2 of 5 on');
+    expect(view.container.textContent).toContain('2 of 4 on');
 
     // Open Details on Playwright MCP server and edit command, args, env, and persona scope
     const firstDisclosure = view.container.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!;
@@ -107,7 +107,7 @@ describe('Settings, Tools and skills', () => {
     await click(submitServerBtn);
 
     expect(view.container.textContent).toContain('Stripe MCP');
-    expect(view.container.textContent).toContain('3 of 6 on');
+    expect(view.container.textContent).toContain('3 of 5 on');
 
     // A server at an address takes headers instead of variables.
     await click(getButton('Add server', view.container));
@@ -121,7 +121,7 @@ describe('Settings, Tools and skills', () => {
 
     // Open Details on first skill and edit rule text
     const allDisclosures = [...view.container.querySelectorAll<HTMLButtonElement>('.ui-disclosure-trigger')];
-    const firstSkillDisclosure = allDisclosures[7]!;
+    const firstSkillDisclosure = allDisclosures[6]!;
     await click(firstSkillDisclosure);
 
     const ruleTextarea = view.container.querySelector<HTMLTextAreaElement>(
@@ -152,7 +152,7 @@ describe('Settings, Tools and skills', () => {
     const savedServers = savedPatches[0]!.mcpServers as McpServerEntry[];
     const savedSkills = savedPatches[0]!.skillPlugins as SkillPluginEntry[];
 
-    expect(savedServers).toHaveLength(7);
+    expect(savedServers).toHaveLength(6);
     expect(savedServers.find((s) => s.id === 'far')).toMatchObject({
       transport: 'http',
       env: {},
@@ -195,7 +195,7 @@ describe('Settings, Tools and skills', () => {
         createElement(SettingsPage, { theme: 'dark', onChangeTheme: () => undefined }),
         { path: '/settings?tab=mcp_plugins' },
       );
-      await waitFor(() => expect(container.textContent).toContain('of 5 on'));
+      await waitFor(() => expect(container.textContent).toContain('of 4 on'));
       return container;
     };
     const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
@@ -204,11 +204,11 @@ describe('Settings, Tools and skills', () => {
     await cleanup();
     expect(asks()).toBe(true);
     const again = await open();
-    expect(again.textContent).toContain('2 of 5 on');
+    expect(again.textContent).toContain('2 of 4 on');
     await click(getButton('Discard', again));
-    expect(again.textContent).toContain('1 of 5 on');
+    expect(again.textContent).toContain('1 of 4 on');
     expect(asks()).toBe(false);
     await cleanup();
-    expect((await open()).textContent).toContain('1 of 5 on');
+    expect((await open()).textContent).toContain('1 of 4 on');
   });
 });

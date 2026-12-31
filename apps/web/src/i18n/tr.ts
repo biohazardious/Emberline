@@ -2740,7 +2740,7 @@ const tr: Catalog = {
     'Yeni bir proje mi oluşturacağınızı, var olan bir depoyu mu içe aktaracağınızı seçin.',
   'Name the project, pick a preset and describe the product vision.':
     'Projeye ad verin, bir hazır ayar seçin ve ürün vizyonunu anlatın.',
-  'Pick a git repository in the workspaces directory.': 'workspaces dizinindeki bir git deposunu seçin.',
+  'Pick a folder in the workspaces directory.': 'workspaces dizinindeki bir klasörü seçin.',
   'Enter the repository URL and branch to clone.': 'Klonlanacak deponun adresini ve dalını girin.',
   'Inspecting repository files.': 'Depo dosyaları inceleniyor.',
   'Clone the repository and inspect its stack.': 'Depoyu klonlayın ve teknolojisini inceleyin.',

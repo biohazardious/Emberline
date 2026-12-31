@@ -18,7 +18,7 @@ export function stepGuidance(step: StepId, source: WizardSource | null): string 
       return t('Name the project, pick a preset and describe the product vision.');
     case 'repo':
       return source === 'import_folder'
-        ? t('Pick a git repository in the workspaces directory.')
+        ? t('Pick a folder in the workspaces directory.')
         : t('Enter the repository URL and branch to clone.');
     case 'import':
       return source === 'import_folder'
