@@ -8,7 +8,9 @@ strictDepBuilds: true
 
 # A package that a dependency brings in comes from the registry, never from a Git address or a tarball.
 blockExoticSubdeps: true
-# In minutes: a version is taken only three days after its release. A bad one is usually found by then.
-minimumReleaseAge: 4320
+# In minutes: a version is taken only seven days after its release. A bad one is usually found by then.
+# An urgent security fix need not wait: name it under minimumReleaseAgeExclude, as `package@version`, and
+# take the entry out again a week later.
+minimumReleaseAge: 10080
 # A version with weaker proof of who published it than the versions before it is refused.
 trustPolicy: no-downgrade
