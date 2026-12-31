@@ -1,5 +1,12 @@
-import { type AgentPersona, PermissionMode, type Run } from '@emberline/protocol';
+import {
+  type AgentPersona,
+  PermissionMode,
+  type Run,
+  type TaskTemplate,
+  uniqueLabels,
+} from '@emberline/protocol';
 import { createContext, useContext } from 'react';
+import type { TaskChoices } from './components/composer/TaskOptions';
 import type { MaterialCandidate } from './components/wizard/materials';
 
 /** What a page fills in before it opens the New task box. */
@@ -71,3 +78,20 @@ export const inDialog = (): boolean =>
 export const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"], .xterm') !== null);
+
+/** What a template sets beside the text. One of the person's own brings all it was saved with. */
+export function withTemplate(choices: TaskChoices, template: TaskTemplate): TaskChoices {
+  const { persona, permissionMode } = template;
+  return {
+    ...choices,
+    persona,
+    permissionMode,
+    ...(template.own
+      ? {
+          agent: template.agent,
+          model: template.model ?? 'auto',
+          labels: uniqueLabels([...choices.labels, ...(template.labels ?? [])]),
+        }
+      : {}),
+  };
+}

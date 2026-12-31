@@ -5,7 +5,6 @@ import {
   type Project,
   type Run,
   type TaskTemplate,
-  uniqueLabels,
   type TestAccountChoice,
   type Ticket,
 } from '@emberline/protocol';
@@ -17,7 +16,7 @@ import { labelsOf } from '../../boardFilter';
 import { ticketsQuery } from '../../hooks/liveData';
 import { useApi } from '../../hooks/useApi';
 import { useProjectGroups } from '../../hooks/useProjectGroups';
-import { loadTaskDraft, saveTaskDraft, type TaskPreset } from '../../newTask';
+import { loadTaskDraft, saveTaskDraft, type TaskPreset, withTemplate } from '../../newTask';
 import { sortedLabels } from '../../taskFilter';
 import { personaMeta } from '../PersonaBadge';
 import { Disclosure } from '../ui/Disclosure';
@@ -323,22 +322,10 @@ export function NewTask({
                     const next = text.trim()
                       ? `${text.trimEnd()}\n\n${template.promptTemplate}`
                       : template.promptTemplate;
-                    const { persona, permissionMode } = template;
                     setTextState(next);
-                    setChoices((c) => ({
-                      ...c,
-                      persona,
-                      permissionMode,
-                      // One of the person's own brings all it was saved with.
-                      ...(template.own
-                        ? {
-                            agent: template.agent,
-                            model: template.model ?? 'auto',
-                            labels: uniqueLabels([...c.labels, ...(template.labels ?? [])]),
-                          }
-                        : {}),
-                    }));
-                    if (drafted) saveTaskDraft(place, { text: next, permissionMode });
+                    setChoices((c) => withTemplate(c, template));
+                    if (drafted)
+                      saveTaskDraft(place, { text: next, permissionMode: template.permissionMode });
                   },
                 })),
                 {

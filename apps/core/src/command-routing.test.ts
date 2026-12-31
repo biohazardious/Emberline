@@ -727,7 +727,7 @@ describe('deep health reports ops', () => {
       const deep = (
         await t.app.inject({ url: '/api/health/deep', headers: authHeaders(await setupAndLogin(t.app)) })
       ).json();
-      expect(deep.ops).toEqual({ connected: true, protocol: 8, secured: true });
+      expect(deep.ops).toEqual({ connected: true, protocol: 9, secured: true });
       expect(deep.checks.ops).toMatchObject({ ok: true });
     } finally {
       await t.close();

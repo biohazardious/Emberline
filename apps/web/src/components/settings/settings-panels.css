@@ -408,6 +408,9 @@
 .second-step {
   margin-top: 20px;
 }
+.second-step > .form {
+  margin-top: 12px;
+}
 
 /* The page theme does not reach in: scanners need dark squares on a light ground. */
 .qr-code {
