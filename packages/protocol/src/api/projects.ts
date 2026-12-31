@@ -385,6 +385,22 @@ export const WorkspaceFolder = z.object({
 });
 export type WorkspaceFolder = z.infer<typeof WorkspaceFolder>;
 
+/** What the first saved version of a folder without version history would take in. */
+export const FirstVersion = z.object({
+  /** The first of them. */
+  files: z.array(z.string()),
+  fileCount: z.number(),
+  bytes: z.number(),
+  /** Files for keys and passwords, and folders (with a `/`) that have a history of their own. */
+  leftOut: z.array(z.string()),
+  /** Files that go in, although something in them looks like a key. */
+  withKeys: z.array(z.string()),
+  /** Says which files these are, for {@link FirstVersionBody}. */
+  seen: z.string(),
+});
+export type FirstVersion = z.infer<typeof FirstVersion>;
+export const FirstVersionBody = z.object({ seen: z.string().max(100) });
+
 export const WorkspaceFoldersResponse = z.object({ folders: z.array(WorkspaceFolder) });
 export type WorkspaceFoldersResponse = z.infer<typeof WorkspaceFoldersResponse>;
 

@@ -9,7 +9,7 @@ import {
   canVisit,
   choiceHint,
   draftOf,
-  hasImportableFolders,
+  needsFirstVersion,
   ignoredFile,
   initialWizardState,
   isNameConflict,
@@ -800,11 +800,13 @@ describe('credentials never reach the draft', () => {
 });
 
 describe('import helpers', () => {
-  it('offers the folder source only when a folder is a git repository', () => {
+  it('asks for a first version only of a chosen folder without version history', () => {
     const f = (isGitRepo: boolean) => ({ name: 'a', path: '/w/a', isGitRepo, hasRemote: false });
-    expect(hasImportableFolders([])).toBe(false);
-    expect(hasImportableFolders([f(false)])).toBe(false);
-    expect(hasImportableFolders([f(false), f(true)])).toBe(true);
+    const chosen = { ...initialWizardState(), source: 'import_folder' as const, folder: 'a' };
+    expect(needsFirstVersion(chosen, [f(true)])).toBe(false);
+    expect(needsFirstVersion(chosen, [f(false)])).toBe(true);
+    expect(needsFirstVersion({ ...chosen, folder: '' }, [f(false)])).toBe(false);
+    expect(needsFirstVersion({ ...chosen, source: 'blank' }, [f(false)])).toBe(false);
   });
 
   it('puts a 409 on the name field only for a taken name or an existing directory', () => {

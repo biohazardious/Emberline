@@ -1,10 +1,13 @@
 /** Import routes: workspace folders, clone status, detection and adopt. */
 import { tellChanged } from '../changes.js';
 import { createHash } from 'node:crypto';
+import path from 'node:path';
 import {
   type AdoptPreviewResponse,
   AdoptProjectBody,
   type AdoptProjectResponse,
+  type FirstVersion,
+  FirstVersionBody,
   type ImportStatusResponse,
   type Project,
   type ProjectDetectResponse,
@@ -15,10 +18,12 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { markImportCloned, readImportClone, writeProjectSettings } from '../db/project-settings.js';
 import { projects, projectWorktreeConfig } from '../db/schema.js';
-import { notFound } from '../errors.js';
+import { conflict, notFound } from '../errors.js';
 import { commitIdentityFor } from '../factory/commit-identity.js';
 import { detectProject } from '../factory/detect.js';
+import { makeFirstVersion, previewFirstVersion } from '../factory/first-version.js';
 import { mainWorkspaceBranch } from '../factory/merge.js';
+
 import { techStackFromChoices } from '../factory/project-plan.js';
 import {
   assertNotCloning,
@@ -26,6 +31,7 @@ import {
   importStatus,
   listWorkspaceFolders,
   planAdopt,
+  resolveWorkspaceFolder,
 } from '../factory/project-import.js';
 import { redactCapabilityUrls } from '../git-gateway/gateway.js';
 import { finishGatewayClone } from '../git-gateway/remote-git.js';
@@ -54,6 +60,31 @@ export function registerProjectImportRoutes(
       .map((r) => r.path);
     return { folders: await listWorkspaceFolders(config.workspacesDir, paths) };
   });
+
+  /** A folder that may become a project, and is none. */
+  const freeFolder = async (name: string): Promise<string> => {
+    const dir = await resolveWorkspaceFolder(config.workspacesDir, name);
+    const taken = db.select({ path: projects.path }).from(projects).all();
+    if (taken.some((r) => path.resolve(r.path) === path.resolve(dir)))
+      throw conflict(`"${name}" is already a project`);
+    return dir;
+  };
+
+  app.get<{ Params: { folder: string } }>(
+    '/api/workspaces/folders/:folder/first-version',
+    async (request): Promise<FirstVersion> =>
+      previewFirstVersion(config.workspacesDir, await freeFolder(request.params.folder)),
+  );
+
+  app.post<{ Params: { folder: string } }>(
+    '/api/workspaces/folders/:folder/first-version',
+    async (request, reply) => {
+      const { seen } = FirstVersionBody.parse(request.body);
+      const dir = await freeFolder(request.params.folder);
+      await makeFirstVersion(config.workspacesDir, dir, seen, commitIdentityFor(db, null));
+      return reply.code(204).send();
+    },
+  );
 
   /**
    * Without a branch given, a clone checks out the remote's default branch, which may not be the

@@ -2611,8 +2611,8 @@ const tr: Catalog = {
     'HTTPS (git hesabı) ya da SSH ile klonlar, teknolojiyi inceler ve proje dosyaları önerir.',
   'Use a folder in workspaces': 'workspaces içindeki bir klasörü kullan',
   'Register an existing workspace folder.': 'Var olan bir çalışma alanı klasörünü kaydedin.',
-  'Uses the git repository in place without copying or moving files.':
-    'Git deposunu kopyalamadan ve taşımadan yerinde kullanır.',
+  'Uses the folder in place without copying or moving files. A new one can get its version history here.':
+    'Klasörü kopyalamadan ve taşımadan yerinde kullanır. Yeni bir klasör sürüm geçmişini burada alabilir.',
   Blank: 'Boş',
   'Start from a vision only.': 'Yalnızca bir vizyonla başlayın.',
   'Creates project docs and lets the agent propose the technology stack.':
@@ -2628,8 +2628,22 @@ const tr: Catalog = {
     'Yerinde kaydedilir: hiçbir şey kopyalanmaz ya da taşınmaz.',
   'Git repository with a remote': 'Uzak deposu olan git deposu',
   'Local git repository': 'Yerel git deposu',
-  'Not a git repository: run git init and make a first commit to import it':
-    "Git deposu değil: içe aktarmak için git init çalıştırıp ilk commit'i yapın",
+  'No version history yet': 'Henüz sürüm geçmişi yok',
+  'This folder has no version history (Git) yet. Emberline needs one, so that every change can be looked at and undone. Your files stay as they are.':
+    "Bu klasörün henüz sürüm geçmişi (Git) yok. Emberline'ın buna ihtiyacı var; her değişiklik böyle incelenip geri alınabiliyor. Dosyalarınız olduğu gibi kalır.",
+  'Looking at the files…': 'Dosyalara bakılıyor…',
+  '{n} file goes in ({size})': '{n} dosya giriyor ({size})',
+  '{n} files go in ({size})': '{n} dosya giriyor ({size})',
+  '{n} stays out: a file for keys, or a folder with its own history':
+    '{n} tanesi dışarıda kalıyor: anahtar dosyası ya da kendi geçmişi olan klasör',
+  '{n} stay out: files for keys, or folders with their own history':
+    '{n} tanesi dışarıda kalıyor: anahtar dosyaları ya da kendi geçmişi olan klasörler',
+  'These files go in, but something in them looks like a key or a password. Take it out first:':
+    'Bu dosyalar giriyor ama içlerinde anahtara ya da parolaya benzeyen bir şey var. Önce onu çıkarın:',
+  'Look again': 'Yeniden bak',
+  'Version history': 'Sürüm geçmişi',
+  'Save the first version': 'İlk sürümü kaydet',
+  'Save the first version of this folder.': 'Bu klasörün ilk sürümünü kaydedin.',
   'Git URL': 'Git adresi',
   'HTTPS uses your forge account; SSH uses an Emberline key.':
     'HTTPS git hesabınızı, SSH bir Emberline anahtarını kullanır.',

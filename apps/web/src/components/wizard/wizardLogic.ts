@@ -492,8 +492,9 @@ export function stripUrlCredentials(url: string): string {
   return colon >= 0 && colon < at ? `${url.slice(0, colon)}:***${url.slice(at)}` : url;
 }
 
-/** "Use a folder" is offered only when at least one folder can be imported (a git repository). */
-export const hasImportableFolders = (folders: readonly WorkspaceFolder[]) => folders.some((f) => f.isGitRepo);
+/** The chosen folder has no version history yet: its first version is saved before it is imported. */
+export const needsFirstVersion = (s: WizardState, folders: readonly WorkspaceFolder[]) =>
+  s.source === 'import_folder' && folders.some((f) => f.name === s.folder && !f.isGitRepo);
 
 /** A 409 that belongs on the name field: the name's slug is taken or its directory already exists. */
 export function isNameConflict(err: unknown): boolean {

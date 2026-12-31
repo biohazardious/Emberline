@@ -100,3 +100,22 @@
     align-items: stretch;
   }
 }
+
+.first-version {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin: 12px 0;
+}
+
+.first-version > p {
+  margin: 0;
+}
+
+.first-version-files {
+  max-height: 200px;
+  margin: 6px 0;
+  padding-left: 18px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

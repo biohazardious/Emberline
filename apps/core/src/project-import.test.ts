@@ -17,6 +17,7 @@ import {
   type AdoptProjectBody,
   type AdoptProjectResponse,
   type CreateProjectResponse,
+  type FirstVersion,
   type ImportStatusResponse,
   type Project,
   type ProjectDetectResponse,
@@ -206,6 +207,60 @@ describe('GET /api/workspaces/folders', () => {
     fixture('alpha', {}, { remote: 'git@example.com:a.git' });
     await api('GET', '/api/workspaces/folders');
     expect(execs).toEqual([]);
+  });
+});
+
+describe('the first version of a folder without version history', () => {
+  const url = '/api/workspaces/folders/notes/first-version';
+  const files = {
+    '.gitignore': 'build/\n',
+    'app.js': "run('it');\n",
+    'config.js': `const key = 'ghp_${'a'.repeat(36)}';\n`,
+    '.env': 'PASSWORD=x\n',
+    'certs/a [1].pem': 'x',
+    'build/out.js': 'x',
+    'node_modules/a/index.js': 'x',
+  };
+  const seen = async () => (await api('GET', url)).json() as FirstVersion;
+
+  it('shows what goes in and what stays out, and leaves the folder as it is', async () => {
+    const dir = fixture('notes', files, { git: false });
+    git(fixture('notes/other', { 'x.txt': 'x' }), 'status');
+    const before = tree(dir);
+    expect(await seen()).toMatchObject({
+      files: ['.gitignore', 'app.js', 'config.js'],
+      fileCount: 3,
+      leftOut: ['.env', 'certs/a [1].pem', 'other/'],
+      withKeys: ['config.js'],
+    });
+    expect(tree(dir)).toEqual(before);
+    expect(existsSync(path.join(dir, '.git'))).toBe(false);
+    expect(readdirSync(ws)).toEqual(['notes']);
+  });
+
+  it('saves it, keeps the rest out for good, and the folder can be imported', async () => {
+    const dir = fixture('notes', files, { git: false });
+    const res = await api('POST', url, { seen: (await seen()).seen });
+    expect(res.statusCode, res.body).toBe(204);
+    expect(git(dir, 'ls-files').split('\n')).toEqual(['.gitignore', 'app.js', 'config.js']);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect(git(dir, 'rev-parse', '--show-toplevel')).toBe(dir);
+    expect(readdirSync(ws)).toEqual(['notes']);
+    expect((await imported('notes')).defaultBranch).toBe('main');
+    expect((await api('GET', url)).statusCode).toBe(409);
+  });
+
+  it('saves nothing when the files are others than the person saw, or there is a history already', async () => {
+    const dir = fixture('notes', files, { git: false });
+    const { seen: before } = await seen();
+    writeFileSync(path.join(dir, 'new.txt'), 'x');
+    const res = await api('POST', url, { seen: before });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: 'files_changed' });
+    expect(existsSync(path.join(dir, '.git'))).toBe(false);
+    git(dir, 'init', '-q');
+    expect((await api('POST', url, { seen: before })).statusCode).toBe(409);
+    expect(readdirSync(ws)).toEqual(['notes']);
   });
 });
 

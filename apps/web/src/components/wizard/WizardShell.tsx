@@ -28,11 +28,11 @@ import {
   buildAdoptBody,
   buildCreateBody,
   buildCreateBodyWithFiles,
-  hasImportableFolders,
   importWaitHint,
   isDirty,
   isImport,
   isNameConflict,
+  needsFirstVersion,
   nextStep,
   previousStep,
   repoIsSsh,
@@ -296,6 +296,9 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
   const problem =
     importWaitHint(state, waitingForKey) ??
     stepProblem(state, state.step) ??
+    (state.step === 'repo' && needsFirstVersion(state, folders)
+      ? t('Save the first version of this folder.')
+      : null) ??
     (sharedKey.isError ? null : sshKeyStepProblem(state, sharedKey.data));
   const cloneBlocked = state.step === 'repo' && state.source === 'import_url' && runnerDown;
   const summaryBlocked = state.step === 'summary' && !preview.ready;
@@ -360,7 +363,7 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
                 <StepStart
                   state={state}
                   dispatch={dispatch}
-                  hasFolders={hasImportableFolders(folders)}
+                  hasFolders={folders.length > 0}
                   foldersError={foldersError}
                   onRetryFolders={retryFolders}
                   savedDraft={savedDraft}
@@ -376,7 +379,13 @@ function WizardShell({ runnerDown, onClose, onCreated, onProjectsChanged }: Prop
               )}
               {state.step === 'type' && <StepType state={state} dispatch={dispatch} />}
               {state.step === 'repo' && (
-                <StepRepo state={state} dispatch={dispatch} folders={folders} runnerDown={runnerDown} />
+                <StepRepo
+                  state={state}
+                  dispatch={dispatch}
+                  folders={folders}
+                  onFirstVersion={retryFolders}
+                  runnerDown={runnerDown}
+                />
               )}
               {state.step === 'import' && imported && state.importProjectId && (
                 <ImportProgress

@@ -1,10 +1,12 @@
 import type { WorkspaceFolder } from '@emberline/protocol';
 import type { Dispatch } from 'react';
 import { Disclosure } from '../ui/Disclosure';
+import { FirstVersion } from './FirstVersion';
 import { RepoSshKey } from './RepoSshKey';
 import { NameField } from './StepType';
 import {
   branchProblem,
+  needsFirstVersion,
   urlProblem,
   type WizardAction,
   type WizardDraft,
@@ -30,7 +32,9 @@ const SOURCES: { id: WizardSource; label: string; hint: string; details: string 
     id: 'import_folder',
     label: t('Use a folder in workspaces'),
     hint: t('Register an existing workspace folder.'),
-    details: t('Uses the git repository in place without copying or moving files.'),
+    details: t(
+      'Uses the folder in place without copying or moving files. A new one can get its version history here.',
+    ),
   },
   {
     id: 'blank',
@@ -130,11 +134,14 @@ export function StepRepo({
   state,
   dispatch,
   folders,
+  onFirstVersion,
   runnerDown,
 }: {
   state: WizardState;
   dispatch: Dispatch<WizardAction>;
   folders: WorkspaceFolder[];
+  /** A folder got its version history. */
+  onFirstVersion: () => void;
   runnerDown: boolean;
 }) {
   if (state.source === 'import_folder') {
@@ -145,13 +152,13 @@ export function StepRepo({
           <p className="muted small">{t('Registered in place: nothing is copied or moved.')}</p>
           <div className="wizard-cards wizard-cards-2">
             {folders.map((f, i) => (
-              <label key={f.name} className={`wizard-card${f.isGitRepo ? '' : ' wizard-card-disabled'}`}>
+              <label key={f.name} className="wizard-card">
                 <input
                   type="radio"
                   name="wizard-folder"
                   value={f.name}
                   checked={state.folder === f.name}
-                  disabled={!f.isGitRepo}
+
                   data-autofocus={state.folder === f.name || (!state.folder && i === 0) ? '' : undefined}
                   onChange={() => dispatch({ type: 'field', field: 'folder', value: f.name })}
                 />
@@ -161,12 +168,15 @@ export function StepRepo({
                     ? f.hasRemote
                       ? t('Git repository with a remote')
                       : t('Local git repository')
-                    : t('Not a git repository: run git init and make a first commit to import it')}
+                    : t('No version history yet')}
                 </span>
               </label>
             ))}
           </div>
         </fieldset>
+        {needsFirstVersion(state, folders) && (
+          <FirstVersion key={state.folder} folder={state.folder} onSaved={onFirstVersion} />
+        )}
         {state.folder && <NameField state={state} dispatch={dispatch} />}
       </div>
     );
