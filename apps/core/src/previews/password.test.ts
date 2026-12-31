@@ -50,7 +50,11 @@ it('guards the previews of all projects once a person sets a password', { timeou
   const before = await start();
   expect(await get(before)).toEqual({ status: 200, text: 'the app' });
 
-  expect(await password('only for friends')).toEqual({ on: true, guarded: true, openPorts: [] });
+  expect(await password('only for friends')).toMatchObject({ on: true, guarded: true });
+  // The app that was stopped may take a moment to leave its port, which is guarded right after.
+  await expect
+    .poll(async () => (await h.api('GET', '/api/preview-password')).json(), { timeout: 20_000 })
+    .toEqual({ on: true, guarded: true, openPorts: [] });
   expect(JSON.stringify(h.t.db.$client.prepare('select * from settings').all())).not.toContain('friends');
   expect(getSetting(h.t.db, 'preview_password')).toMatchObject({ salt: expect.any(String) });
   // What ran had no password, so it is gone.
