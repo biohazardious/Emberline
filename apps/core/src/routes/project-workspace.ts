@@ -26,6 +26,7 @@ import {
   isBrowsableUrl,
   RUNNER_BROWSER_DIR,
   runnerBrowserDaemon,
+  withPictureId,
   withRunActivity,
 } from '../factory/browser-daemon.js';
 import { projectPasswordMask } from '../test-accounts/store.js';
@@ -189,8 +190,8 @@ export function registerProjectWorkspaceRoutes(
     if (!targetId || targetId === 'main') {
       return { project, workspacePath: project.path };
     }
-    const run = runs.get(targetId);
-    if (!run || run.projectId !== project.id) throw notFound('no such run target for this project');
+    const run = runs.placeOf(targetId);
+    if (run?.projectId !== project.id) throw notFound('no such run target for this project');
     return { project, workspacePath: run.worktreePath };
   };
 
@@ -330,7 +331,7 @@ export function registerProjectWorkspaceRoutes(
     };
   };
 
-  app.get<{ Params: { id: string }; Querystring: { targetId?: string; run?: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { targetId?: string; run?: string; have?: string } }>(
     '/api/projects/:id/browser-viewport',
     async (request): Promise<BrowserViewportSnapshot> => {
       const targetId = request.query.targetId ?? 'main';
@@ -342,10 +343,10 @@ export function registerProjectWorkspaceRoutes(
         // The page of one run, for that run's own page; Code, Browser shows the project's.
         ...(request.query.run && targetId !== 'main' ? { runUrl: runs.browserUrlOf(targetId) } : {}),
       });
-      if (runnerSnap)
-        return withoutPasswords(project.id, withRunActivity(runnerSnap, agentActions, agentActive));
-      const fallback = await captureBrowserViewportSnapshot({ targetUrl: demoUrl });
-      return withoutPasswords(project.id, { ...fallback, agentActions, agentActive });
+      const snap = runnerSnap
+        ? withRunActivity(runnerSnap, agentActions, agentActive)
+        : { ...(await captureBrowserViewportSnapshot({ targetUrl: demoUrl })), agentActions, agentActive };
+      return withPictureId(withoutPasswords(project.id, snap), request.query.have);
     },
   );
 
@@ -365,12 +366,14 @@ export function registerProjectWorkspaceRoutes(
         body,
         browserTabOptions(project.id, targetId, demoUrl),
       );
-      if (runnerSnap)
-        return withoutPasswords(project.id, withRunActivity(runnerSnap, agentActions, agentActive));
-      const fallback = await captureBrowserViewportSnapshot({
-        targetUrl: body.url ?? demoUrl,
-      });
-      return withoutPasswords(project.id, { ...fallback, agentActions, agentActive });
+      const snap = runnerSnap
+        ? withRunActivity(runnerSnap, agentActions, agentActive)
+        : {
+            ...(await captureBrowserViewportSnapshot({ targetUrl: body.url ?? demoUrl })),
+            agentActions,
+            agentActive,
+          };
+      return withPictureId(withoutPasswords(project.id, snap));
     },
   );
   return { fileOperations, browserTabs };

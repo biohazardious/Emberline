@@ -187,6 +187,28 @@ describe('pointing in the live browser', () => {
     await waitFor(() => expect(container.querySelector('.live-browser-canvas-img')).toBeTruthy());
     return container;
   };
+  it('downloads a picture once while the page stays the same', async () => {
+    const container = await open('main');
+    const img = () => container.querySelector<HTMLImageElement>('.live-browser-canvas-img')!;
+    const before = img().getAttribute('src');
+    const reads: string[] = [];
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/system': () => ({ apiVersion: '1', ptyd: 'connected', docker: { available: false } }),
+        'GET /api/projects/p1/browser-viewport?targetId=main': () => {
+          reads.push('whole');
+          return { ...snap, pictureId: 'one' };
+        },
+        'GET /api/projects/p1/browser-viewport?targetId=main&have=one': () => {
+          reads.push('same');
+          return { ...snap, pictureId: 'one', pictureSame: true, imageDataUrl: null };
+        },
+      }),
+    );
+    await waitFor(() => expect(reads.slice(0, 3)).toEqual(['whole', 'same', 'same']), 8_000);
+    expect(img().getAttribute('src')).toBe(before);
+  }, 15_000);
+
   const clickPicture = async (container: HTMLElement) => {
     const img = container.querySelector<HTMLImageElement>('.live-browser-canvas-img')!;
     Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 1280 });

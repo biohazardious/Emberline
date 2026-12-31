@@ -536,6 +536,10 @@ export const BrowserViewportSnapshot = z.object({
   /** The size the shown page was given; absent when it is the usual one. */
   device: BrowserDevice.optional().catch(undefined),
   imageDataUrl: z.string().nullable(),
+  /** Names the picture. Asked with `?have=`, the same one is not sent again: see `pictureSame`. */
+  pictureId: z.string().optional(),
+  /** The picture is still the one named by `have`, so `imageDataUrl` is left out. */
+  pictureSame: z.boolean().optional(),
   capturedAt: z.string(),
   message: z.string().nullable(),
 });

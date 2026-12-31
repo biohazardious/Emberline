@@ -141,7 +141,6 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
     !run.contender &&
     !runs?.some((r) => r.ticketId === ticket.id && Date.parse(r.createdAt) > Date.parse(run.createdAt));
   const timeline = useRunTimeline(run);
-  const browser = useRunBrowser(run).data;
   const cleanup = useRunCleanup(run, () => navigate('/'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -157,6 +156,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   // Where the agent's log can't be read, the terminal is what shows the most.
   const fallback: RunView = timeline.data?.logUnreadable && run.terminalId ? 'terminal' : 'activity';
   const view = RUN_VIEWS.find((v) => v === viewParam) ?? fallback;
+  const browser = useRunBrowser(run, view === 'activity').data;
 
   useEffect(() => {
     setPresenceRun(run.id, 'run');

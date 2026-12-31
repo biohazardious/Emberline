@@ -93,6 +93,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  lte,
   ne,
   notInArray,
   or,
@@ -632,6 +633,27 @@ export { AUTO_RETRY_DELAYS_MS, minutesOf, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEO
 const PLAYWRIGHT_TOOL = 'mcp__playwright__';
 /** The agent asked for the test account of its task; the note names what it got. */
 const TEST_ACCOUNT_ASKED = 'test_account_asked';
+
+interface RunBrowserSteps {
+  /** The newest event that was looked at. */
+  through: number;
+  count: number;
+  /** The agent itself opened a page. */
+  looked: boolean;
+  recent: (typeof runEvents.$inferSelect)[];
+}
+
+/** So many runs are watched at once at most; the one added first makes room. */
+const BROWSER_RUNS_KEPT = 100;
+
+function remember<T>(kept: Map<string, T>, runId: string, value: T): void {
+  kept.delete(runId);
+  kept.set(runId, value);
+  for (const oldest of kept.keys()) {
+    if (kept.size <= BROWSER_RUNS_KEPT) break;
+    kept.delete(oldest);
+  }
+}
 
 /** The tool of a tool event and the summary of its input. */
 function toolCallOf(payload: unknown): { toolName: string; detail: string } {
@@ -2939,25 +2961,48 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return this.isRealClaude() && resolveMcpServersForPersona(this.db, persona, projectId).playwrightEnabled;
   }
 
-  /** What the run does in the browser now, for its page and for Code > Browser. */
-  browserOf(id: string, now = Date.now()): RunBrowser {
-    const row = this.row(id);
-    const toolEvent = and(eq(runEvents.runId, id), inArray(runEvents.type, ['PreToolUse', 'PostToolUse']));
-    const newest = this.db
-      .select()
-      .from(runEvents)
-      .where(toolEvent)
-      .orderBy(desc(runEvents.id))
-      .limit(BROWSER_MODE_EVENTS)
-      .all()
-      .filter((e) => !isWorktreeNote(e.payload));
+  /** The project and the folder of a run, without anything else of it. */
+  placeOf(id: string): Pick<RunRow, 'projectId' | 'worktreePath'> | undefined {
+    return this.db
+      .select({ projectId: runs.projectId, worktreePath: runs.worktreePath })
+      .from(runs)
+      .where(eq(runs.id, id))
+      .get();
+  }
+
+  /**
+   * What a run's events said about the browser up to `through`. A run at work is asked about every
+   * second or so, and its events only grow, so each is read once.
+   */
+  private readonly browserSteps = new Map<string, RunBrowserSteps>();
+  private readonly navigations = new Map<string, { through: number; url: string | null }>();
+
+  private newestEvent(runId: string): number {
+    return (
+      this.db
+        .select({ id: runEvents.id })
+        .from(runEvents)
+        .where(eq(runEvents.runId, runId))
+        .orderBy(desc(runEvents.id))
+        .limit(1)
+        .get()?.id ?? 0
+    );
+  }
+
+  /** The run's steps in the browser: how many, and the latest of them, newest first. */
+  private browserStepsOf(runId: string): RunBrowserSteps {
+    const newest = this.newestEvent(runId);
+    const known = this.browserSteps.get(runId) ?? { through: 0, count: 0, looked: false, recent: [] };
+    if (known.through === newest) return known;
     // Only browser calls and a few commands carry a summary, so this reads little of a long run.
-    const steps = this.db
+    const added = this.db
       .select()
       .from(runEvents)
       .where(
         and(
-          eq(runEvents.runId, id),
+          eq(runEvents.runId, runId),
+          gt(runEvents.id, known.through),
+          lte(runEvents.id, newest),
           eq(runEvents.type, 'PreToolUse'),
           sql`(json_extract(${runEvents.payload}, '$.tool_input_summary') IS NOT NULL
             OR json_extract(${runEvents.payload}, '$.tool_name') LIKE 'mcp__playwright__%')`,
@@ -2970,6 +3015,30 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         const { toolName, detail } = toolCallOf(e.payload);
         return isBrowserToolCall(toolName, detail);
       });
+    const steps: RunBrowserSteps = {
+      through: newest,
+      count: Math.min(known.count + added.length, BROWSER_STEPS_MAX),
+      // Test commands that start a browser of their own are not a look at the app.
+      looked: known.looked || added.some((e) => toolCallOf(e.payload).toolName.startsWith(PLAYWRIGHT_TOOL)),
+      recent: [...added, ...known.recent].slice(0, BROWSER_STEPS_RECENT),
+    };
+    remember(this.browserSteps, runId, steps);
+    return steps;
+  }
+
+  /** What the run does in the browser now, for its page and for Code > Browser. */
+  browserOf(id: string, now = Date.now()): RunBrowser {
+    const row = this.row(id);
+    const toolEvent = and(eq(runEvents.runId, id), inArray(runEvents.type, ['PreToolUse', 'PostToolUse']));
+    const newest = this.db
+      .select()
+      .from(runEvents)
+      .where(toolEvent)
+      .orderBy(desc(runEvents.id))
+      .limit(BROWSER_MODE_EVENTS)
+      .all()
+      .filter((e) => !isWorktreeNote(e.payload));
+    const steps = this.browserStepsOf(id);
     const started = this.db
       .select({ payload: runEvents.payload })
       .from(runEvents)
@@ -2984,27 +3053,24 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         : this.browserToolsFor(row.agent, (row.persona as AgentPersona) ?? 'coder', row.projectId);
     const ended = Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
     // Retention removed an old run's steps: nothing can be said about them.
-    const forgotten = steps.length === 0 && compactionOf(this.db, id) !== undefined;
+    const forgotten = steps.count === 0 && compactionOf(this.db, id) !== undefined;
     // A pass without one step in the browser is the agent's guess; its ticket is held for it too.
     const reported = this.latestCheckResult(id);
-    const guessed = reported?.outcome === 'passed' && steps.length === 0 && !forgotten;
+    const guessed = reported?.outcome === 'passed' && steps.count === 0 && !forgotten;
     return {
-      // Test commands that start a browser of their own are not a look at the app.
-      shown:
-        steps.some((e) => toolCallOf(e.payload).toolName.startsWith(PLAYWRIGHT_TOOL)) ||
-        (!forgotten && isBrowserCheck(row)),
+      shown: steps.looked || (!forgotten && isBrowserCheck(row)),
       mode: runBrowserMode(
         {
           hasTools,
           ended,
           working: row.state === 'working' || row.state === 'starting',
-          steps: steps.length,
+          steps: steps.count,
         },
         newest.map((e) => ({ type: e.type, at: e.ts.getTime(), ...toolCallOf(e.payload) })),
         now,
       ),
-      steps: steps.length,
-      recent: steps.slice(0, BROWSER_STEPS_RECENT).map((e) => browserAction(row, e)),
+      steps: steps.count,
+      recent: steps.recent.map((e) => browserAction(row, e)),
       result: guessed
         ? {
             ...reported,
@@ -3132,12 +3198,17 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   }
 
   private lastNavigation(runId: string): string | null {
+    const newest = this.newestEvent(runId);
+    const known = this.navigations.get(runId) ?? { through: 0, url: null };
+    if (known.through === newest) return known.url;
     const last = this.db
       .select({ payload: runEvents.payload })
       .from(runEvents)
       .where(
         and(
           eq(runEvents.runId, runId),
+          gt(runEvents.id, known.through),
+          lte(runEvents.id, newest),
           eq(runEvents.type, 'PreToolUse'),
           sql`json_extract(${runEvents.payload}, '$.tool_name') = ${NAVIGATE_TOOL}`,
         ),
@@ -3145,7 +3216,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       .orderBy(desc(runEvents.id))
       .limit(1)
       .get();
-    return last ? navigateUrl(toolCallOf(last.payload)) : null;
+    const url = last ? navigateUrl(toolCallOf(last.payload)) : known.url;
+    remember(this.navigations, runId, { through: newest, url });
+    return url;
   }
 
   /** Applies a hook forwarded by `emberline-hook`. The per-run token is the only credential. */

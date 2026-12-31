@@ -262,7 +262,7 @@ describe('the run page: one action per status', () => {
     expect(text()).not.toContain('Emberline asked the agent');
     await click(getButton('Show what Emberline added'));
     expect(text()).toContain(HANDOFF_SAME_AGENT);
-    timeline.turns[0]!.prompt = handoff;
+    timeline.turns[0] = { ...timeline.turns[0]!, prompt: handoff };
     await client.invalidateQueries();
     await waitFor(() => expect(text()).toContain('Emberline asked the agent'));
   });

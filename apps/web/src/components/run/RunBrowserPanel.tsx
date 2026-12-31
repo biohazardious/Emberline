@@ -8,6 +8,7 @@ import { browserStepText, shownPointer } from '../../containerPreview';
 import { t } from '../../i18n';
 import { projectPath } from '../../projectPaths';
 import {
+  browserSnapshot,
   type BrowserStateText,
   browserStateText,
   CHECK_OUTCOMES,
@@ -42,8 +43,10 @@ function Picture({ run, browser }: { run: Run; browser: RunBrowser }) {
   const { data: snap } = useQuery({
     queryKey: key,
     queryFn: () =>
-      api<BrowserViewportSnapshot>(
-        `/api/projects/${run.projectId}/browser-viewport?run=1&targetId=${encodeURIComponent(run.id)}`,
+      browserSnapshot(
+        run.projectId,
+        `run=1&targetId=${encodeURIComponent(run.id)}`,
+        client.getQueryData<BrowserViewportSnapshot>(key),
       ),
     enabled: onPage,
     refetchInterval: onPage ? PICTURE_MS : false,

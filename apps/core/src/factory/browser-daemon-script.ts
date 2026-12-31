@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.12.0';
+export const BROWSER_DAEMON_VERSION = '1.13.0';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -1382,9 +1382,10 @@ async function captureState(q) {
         liveUrl = evalRes.result.value.url || liveUrl;
       }
     } catch {}
-    const snap = await call('Page.captureScreenshot', { format: 'png' }, 3500);
+    // Read about once a second: a JPEG is a fraction of a PNG.
+    const snap = await call('Page.captureScreenshot', { format: 'jpeg', quality: 85 }, 3500);
     if (snap?.data) {
-      imageDataUrl = 'data:image/png;base64,' + snap.data;
+      imageDataUrl = 'data:image/jpeg;base64,' + snap.data;
     }
   }).catch(() => {});
 

@@ -28,11 +28,24 @@ export const CHECK_OUTCOMES: Record<BrowserCheckResult['outcome'], string> = {
 export const checkSummary = ({ summary }: Pick<BrowserCheckResult, 'summary'>): string =>
   summary === UNSEEN_CHECK_SUMMARY ? t(summary) : summary;
 
-export function useRunBrowser(run: Run | undefined): UseQueryResult<RunBrowser> {
+/** The page now. A picture that `before` has already is not downloaded again. */
+export async function browserSnapshot(
+  projectId: string,
+  query: string,
+  before: BrowserViewportSnapshot | null | undefined,
+): Promise<BrowserViewportSnapshot> {
+  const have = before?.imageDataUrl && before.pictureId ? `&have=${before.pictureId}` : '';
+  const now = await api<BrowserViewportSnapshot>(
+    `/api/projects/${projectId}/browser-viewport?${query}${have}`,
+  );
+  return now.pictureSame && before ? { ...now, imageDataUrl: before.imageDataUrl } : now;
+}
+
+export function useRunBrowser(run: Run | undefined, shown = true): UseQueryResult<RunBrowser> {
   return useQuery({
     queryKey: ['run-browser', run?.id, run?.stateChangedAt],
     queryFn: () => api<RunBrowser>(`/api/runs/${run!.id}/browser`),
-    enabled: run !== undefined,
+    enabled: run !== undefined && shown,
     retry: false,
     placeholderData: (before, query) => (query?.queryKey[1] === run?.id ? before : undefined),
     refetchInterval: run?.status.kind === 'working' ? LIVE_MS : false,

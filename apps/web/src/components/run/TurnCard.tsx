@@ -6,9 +6,10 @@ import {
   withoutProjectSummary,
 } from '@emberline/protocol';
 import { GitBranch } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Link } from 'wouter';
 import { runPath } from '../../projectPaths';
+import { useNow } from '../../time';
 import { duration, liveSteps, stepWord, turnChecks, turnLine } from '../../runTurns';
 import { Markdown } from '../Markdown';
 import { ExpandableText } from '../RunOutcome';
@@ -42,7 +43,8 @@ function Step({ step }: { step: TimelineStep }) {
 }
 
 /** What the agent does now, with how long it is at it, so waiting looks different from working. */
-function LiveSteps({ turn, now }: { turn: TimelineTurn; now: number }) {
+function LiveSteps({ turn }: { turn: TimelineTurn }) {
+  const now = useNow(1_000);
   const { steps, quietFor } = liveSteps(turn, now);
   if (steps.length === 0) return null;
   return (
@@ -67,6 +69,11 @@ function LiveSteps({ turn, now }: { turn: TimelineTurn; now: number }) {
       )}
     </div>
   );
+}
+
+/** The first line of the message at work; only this and the latest steps move with the clock. */
+function WorkingLine({ turn }: { turn: TimelineTurn }) {
+  return turnLine(turn, true, useNow(1_000));
 }
 
 /** What the person wrote. What Emberline told the agent about the project and its group is a press away. */
@@ -123,20 +130,18 @@ const clip = (text: string) => {
 };
 
 /** One message to the agent and everything that came of it. */
-export function TurnCard({
+export const TurnCard = memo(function TurnCard({
   runId,
   turn,
   active,
-  now,
   onBranch,
 }: {
   runId: string;
   turn: TimelineTurn;
   /** The agent is on it now. */
   active: boolean;
-  now: number;
   /** Another try from this answer; left out where there can be none. */
-  onBranch?: () => void;
+  onBranch: ((turn: TimelineTurn) => void) | undefined;
 }) {
   const checks = turnChecks(turn);
   const more = turn.files.length - FILES_NAMED;
@@ -156,7 +161,7 @@ export function TurnCard({
         <details className="turn-steps">
           <summary>
             {active && <StatusMark kind="working" />}
-            {turnLine(turn, active, now)}
+            {active ? <WorkingLine turn={turn} /> : turnLine(turn, false, 0)}
           </summary>
           <ol>
             {turn.stepsOmitted > 0 && (
@@ -170,7 +175,7 @@ export function TurnCard({
           </ol>
         </details>
       )}
-      {active && <LiveSteps turn={turn} now={now} />}
+      {active && <LiveSteps turn={turn} />}
       {checks
         .filter((c) => c.failed)
         .map(({ step, text }) => (
@@ -215,7 +220,7 @@ export function TurnCard({
             </span>
           )}
           {onBranch && (
-            <button type="button" className="link-btn turn-branch" onClick={onBranch}>
+            <button type="button" className="link-btn turn-branch" onClick={() => onBranch(turn)}>
               <GitBranch className="icon" aria-hidden />
               {t('Branch from here')}
             </button>
@@ -224,4 +229,4 @@ export function TurnCard({
       )}
     </article>
   );
-}
+});

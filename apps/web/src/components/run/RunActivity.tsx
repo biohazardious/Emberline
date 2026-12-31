@@ -18,7 +18,7 @@ import { pausedAtLimit } from '../../homeGroups';
 import { localUsage, switchedFrom } from '../../localModels';
 import { runPath } from '../../projectPaths';
 import { failedSteps, unreadableText } from '../../runTurns';
-import { useNow } from '../../time';
+
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { LastScreen } from '../RunOutcome';
 import { Disclosure } from '../ui/Disclosure';
@@ -69,7 +69,6 @@ export function LogNotice({ run, timeline }: { run: Run; timeline: RunTimeline |
 
 /** The run as a conversation: each message, what the agent did, and what it answered. */
 export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryResult<RunTimeline> }) {
-  const now = useNow(1_000);
   const scroller = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [branching, setBranching] = useState<TimelineTurn>();
@@ -164,8 +163,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
                   runId={run.id}
                   turn={turn}
                   active={working && i === data.turns.length - 1 && !turn.endedAt}
-                  now={now}
-                  {...(turn.point !== null ? { onBranch: () => setBranching(turn) } : {})}
+                  onBranch={turn.point !== null ? setBranching : undefined}
                 />
               ))}
               {branching && (

@@ -238,7 +238,7 @@ describe('browser daemon keys', () => {
   });
 
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.12.0');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.13.0');
   });
 
   it("turns the wheel in the page's own pixels, inside the page", async () => {

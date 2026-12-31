@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -285,6 +286,15 @@ export async function runnerBrowserDaemon(
     action: (body, q) =>
       socketRequest<RunnerBrowserSnapshot>(sock, 'POST', `/action${browserQueryString(q)}`, body),
   };
+}
+
+/** Names the picture, and leaves it out for someone who has it already. */
+export function withPictureId(snap: BrowserViewportSnapshot, have?: string): BrowserViewportSnapshot {
+  if (!snap.imageDataUrl) return snap;
+  const pictureId = createHash('sha256').update(snap.imageDataUrl).digest('base64url').slice(0, 22);
+  return pictureId === have
+    ? { ...snap, pictureId, pictureSame: true, imageDataUrl: null }
+    : { ...snap, pictureId };
 }
 
 /** Adds the project's run activity (hook events) to a snapshot (what `mergeActions` did). */

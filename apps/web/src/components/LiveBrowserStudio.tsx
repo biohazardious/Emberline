@@ -40,6 +40,7 @@ import { useModalFocus } from '../hooks/useModalFocus';
 import { useNewTask } from '../newTask';
 import { timeAgo } from '../time';
 import { runPath } from '../projectPaths';
+import { browserSnapshot } from '../runBrowser';
 import { LiveBrowserSidePanel } from './liveBrowser/LiveBrowserSidePanel';
 import { LiveBrowserToolbar } from './liveBrowser/LiveBrowserToolbar';
 import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
@@ -67,6 +68,8 @@ export function LiveBrowserStudio({
 }) {
   const [, navigate] = useLocation();
   const [snap, setSnap] = useState<BrowserViewportSnapshot | null>(null);
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
   const [liveFollow, setLiveFollow] = useState(true);
@@ -120,8 +123,10 @@ export function LiveBrowserStudio({
       askedAt.current = Date.now();
       if (!silent) setLoading(true);
       try {
-        const res = await api<BrowserViewportSnapshot>(
-          `/api/projects/${project.id}/browser-viewport?targetId=${encodeURIComponent(targetId)}`,
+        const res = await browserSnapshot(
+          project.id,
+          `targetId=${encodeURIComponent(targetId)}`,
+          snapRef.current,
         );
         // Another target was chosen meanwhile.
         if (targetRef.current !== targetId) return;
