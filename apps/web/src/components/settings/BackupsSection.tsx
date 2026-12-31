@@ -6,17 +6,18 @@ import type {
   UpdateBackupScheduleBody,
 } from '@emberline/protocol';
 import { MAX_KEPT_BACKUPS } from '@emberline/protocol';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { api, errorMessage } from '../../api';
 import { formatBytes } from '../../buildOutputs';
 import { weekdays } from '../../scheduleTimes';
 import { saySaved } from '../../savedNotice';
 import { useApi } from '../../hooks/useApi';
-import { dateLocale, t } from '../../i18n';
+import { dateLocale, t, tServer } from '../../i18n';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { MoreMenu } from '../ui/MoreMenu';
 import { SettingRow } from '../ui/SettingRow';
 import { RestoreDialog } from './backups/RestoreDialog';
+import { SecondPlaceGroup } from './backups/SecondPlaceGroup';
 import { NumberRow, SettingsGroup, TypedForm, useTypedFields } from './fields';
 import { Select } from '../ui/Select';
 import { useAct } from './notifications/useAct';
@@ -26,6 +27,7 @@ const KINDS: Record<BackupKind, string> = {
   scheduled: t('Scheduled'),
   before_restore: t('Before a restore'),
   before_update: t('Before an update'),
+  uploaded: t('Uploaded'),
 };
 
 const when = (iso: string, timeZone?: string) =>
@@ -117,7 +119,7 @@ function ScheduleGroup({
           <p className="banner banner-error" role="alert">
             {t('The scheduled backup of {time} failed: {error}', {
               time: when(lastError.at),
-              error: lastError.message,
+              error: tServer(lastError.message),
             })}
           </p>
         )}
@@ -132,6 +134,7 @@ export function BackupsSection() {
   const { act, busy, message } = useAct();
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState<Backup | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const data = query.data;
 
   if (!data) {
@@ -160,6 +163,13 @@ export function BackupsSection() {
       return t('Backup made.');
     });
 
+  const upload = (file: File) =>
+    act(async () => {
+      const url = `/api/backups/upload?name=${encodeURIComponent(file.name)}`;
+      query.setData(await api<BackupsResponse>(url, 'POST', file));
+      return t('Backup uploaded. It is in the list below, and nothing changes before you restore it.');
+    });
+
   const download = (backup: Backup) =>
     act(async () => {
       const { url } = await api<BackupDownloadResponse>(`${backupPath(backup)}/download-link`, 'POST');
@@ -179,10 +189,11 @@ export function BackupsSection() {
   return (
     <>
       <ScheduleGroup data={data} save={save} error={error} />
+      <SecondPlaceGroup second={data.second} onChanged={query.setData} />
       <SettingsGroup
         title={t('Backups')}
         help={t(
-          'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so download one now and then.',
+          'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so choose a second place for them or download one now and then.',
         )}
       >
         <SettingRow
@@ -196,6 +207,36 @@ export function BackupsSection() {
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void backUp()}>
               {busy ? t('One moment…') : t('Back up now')}
             </button>
+          }
+        />
+        <SettingRow
+          label={t('Upload a backup')}
+          summary={t(
+            'From another Emberline, for example after moving to a new server. Its saved tokens and keys need the secrets key of that Emberline.',
+          )}
+          control={
+            <>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={busy}
+                onClick={() => picker.current?.click()}
+              >
+                {t('Upload…')}
+              </button>
+              <input
+                ref={picker}
+                type="file"
+                accept=".db,.bak"
+                hidden
+                aria-label={t('Backup file')}
+                onChange={(e) => {
+                  const [file] = e.target.files ?? [];
+                  e.target.value = '';
+                  if (file) void upload(file);
+                }}
+              />
+            </>
           }
         />
         {message}

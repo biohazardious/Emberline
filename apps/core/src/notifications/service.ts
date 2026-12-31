@@ -12,6 +12,7 @@ import {
   UpdateNotificationSettingsBody as UpdateNotificationSettingsBodySchema,
 } from '@emberline/protocol';
 import { and, eq, isNotNull, lt, max } from 'drizzle-orm';
+import { secondPlaceFails } from '../backups/second-place.js';
 import { BACKUP_STATE_KEY, type ScheduleState } from '../backups/service.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { notificationsMuted } from '../db/project-settings.js';
@@ -344,7 +345,8 @@ export class NotificationService {
   }
 
   /** The scheduled backup failed; a page kept back is dropped when one was made since. */
-  notifyBackupFailed(reason: string): void {
+  /** `copy`: the backup was made, and only its copy in the second place is missing. */
+  notifyBackupFailed(reason: string, copy = false): void {
     try {
       const cfg = this.getSettings();
       if (!cfg.onWaitingInput || !this.anyone(cfg)) return;
@@ -354,7 +356,7 @@ export class NotificationService {
         on: 'onWaitingInput',
         message: {
           event: 'backup_failed',
-          title: 'The automatic backup failed',
+          title: copy ? 'The backup was not copied to its second place' : 'The automatic backup failed',
           body: reason,
           priority: 'high',
           tags: ['x', 'emberline'],
@@ -367,25 +369,29 @@ export class NotificationService {
   }
 
   /** The month's estimated cost came near its limit, or reached it: once each for a month and limit. */
-  notifyCosts({ kind, month, paidUsd, limitUsd }: CostNews): void {
+  notifyCosts({ kind, month, paidUsd, limitUsd, project }: CostNews): void {
     try {
       const cfg = this.getSettings();
       if (!cfg.onRateLimited || !this.anyone(cfg)) return;
+      if (project && notificationsMuted(this.db, project.id)) return;
       const cost = `$${paidUsd.toFixed(2)}`;
       const limit = `$${limitUsd.toFixed(2)}`;
+      const reached = project
+        ? `This month's work of ${project.name} on API keys cost about ${cost}, and your limit is ${limit}. That work waits until next month, or until you raise the limit. Everything else goes on.`
+        : `This month's work on API keys cost about ${cost}, and your limit is ${limit}. That work waits until next month, or until you raise the limit. Everything else goes on.`;
+      const near = project
+        ? `This month's work of ${project.name} on API keys cost about ${cost} so far, and your limit is ${limit}.`
+        : `This month's work on API keys cost about ${cost} so far, and your limit is ${limit}.`;
       this.send(cfg, {
-        occurrence: `costs:${month}:${limitUsd}:${kind}`,
+        occurrence: `costs:${project ? `${project.id}:` : ''}${month}:${limitUsd}:${kind}`,
         on: 'onRateLimited',
         message: {
           event: 'cost_limit',
           title: kind === 'reached' ? 'Monthly cost limit reached' : 'The monthly cost limit is near',
-          body:
-            kind === 'reached'
-              ? `This month's work on API keys cost about ${cost}, and your limit is ${limit}. That work waits until next month, or until you raise the limit. Everything else goes on.`
-              : `This month's work on API keys cost about ${cost} so far, and your limit is ${limit}.`,
+          body: kind === 'reached' ? reached : near,
           priority: kind === 'reached' ? 'high' : 'default',
           tags: ['warning', 'emberline'],
-          path: '/settings?tab=quota',
+          path: project ? `/projects/${project.id}/settings?tab=usage` : '/settings?tab=quota',
         },
       });
     } catch (error) {
@@ -652,7 +658,9 @@ export class NotificationService {
   }
 
   private backupFails(): boolean {
-    return Boolean(getSetting<ScheduleState>(this.db, BACKUP_STATE_KEY)?.lastError);
+    return (
+      Boolean(getSetting<ScheduleState>(this.db, BACKUP_STATE_KEY)?.lastError) || secondPlaceFails(this.db)
+    );
   }
 
   /** Sends a page now, and once more after {@link PAGE_RETRY_MS} over the ways that failed. */
@@ -800,11 +808,11 @@ export class NotificationService {
     window: QuotaWindow,
     message: NotificationMessage,
   ): Promise<void> {
+    const quota = { window: window.id, lane: laneKey(window) };
     if (!isQuiet(cfg.quietHours, this.now())) {
-      await this.deliver(cfg, message);
+      await this.page(cfg, { occurrence: `quota:${on}:${window.id}:${this.now()}`, on, message, quota });
       return;
     }
-    const quota = { window: window.id, lane: laneKey(window) };
     const opposite = this.held.remove(
       (page) =>
         page.quota !== undefined && (page.quota.window === quota.window || page.quota.lane === quota.lane),

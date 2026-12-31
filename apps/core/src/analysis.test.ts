@@ -85,6 +85,18 @@ describe('what scanners found, in plain words', () => {
     expect(asked).toMatch(/Türkçe[\s\S]*4\. Old one \(a\.js\)[\s\S]*leave them out:\n5\. Unwanted/);
     expect(explainPrompt([], 'English')).toContain('English');
   });
+
+  it('names what every other topic found, however full they are', () => {
+    const others = Array.from({ length: 100 }, (_, i) => ({
+      problem: `Problem ${i}.`,
+      file: null,
+      line: null,
+    }));
+    const asked = readPrompt('ideas', [], others, 'English');
+    expect(asked).toContain('at most 25,');
+    expect(asked).toContain('a limit and no goal');
+    expect(asked).toContain('- Problem 99.');
+  });
 });
 
 describe('the versions of the scanners', () => {

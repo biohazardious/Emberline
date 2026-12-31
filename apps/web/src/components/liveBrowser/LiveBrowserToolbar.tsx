@@ -1,9 +1,13 @@
-import type { AppEndpoint, BrowserTabInfo, BrowserViewportSnapshot } from '@emberline/protocol';
+import type {
+  AppEndpoint,
+  BrowserDevice,
+  BrowserTabInfo,
+  BrowserViewportSnapshot,
+} from '@emberline/protocol';
 import {
   ArrowLeft,
   ArrowRight,
   Bot,
-  Camera,
   Download,
   Maximize2,
   Minimize2,
@@ -25,15 +29,14 @@ import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { t } from '../../i18n';
 import { isOpenable, needsValue } from '../PreviewPageBar';
 
-export type BrowserDeviceSize = 'desktop' | 'tablet' | 'mobile';
-
 export interface LiveBrowserToolbarProps {
   snap: BrowserViewportSnapshot | null;
   loading: boolean;
   acting: boolean;
   liveFollow: boolean;
   fullscreen: boolean;
-  deviceSize: BrowserDeviceSize;
+  /** The size of the page shown. */
+  deviceSize: BrowserDevice;
   panelOpen: boolean;
   sideTab: 'activity' | 'console';
   errorCount: number;
@@ -58,11 +61,16 @@ export interface LiveBrowserToolbarProps {
   onOpenEndpoint: (endpoint: AppEndpoint) => void;
   onRunQaCheck: () => void;
   onRefreshSnapshot: () => void;
-  onChangeDeviceSize: (size: BrowserDeviceSize) => void;
+  onChangeDeviceSize: (size: BrowserDevice) => void;
   onToggleSidePanel: (tab: 'activity' | 'console') => void;
   onToggleFullscreen: () => void;
   onClose?: () => void;
 }
+
+const screenshotName = (snap: BrowserViewportSnapshot | null) => {
+  const kind = /^data:image\/(png|jpeg|svg)/.exec(snap?.imageDataUrl ?? '')?.[1] ?? 'png';
+  return `screenshot-${(snap?.capturedAt ?? '').slice(0, 19).replace(/[^\dT]/g, '-')}.${kind}`;
+};
 
 export function LiveBrowserToolbar({
   snap,
@@ -100,6 +108,8 @@ export function LiveBrowserToolbar({
 }: LiveBrowserToolbarProps) {
   const tabs: BrowserTabInfo[] = snap?.tabs ?? [];
   const consoleCount = snap?.consoleLogs?.length ?? 0;
+  // The page of an agent keeps the size the agent gave it.
+  const sizeFixed = acting || !snap?.available || Boolean(snap.following);
   const activityCount = snap?.agentActions?.length ?? 0;
 
   const menuItems: MoreMenuItem[] = [
@@ -132,9 +142,8 @@ export function LiveBrowserToolbar({
     },
     {
       id: 'snapshot',
-      label: t('Take screenshot'),
-      description: t('Refresh viewport frame now'),
-      icon: <Camera className="icon" aria-hidden />,
+      label: t('Refresh the picture'),
+      icon: <RotateCw className="icon" aria-hidden />,
       disabled: loading || acting,
       onSelect: onRefreshSnapshot,
     },
@@ -143,6 +152,7 @@ export function LiveBrowserToolbar({
       label: t('Download screenshot'),
       icon: <Download className="icon" aria-hidden />,
       href: snap?.imageDataUrl ?? undefined,
+      download: screenshotName(snap),
       disabled: !snap?.imageDataUrl,
     },
     {
@@ -167,7 +177,8 @@ export function LiveBrowserToolbar({
     {
       id: 'device-desktop',
       label: deviceSize === 'desktop' ? t('Resize desktop (active)') : t('Resize desktop'),
-      description: '1280×720 viewport',
+      description: t('{width} px width', { width: 1280 }),
+      disabled: sizeFixed,
       icon: <Monitor className="icon" aria-hidden />,
       onSelect: () => onChangeDeviceSize('desktop'),
     },
@@ -175,6 +186,7 @@ export function LiveBrowserToolbar({
       id: 'device-tablet',
       label: deviceSize === 'tablet' ? t('Resize tablet (active)') : t('Resize tablet'),
       description: t('{width} px width', { width: 768 }),
+      disabled: sizeFixed,
       icon: <Tablet className="icon" aria-hidden />,
       onSelect: () => onChangeDeviceSize('tablet'),
     },
@@ -182,6 +194,7 @@ export function LiveBrowserToolbar({
       id: 'device-mobile',
       label: deviceSize === 'mobile' ? t('Resize phone (active)') : t('Resize phone'),
       description: t('{width} px width', { width: 390 }),
+      disabled: sizeFixed,
       icon: <Smartphone className="icon" aria-hidden />,
       onSelect: () => onChangeDeviceSize('mobile'),
     },

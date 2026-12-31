@@ -19,7 +19,7 @@ import { TicketDrawer } from '../components/board/TicketDrawer';
 import { IssueImportDialog } from '../components/IssueImportDialog';
 import { WorktreeConfigBanner } from '../components/ProjectSettingsPanel';
 import { QuotaPanel } from '../components/QuotaPanel';
-import { useRuns, useTickets } from '../hooks/liveData';
+import { useRuns, useTickets, useTicketTexts, useWholeTicket } from '../hooks/liveData';
 import { useOverlayParam } from '../hooks/navigation';
 import { useBoardSelection } from '../hooks/useBoardSelection';
 import { useProject } from '../hooks/useProjects';
@@ -91,6 +91,8 @@ export function BoardPage({ projectId }: { projectId: string }) {
 
   const [importOpen, setImportOpen] = useState(false);
   const [error, setError] = useState<string>();
+  /** The task that was moved from its open details: what went wrong shows there. */
+  const [movedInDrawer, setMovedInDrawer] = useState<string>();
   const [blockedDrop, setBlockedDrop] = useState<BoardCtx['blockedDrop']>();
   const [leftFilesDrop, setLeftFilesDrop] = useState<BoardCtx['leftFilesDrop']>();
   const [missingDrop, setMissingDrop] = useState<{ ticket: Ticket; target: DropTarget; why: Unmergeable }>();
@@ -134,7 +136,11 @@ export function BoardPage({ projectId }: { projectId: string }) {
   }, [runs]);
 
   const filterActive = isFiltering(filter);
-  const shown = useMemo(() => filterTickets(tickets ?? [], latestRun, filter), [tickets, latestRun, filter]);
+  const texts = useTicketTexts(projectId, filter.query.trim() !== '');
+  const shown = useMemo(
+    () => filterTickets(tickets ?? [], latestRun, filter, texts),
+    [tickets, latestRun, filter, texts],
+  );
   const allColumns = useMemo(() => byColumn(tickets ?? []), [tickets]);
   const visibleColumns = useMemo(() => byColumn(shown), [shown]);
 
@@ -233,7 +239,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
   };
 
   const canSeed = !ticketsLoading && !ticketsError && (tickets?.length ?? 0) === 0;
-  const open = tickets?.find((x) => x.id === openId);
+  const { ticket: open, error: openError } = useWholeTicket(tickets?.find((x) => x.id === openId));
 
   const ctx: BoardCtx = {
     projectId,
@@ -251,7 +257,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
     updateFilter,
     openImport: () => setImportOpen(true),
     patchTicket: patchLocal,
-    error,
+    error: error ?? (openError ? errorMessage(openError) : undefined),
     setError,
     merging,
     blockedDrop,
@@ -298,6 +304,7 @@ export function BoardPage({ projectId }: { projectId: string }) {
           run={latestRun.get(open.id)}
           onClose={() => {
             setArmedStart(undefined);
+            setMovedInDrawer(undefined);
             closeTicket();
           }}
           onChanged={patchLocal}
@@ -306,18 +313,21 @@ export function BoardPage({ projectId }: { projectId: string }) {
             if (status === open.status) return;
             // What a merge answers shows on the board, behind this.
             if (status === 'done') closeTicket();
+            setMovedInDrawer(open.id);
             void move(open, { status, beforeId: status === 'done' ? topOfDone() : null });
           }}
           onStep={(by) => {
             const column = allColumns.get(open.status) ?? [];
             const at = column.findIndex((x) => x.id === open.id);
             const before = column[by < 0 ? at - 1 : at + 2];
+            setMovedInDrawer(open.id);
             void move(open, { status: open.status, beforeId: before?.id ?? null });
           }}
           place={{
             first: allColumns.get(open.status)?.[0]?.id === open.id,
             last: allColumns.get(open.status)?.at(-1)?.id === open.id,
           }}
+          moveError={movedInDrawer === open.id ? error : undefined}
           onDiscard={async () => {
             closeTicket();
             await move(open, { status: 'done', beforeId: topOfDone() }, { skipMerge: true });

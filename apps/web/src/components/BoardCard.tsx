@@ -9,7 +9,7 @@ import {
   waitingLabel,
   waitingTitle,
 } from '../ticketDeps';
-import { statusName } from '../runStatus';
+import { clockTime, statusName } from '../runStatus';
 import { PRIORITY_LABELS } from '../taskFilter';
 import { personaMeta } from './PersonaBadge';
 import { StatusLabel } from './RunStatus';
@@ -92,6 +92,7 @@ export function TicketCard({
     conflictNote,
     ticket.labels.length > 0 && t('Labels: {list}', { list: ticket.labels.join(', ') }),
     waitingLabel(ticket.blockedBy),
+    ticket.startAt && t('Starts by itself: {time}', { time: clockTime(ticket.startAt) }),
     overlapWait && overlapWaitingLabel(overlapWait),
   ]
     .filter(Boolean)
@@ -144,6 +145,11 @@ export function TicketCard({
         {waitingLabel(ticket.blockedBy) && (
           <span className="card-waiting" title={waitingTitle(ticket.blockedBy)}>
             {waitingLabel(ticket.blockedBy)}
+          </span>
+        )}
+        {ticket.startAt && (
+          <span className="card-waiting">
+            {t('Starts by itself: {time}', { time: clockTime(ticket.startAt) })}
           </span>
         )}
         {overlapWait && (

@@ -59,7 +59,9 @@ export function startProblemText({ route, problem }: StartCheck, now = Date.now(
           });
     case 'cost_limit':
       return t(
-        'This task will wait until {day}: it would run on an API key, and the monthly cost limit is reached.',
+        problem.ofProject
+          ? 'This task will wait until {day}: it would run on an API key, and the monthly cost limit of this project is reached.'
+          : 'This task will wait until {day}: it would run on an API key, and the monthly cost limit is reached.',
         { day: new Date(problem.until).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' }) },
       );
     case 'no_local_model':

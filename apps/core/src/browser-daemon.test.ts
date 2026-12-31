@@ -238,7 +238,7 @@ describe('browser daemon keys', () => {
   });
 
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.10.0');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.11.0');
   });
 });
 

@@ -15,12 +15,15 @@ vi.mock('./hooks/eventHub', () => ({
 }));
 /** The answers to `/api/runs` that are still on their way, oldest first. */
 const reads: ((runs: Run[]) => void)[] = [];
+const askedOnly: string[] = [];
 vi.mock('./api', async (original) => ({
   ...(await original<typeof Api>()),
   api: (url: string) =>
     url === '/api/runs'
       ? new Promise<Run[]>((resolve) => reads.push(resolve))
-      : new Promise<never>(() => undefined),
+      : url.startsWith('/api/runs?ids=')
+        ? (askedOnly.push(url), Promise.resolve([{ id: 'r1', state: 'held' } as unknown as Run]))
+        : new Promise<never>(() => undefined),
 }));
 
 const { LiveEvents, useRuns } = await import('./hooks/liveData');
@@ -39,6 +42,7 @@ const settle = (step: () => void) =>
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   reads.length = 0;
+  askedOnly.length = 0;
   root = createRoot(document.body.appendChild(document.createElement('div')));
   const client = new QueryClient();
   await settle(() =>
@@ -92,4 +96,14 @@ it('takes a change as it comes while nothing is read', async () => {
   await settle(() => live.onEvent({ type: 'run', run: run('done') }));
   expect(shown()).toBe('done');
   expect(reads).toHaveLength(1);
+});
+
+it('reads only the runs of a task that moved, not the whole list', async () => {
+  const other = { id: 'r2', state: 'done', ticketId: 't2' } as Run;
+  await settle(() => reads[0]!([{ ...run('done'), ticketId: 't1' }, other]));
+  const ticket = { id: 't1', projectId: 'p1', status: 'review' };
+  await settle(() => live.onEvent({ type: 'ticket', ticket } as ServerEvent));
+  expect(askedOnly).toEqual(['/api/runs?ids=r1']);
+  expect(reads).toHaveLength(1);
+  expect(shown()).toBe('held,done');
 });

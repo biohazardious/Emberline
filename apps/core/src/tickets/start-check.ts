@@ -15,11 +15,14 @@ import type { Db } from '../db/index.js';
 import { localOnlyRoutes, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { endpointBusy, endpointRow } from '../endpoints/store.js';
 import { getFactorySettings, resolveRunRoutes, routeUsable } from '../factory/settings.js';
-import { waitsForCosts } from '../usage/cost-hold.js';
+import { costHold, waitsForCosts } from '../usage/cost-hold.js';
 
 export interface StartCheckScheduler {
   state(): Pick<SchedulerState, 'busy' | 'maxConcurrentRuns' | 'windows' | 'finishing' | 'waitsForDisk'>;
-  startable(chain: readonly Route[]): { open: Route | null; limitedUntil: Date | null | undefined };
+  startable(
+    chain: readonly Route[],
+    projectId?: string,
+  ): { open: Route | null; limitedUntil: Date | null | undefined };
 }
 export interface StartCheckTools {
   presence(provider: AgentId): { installed: boolean; installing: boolean; error: string | null };
@@ -38,7 +41,8 @@ export function startCheck(
   const localOnly = Boolean(query.projectId) && projectIsLocalOnly(db, query.projectId!);
   const signedIn = ({ agent, model }: Pick<Route, 'agent' | 'model'>) =>
     isLocalModel(model) || (settings.providerAuth?.[agent].authenticated ?? true);
-  const chainOf = (agent?: AgentId) => resolveRunRoutes(db, persona, { agent, model: query.model });
+  const chainOf = (agent?: AgentId) =>
+    resolveRunRoutes(db, persona, { agent, model: query.model }, query.projectId);
   const wanted = chainOf(query.agent);
   let chain = wanted;
   if (localOnly) {
@@ -57,10 +61,10 @@ export function startCheck(
   /** Its agent can start: a run on another one could only fail. */
   const ready = (r: Route) => tools.presence(r.agent).installed && signedIn(r) && routeUsable(db, r);
   if (settings.quotaPolicy.failed === 'fallback' && !ready(chain[0]!)) {
-    const takesOver = chain.findIndex((r) => ready(r) && scheduler.startable([r]).open);
+    const takesOver = chain.findIndex((r) => ready(r) && scheduler.startable([r], query.projectId).open);
     if (takesOver > 0) chain = chain.slice(takesOver);
   }
-  const { open, limitedUntil } = scheduler.startable(chain);
+  const { open, limitedUntil } = scheduler.startable(chain, query.projectId);
   const route = open ?? chain[0]!;
 
   /** Another enabled agent that is installed, signed in and not at its limit. */
@@ -68,8 +72,13 @@ export function startCheck(
     if (localOnly) return null;
     for (const agent of settings.enabledProviders) {
       if (agent === route.agent || !tools.presence(agent).installed) continue;
-      const [first] = resolveRunRoutes(db, persona, { agent });
-      if (first && signedIn(first) && routeUsable(db, first) && scheduler.startable([first]).open)
+      const [first] = resolveRunRoutes(db, persona, { agent }, query.projectId);
+      if (
+        first &&
+        signedIn(first) &&
+        routeUsable(db, first) &&
+        scheduler.startable([first], query.projectId).open
+      )
         return shown(first);
     }
     return null;
@@ -111,11 +120,15 @@ export function startCheck(
       instead: null,
     };
   }
-  const costsUntil = open ? null : waitsForCosts(db, route);
+  const costsUntil = open ? null : waitsForCosts(db, route, query.projectId);
   if (costsUntil)
     return {
       route: shown(route),
-      problem: { kind: 'cost_limit', until: costsUntil.toISOString() },
+      problem: {
+        kind: 'cost_limit',
+        until: costsUntil.toISOString(),
+        ofProject: costHold(db) === null,
+      },
       instead: instead(),
     };
   if (!open)

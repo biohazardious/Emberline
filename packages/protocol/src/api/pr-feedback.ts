@@ -1,8 +1,9 @@
 /**
- * API contracts: what a run's pull request got back on GitHub, failed checks and review comments, and
+ * API contracts: what a run's pull request got back on its Git server, failed checks and review comments, and
  * sending it to the agent (`/api/runs/:id/pr-feedback`).
  */
 import { z } from 'zod';
+import { ForgeProvider } from './forge.js';
 
 /** Automatic rounds in a row before Emberline stops and leaves the pull request to a person. */
 export const PR_FEEDBACK_ROUNDS = 3;
@@ -30,6 +31,7 @@ export const PrFeedbackStop = z.object({
 export type PrFeedbackStop = z.infer<typeof PrFeedbackStop>;
 
 export const PrFeedback = z.object({
+  provider: ForgeProvider,
   number: z.number().int(),
   url: z.string(),
   open: z.boolean(),

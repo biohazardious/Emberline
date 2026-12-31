@@ -26,7 +26,13 @@ import { describeGitError, type KnownSecrets, redactGitText } from '../git-gatew
 import { type GatewayRemote, gatewayHttpCredential, gatewayPushBranch } from '../git-gateway/remote-git.js';
 import { assertSupportedRemote, sshSetupError } from '../repository/git.js';
 import { BUILDS_DIR } from '../outputs/find.js';
-import { isMissing, type OpenedFile, openVerifiedFile, UnsafePathError } from '../outputs/safe-fs.js';
+import {
+  isMissing,
+  type OpenedFile,
+  openVerifiedFile,
+  realWorkspace,
+  UnsafePathError,
+} from '../outputs/safe-fs.js';
 
 const MAX_TEXT_BYTES = 512 * 1024;
 /** One side of a diff that is read whole, such as a picture. */
@@ -217,7 +223,7 @@ function deletedBlobs(rawOut: string): Map<string, string> {
 /** True when `abs`'s parent directory really lives inside the worktree (no symlinked directory escapes). */
 async function parentInside(root: string, abs: string): Promise<boolean> {
   try {
-    const [realRoot, realParent] = await Promise.all([realpath(root), realpath(path.dirname(abs))]);
+    const [realRoot, realParent] = await Promise.all([realWorkspace(root), realpath(path.dirname(abs))]);
     return realParent === realRoot || realParent.startsWith(realRoot + path.sep);
   } catch {
     return false;
@@ -226,12 +232,12 @@ async function parentInside(root: string, abs: string): Promise<boolean> {
 
 /**
  * Opens `rel` inside the worktree for reading through one verified descriptor: O_NOFOLLOW on the
- * last component, the descriptor's real path must be `realpath(worktree)/rel` (no symlinked parent)
+ * last component, the descriptor's real path must be `rel` in the real worktree (no symlinked parent)
  * and it must be a regular file. So an agent swapping a link, FIFO or device in after a check cannot
  * make core read it. Throws UnsafePathError for those, the plain error when missing.
  */
 async function openWorktreeFile(worktreePath: string, rel: string): Promise<OpenedFile> {
-  const real = path.join(await realpath(worktreePath), rel);
+  const real = path.join(await realWorkspace(worktreePath), rel);
   return openVerifiedFile(real, real);
 }
 
@@ -438,19 +444,7 @@ export async function readReviewSide(
       () => false,
     );
   if (!(await exists(rel))) {
-    // A renamed file's original lives under its old path.
-    const tokens = (
-      await gitRaw(worktreePath, ['diff', baseRef, '--name-status', '-z', '-M']).catch(() => '')
-    ).split('\0');
-    let old: string | null = null;
-    for (let i = 0; i < tokens.length; i++) {
-      const code = tokens[i];
-      if (!code) continue;
-      if (code.startsWith('R') || code.startsWith('C')) {
-        if (tokens[i + 2] === rel) old = tokens[i + 1] ?? null;
-        i += 2;
-      } else i += 1;
-    }
+    const old = await renamedFrom(worktreePath, [baseRef], rel);
     if (!old || !(await exists(old))) return null;
     basePath = old;
   }
@@ -462,6 +456,22 @@ export async function readReviewSide(
   if (stdout.length > MAX_ANCHOR_BYTES) throw new Error(`${rel} is larger than ${MAX_ANCHOR_BYTES} bytes`);
   if (isBinaryBuffer(stdout)) throw new Error(`${rel} is binary`);
   return stdout.toString('utf8');
+}
+
+/** The name a file had on the other side of `git diff <args>`; null when it was not renamed. */
+async function renamedFrom(worktreePath: string, args: string[], rel: string): Promise<string | null> {
+  const out = await gitRaw(worktreePath, ['diff', ...args, '--name-status', '-z', '-M']).catch(() => '');
+  const tokens = out.split('\0');
+  let old: string | null = null;
+  for (let i = 0; i < tokens.length; i++) {
+    const code = tokens[i];
+    if (!code) continue;
+    if (code.startsWith('R') || code.startsWith('C')) {
+      if (tokens[i + 2] === rel) old = tokens[i + 1] ?? null;
+      i += 2;
+    } else i += 1;
+  }
+  return old;
 }
 
 /**
@@ -622,6 +632,8 @@ interface FileSide {
   text: string;
   binary: boolean;
   bytes?: Buffer;
+  /** The file goes on after `text`. */
+  cut?: boolean;
 }
 
 async function readGitBlob(worktreePath: string, spec: string): Promise<FileSide | null> {
@@ -632,10 +644,14 @@ async function readGitBlob(worktreePath: string, spec: string): Promise<FileSide
       encoding: 'buffer',
     });
     if (isBinaryBuffer(stdout)) return { text: '', binary: true, bytes: stdout };
-    const slice = stdout.length > MAX_TEXT_BYTES ? stdout.subarray(0, MAX_TEXT_BYTES) : stdout;
-    return { text: slice.toString('utf8'), binary: false };
+    const cut = stdout.length > MAX_TEXT_BYTES;
+    return { text: stdout.subarray(0, MAX_TEXT_BYTES).toString('utf8'), binary: false, cut };
   } catch {
-    return null;
+    // Too large to read is not the same as not there.
+    return gitRaw(worktreePath, ['cat-file', '-e', spec]).then(
+      () => ({ text: '', binary: false, cut: true }),
+      () => null,
+    );
   }
 }
 
@@ -650,7 +666,8 @@ async function readWorktreeFile(worktreePath: string, rel: string): Promise<File
         return Buffer.concat(parts);
       };
       const head = await read(Math.min(opened.size, MAX_TEXT_BYTES));
-      if (!isBinaryBuffer(head)) return { text: head.toString('utf8'), binary: false };
+      if (!isBinaryBuffer(head))
+        return { text: head.toString('utf8'), binary: false, cut: opened.size > MAX_TEXT_BYTES };
       return {
         text: '',
         binary: true,
@@ -690,11 +707,20 @@ export async function inspectFileDiff(
   let origBlob: FileSide | null = null;
   let modBlob: FileSide | null = null;
   let patch = '';
+  let oldPath: string | null = null;
+  // A renamed file is compared with what it was under its old name.
+  const compare = async (from: string, args: string[]) => {
+    origBlob = await readGitBlob(worktreePath, `${from}:${rel}`);
+    if (!origBlob) oldPath = await renamedFrom(worktreePath, args, rel);
+    if (oldPath) origBlob = await readGitBlob(worktreePath, `${from}:${oldPath}`);
+    const names = oldPath ? ['-M', '--', oldPath, rel] : ['--', rel];
+    patch = await gitRaw(worktreePath, ['diff', ...args, ...names]).catch(() => '');
+    return origBlob;
+  };
 
   if (scope === 'staged') {
-    origBlob = await readGitBlob(worktreePath, `HEAD:${rel}`);
+    origBlob = await compare('HEAD', ['--cached']);
     modBlob = await readGitBlob(worktreePath, `:${rel}`);
-    patch = await gitRaw(worktreePath, ['diff', '--cached', '--', rel]).catch(() => '');
   } else if (scope === 'unstaged') {
     origBlob =
       (await readGitBlob(worktreePath, `:${rel}`)) ?? (await readGitBlob(worktreePath, `HEAD:${rel}`));
@@ -702,9 +728,8 @@ export async function inspectFileDiff(
     patch = await gitRaw(worktreePath, ['diff', '--', rel]).catch(() => '');
   } else {
     const from = (scope === 'review' && reviewed) || baseRef;
-    origBlob = await readGitBlob(worktreePath, `${from}:${rel}`);
+    origBlob = await compare(from, [from]);
     modBlob = await readWorktreeFile(worktreePath, rel);
-    patch = await gitRaw(worktreePath, ['diff', from, '--', rel]).catch(() => '');
   }
 
   const binary = Boolean(origBlob?.binary || modBlob?.binary);
@@ -712,7 +737,8 @@ export async function inspectFileDiff(
   const drawn = (side: FileSide | null) => (type && side?.bytes ? pictureSide(type, side.bytes) : null);
   const picture = { before: drawn(origBlob), after: drawn(modBlob) };
   const status: DiffFileStatus =
-    !origBlob && modBlob ? 'added' : origBlob && !modBlob ? 'deleted' : 'modified';
+    !origBlob && modBlob ? 'added' : origBlob && !modBlob ? 'deleted' : oldPath ? 'renamed' : 'modified';
+  const cut = !binary && Boolean(origBlob?.cut || modBlob?.cut || patch.length > MAX_TEXT_BYTES);
 
   return {
     path: rel,
@@ -723,6 +749,7 @@ export async function inspectFileDiff(
     modified: binary ? '' : (modBlob?.text ?? ''),
     patch: patch.slice(0, MAX_TEXT_BYTES),
     ...(picture.before || picture.after ? { picture } : {}),
+    ...(cut ? { cut } : {}),
   };
 }
 
@@ -733,9 +760,9 @@ export async function stageWorktreeFiles(worktreePath: string, body: GitStageBod
 
   if (body.unstage) {
     if (body.all) {
-      await git(worktreePath, ['reset', '-q', 'HEAD', '--', '.']).catch(() => undefined);
+      await git(worktreePath, ['reset', '-q', 'HEAD', '--', '.']);
     } else {
-      await git(worktreePath, ['reset', '-q', 'HEAD', '--', ...safePaths]).catch(() => undefined);
+      await git(worktreePath, ['reset', '-q', 'HEAD', '--', ...safePaths]);
     }
   } else if (body.all) {
     await git(worktreePath, ['add', '-A']);

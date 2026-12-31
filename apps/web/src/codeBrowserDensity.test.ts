@@ -280,6 +280,17 @@ describe('LiveBrowserStudio interactions and progressive disclosure', () => {
       el.textContent?.includes('Resize phone'),
     )!;
     await click(phoneItem);
+    expect(actions).toContainEqual(expect.objectContaining({ action: 'resize', device: 'mobile' }));
+
+    // Full screen: Escape leaves it.
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="Browser tools"]')!);
+    const items = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    await click(items.find((el) => el.textContent === 'Enter fullscreen')!);
+    expect(container.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull();
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    });
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
 
     // Send keys disclosure.
     await click(getButton('Send keys', container));

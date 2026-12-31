@@ -4,7 +4,7 @@ import { AgentPersona } from './personas.js';
 import { PermissionMode } from './projects.js';
 import { AgentId, AgentModelId, Run } from './runs.js';
 import { TestAccountChoice } from './test-accounts.js';
-import { Ticket, TicketLabels, TicketPriority, UpdateTicketBody } from './tickets.js';
+import { StartTime, Ticket, TicketLabels, TicketPriority, UpdateTicketBody } from './tickets.js';
 
 /**
  * A draft `ref` in its stored form: lowercase letters, digits and hyphens, starting with a letter
@@ -95,6 +95,8 @@ export const CreateTaskBody = z
     autoStart: z.boolean().default(true),
     /** False saves it to the Backlog. */
     start: z.boolean().default(true),
+    /** Saves it, and starts it by itself at this time. */
+    startAt: StartTime.optional(),
   })
   .refine((b) => b.prompt || b.attachments.length > 0, 'Describe the task or attach a file.');
 export type CreateTaskBody = z.input<typeof CreateTaskBody>;
@@ -139,7 +141,12 @@ export const StartCheck = z.object({
       /** The task waits; `until` is null while the reset time is unknown. */
       z.object({ kind: z.literal('usage_limit'), until: z.string().nullable() }),
       /** The task waits: it would be billed per token, and the month's cost limit is reached. */
-      z.object({ kind: z.literal('cost_limit'), until: z.string() }),
+      z.object({
+        kind: z.literal('cost_limit'),
+        until: z.string(),
+        /** It is the project's own limit. */
+        ofProject: z.boolean().default(false),
+      }),
       /** OpenCode, or a project that uses only local models, and no model server is ready for it. */
       z.object({ kind: z.literal('no_local_model'), localOnly: z.boolean() }),
       /** The task waits until the model server answers, or has a free place. */

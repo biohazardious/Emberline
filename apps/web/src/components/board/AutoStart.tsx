@@ -22,7 +22,7 @@ export function AutoStartSwitch({
   if (!state.available) {
     return (
       <p className="board-auto-start muted">
-        {tx('Automatic starts are off in <link>Settings</link>.', {
+        {tx('Automatic starts are paused for all projects in <link>Settings</link>.', {
           link: <Link href="/settings?tab=checks" />,
         })}
       </p>
@@ -59,14 +59,14 @@ export function AutoStartHint({
   tickets: readonly Ticket[] | undefined;
   openTicket: (id: string) => void;
 }) {
-  if (!state?.available || wanted !== undefined) return null;
+  if (!state || wanted !== undefined) return null;
   if (state.notice)
     return (
       <div className="banner banner-warn banner-actions" role="status">
         <NoticeText notice={state.notice} openTicket={openTicket} />
       </div>
     );
-  if (!onlyBacklog(state, tickets)) return null;
+  if (!state.available || !onlyBacklog(state, tickets)) return null;
   return (
     <p className="banner banner-info" role="status">
       {t('No task is in Ready. Move one there from the Backlog, and it starts by itself.')}

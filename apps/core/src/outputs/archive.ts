@@ -27,7 +27,7 @@ import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
 import type { Db } from '../db/index.js';
 import { buildOutputs, projects, runEvents, runs, tickets } from '../db/schema.js';
-import { notFound } from '../errors.js';
+import { conflict, notFound } from '../errors.js';
 import { getFactorySettings } from '../factory/settings.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { predecessorChain, successorChain } from '../runs/handoff-chain.js';
@@ -362,10 +362,14 @@ export class BuildOutputArchive {
   async remove(id: string): Promise<void> {
     const row = this.get(id);
     if (!row) throw notFound('no such build output');
-    const present = await this.lock.run(row.projectId, async () => {
-      const current = this.get(id);
-      return current ? this.tombstone(current) : false;
-    });
+    const present = await this.lock
+      .run(row.projectId, async () => {
+        const current = this.get(id);
+        return current ? this.tombstone(current) : false;
+      })
+      .catch((error: unknown) => {
+        throw conflict(`The file could not be deleted: ${(error as Error).message}`);
+      });
     if (!present) throw notFound('file no longer on disk');
   }
 
@@ -916,18 +920,26 @@ export class BuildOutputArchive {
     for (const row of rows) {
       if (total <= quota) break;
       if (row.pinned) continue;
-      await this.tombstone(row);
-      total -= row.sizeBytes;
+      try {
+        await this.tombstone(row);
+        total -= row.sizeBytes;
+      } catch {
+        // It still takes its space: the next one goes in its place, and this one is tried again later.
+      }
     }
   }
 
   /**
    * Removes the file and keeps the row as a hidden tombstone (evicted or deleted). The file is
    * unlinked only inside its verified directory (a link planted in its place is removed itself,
-   * never its target). True if the file was there.
+   * never its target). True if the file was there; throws, and keeps the row as it is, when it could not go.
    */
   private async tombstone(row: BuildOutputRow): Promise<boolean> {
-    const removed = await this.files.unlinkFile(row.storedPath).catch(() => false);
+    const removed = await this.files.unlinkFile(row.storedPath).catch((error: unknown) => {
+      // What a planted link leads to is not the stored file.
+      if (error instanceof UnsafePathError) return false;
+      throw error;
+    });
     this.db
       .update(buildOutputs)
       .set({ evictedAt: new Date(), pinned: false })

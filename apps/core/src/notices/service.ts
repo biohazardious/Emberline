@@ -8,6 +8,7 @@ const FABLE_SHOWN_KEY = 'notices.fableShown';
 const GEMINI_REMOVED_SHOWN_KEY = 'notices.geminiRemovedShown';
 /** Dismissed notices are kept so they do not come back; only this many of them. */
 const KEPT_DISMISSED = 200;
+const UNKNOWN_PROXY = 'unknown_proxy';
 
 /** Where the notices point: both the provider models and the persona routes live on this tab. */
 const SETTINGS_LINK = '/settings?tab=providers';
@@ -75,7 +76,25 @@ export class NoticeService extends EventEmitter<NoticeServiceEvents> {
 
   /** A read worked again: the open failure notice of that provider closes. */
   readRecovered(agent: AgentId): void {
-    const key = `models_unread:${agent}`;
+    this.recovered(`models_unread:${agent}`);
+  }
+
+  /** A signed-in person came through a web server that EMBERLINE_TRUST_PROXY does not name. */
+  unknownProxy(address: string): void {
+    this.add({
+      kind: 'unknown_proxy',
+      key: UNKNOWN_PROXY,
+      title: 'Emberline does not know the web server in front of it',
+      text: `Every visitor who comes through it looks like the same computer (${address}), so five wrong passwords from anyone close the sign-in for all of them for 15 minutes. Set EMBERLINE_TRUST_PROXY to the address of that web server, and have it overwrite X-Forwarded-For.`,
+      link: null,
+    });
+  }
+
+  proxyKnown(): void {
+    this.recovered(UNKNOWN_PROXY);
+  }
+
+  private recovered(key: string): void {
     const all = this.load();
     const now = new Date().toISOString();
     let changed = false;

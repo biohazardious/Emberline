@@ -8,16 +8,18 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
 import {
+  DEPLOY_PLACES_MAX,
   DeployBody,
   type Deployment,
   type DeploymentLog,
   type DeployServer,
+  DeployPlace,
   type DeployServerCheck,
-  DeployTarget,
+  type DeployTarget,
   type DeployView,
-  SetDeployTargetBody,
+  SetDeployPlaceBody,
 } from '@emberline/protocol';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, not, or, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
 import { deployments, projects } from '../db/schema.js';
@@ -50,6 +52,7 @@ import {
   trustServer,
   updateServer,
 } from './servers.js';
+import { keepsBackups } from '../backups/second-place.js';
 import { ServerConnection } from './ssh.js';
 
 export type DeploymentRow = typeof deployments.$inferSelect;
@@ -81,10 +84,16 @@ interface DeployEvents {
   ended: [deployment: DeploymentRow];
 }
 
-const shown = (row: DeploymentRow): Deployment => ({
+type Spot = Pick<DeployTarget, 'serverId' | 'folder'>;
+const sameSpot = (a: { serverId: string | null; folder: string }, b: Spot): boolean =>
+  a.serverId === b.serverId && a.folder === b.folder;
+const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const shown = (row: DeploymentRow, places: readonly DeployPlace[]): Deployment => ({
   id: row.id,
   projectId: row.projectId,
   serverName: row.serverName,
+  place: places.find((place) => sameSpot(row, place))?.name ?? null,
   commit: row.commit,
   subject: row.subject,
   state: row.state,
@@ -162,11 +171,11 @@ export class DeployService extends EventEmitter<DeployEvents> {
       .select({ id: projects.id, name: projects.name })
       .from(projects)
       .all()
-      .map(({ id, name }) => ({ name, serverId: this.target(id)?.serverId }));
+      .map(({ id, name }) => ({ name, serverIds: this.places(id).map((place) => place.serverId) }));
     return serverRows(this.db).map((row) =>
       shownServer(
         row,
-        used.filter((x) => x.serverId === row.id).map((x) => x.name),
+        used.filter((x) => x.serverIds.includes(row.id)).map((x) => x.name),
       ),
     );
   }
@@ -203,6 +212,11 @@ export class DeployService extends EventEmitter<DeployEvents> {
 
   removeServer(id: string): void {
     this.assertServerIdle(id);
+    if (keepsBackups(this.db, id))
+      throw conflict(
+        'Emberline’s backups are copied to this server. Choose another place in Settings, under Backups, first.',
+        'deploy_server_backups',
+      );
     deleteServer(this.db, id);
   }
 
@@ -216,7 +230,7 @@ export class DeployService extends EventEmitter<DeployEvents> {
     return checkServer(this.db, id);
   }
 
-  // A project's place
+  // A project's places
 
   private project(projectId: string) {
     const row = this.db.select().from(projects).where(eq(projects.id, projectId)).get();
@@ -224,34 +238,65 @@ export class DeployService extends EventEmitter<DeployEvents> {
     return row;
   }
 
-  /** Null as well when its server was removed. */
-  target(projectId: string): DeployTarget | null {
-    const parsed = DeployTarget.safeParse(readProjectSettings(this.db, projectId).deploy);
-    if (!parsed.success) return null;
-    return serverRows(this.db).some((row) => row.id === parsed.data.serverId) ? parsed.data : null;
+  /** Without those whose server was removed. */
+  places(projectId: string): DeployPlace[] {
+    const { deploy } = readProjectSettings(this.db, projectId);
+    if (!deploy) return [];
+    const names = new Map(serverRows(this.db).map((row) => [row.id, row.name]));
+    // Before a project could have several places it had one without a name.
+    const old = Array.isArray(deploy) ? null : (deploy as Partial<DeployTarget>);
+    const stored: unknown[] = old
+      ? [{ ...old, id: 'first', name: names.get(old.serverId ?? '') }]
+      : (deploy as unknown[]);
+    return stored.flatMap((entry) => {
+      const { data } = DeployPlace.safeParse(entry);
+      return data && names.has(data.serverId) ? [data] : [];
+    });
   }
 
-  /** The name of the server it is deployed to. */
-  serverName(projectId: string): string | null {
-    const target = this.target(projectId);
-    return target && serverRow(this.db, target.serverId).name;
+  /** What the places are called, and their servers: all that a model is told of them. */
+  placeNames(projectId: string): { name: string; server: string }[] {
+    return this.places(projectId).map(({ name, serverId }) => ({
+      name,
+      server: serverRow(this.db, serverId).name,
+    }));
   }
 
-  async setTarget(projectId: string, input: unknown): Promise<DeployView> {
-    const { target } = SetDeployTargetBody.parse(input);
+  /** The place the person means: the one of that name, or the only one there is. */
+  meant(projectId: string, name: string | null | undefined): DeployPlace | null {
+    const places = this.places(projectId);
+    if (name) return places.find((place) => sameName(place.name, name)) ?? null;
+    return places.length === 1 ? places[0]! : null;
+  }
+
+  async setPlace(projectId: string, input: unknown): Promise<DeployView> {
+    const { id, place } = SetDeployPlaceBody.parse(input);
     this.project(projectId);
     await this.deciding.run(projectId, async () => {
       this.assertIdle(projectId);
-      if (target) {
-        serverRow(this.db, target.serverId);
+      const places = this.places(projectId);
+      if (id !== null && !places.some((x) => x.id === id))
+        throw conflict('The place has changed since you looked. Look at it again.', 'deploy_moved');
+      const rest = places.filter((x) => x.id !== id);
+      if (place) {
+        serverRow(this.db, place.serverId);
+        if (rest.length >= DEPLOY_PLACES_MAX)
+          throw conflict(`A project has at most ${DEPLOY_PLACES_MAX} places.`, 'deploy_too_many_places');
+        if (rest.some((x) => sameName(x.name, place.name)))
+          throw conflict('Another place of this project has this name already.', 'deploy_name_taken');
+        if (rest.some((x) => sameSpot(x, place)))
+          throw conflict('Another place of this project uses this folder already.', 'deploy_folder_taken');
         const others = this.db.select({ id: projects.id, name: projects.name }).from(projects).all();
-        for (const other of others) {
-          const there = other.id === projectId ? null : this.target(other.id);
-          if (there?.serverId === target.serverId && there.folder === target.folder)
+        for (const other of others)
+          if (other.id !== projectId && this.places(other.id).some((x) => sameSpot(x, place)))
             throw conflict(`This folder belongs to another project: ${other.name}`, 'deploy_folder_taken');
-        }
       }
-      writeProjectSettings(this.db, projectId, { deploy: target });
+      const deploy = !place
+        ? rest
+        : id === null
+          ? [...places, { ...place, id: randomUUID() }]
+          : places.map((x) => (x.id === id ? { ...place, id } : x));
+      writeProjectSettings(this.db, projectId, { deploy });
     });
     this.emit('change', projectId);
     return this.view(projectId);
@@ -280,42 +325,33 @@ export class DeployService extends EventEmitter<DeployEvents> {
 
   async view(projectId: string): Promise<DeployView> {
     const { defaultBranch } = this.project(projectId);
-    const target = this.target(projectId);
     const next = await this.tip(projectId);
-    const live = target && this.lastLive(projectId, target);
+    const places = this.places(projectId);
+    const newest = (count: number, ...where: (SQL | undefined)[]) =>
+      this.db
+        .select()
+        .from(deployments)
+        .where(and(eq(deployments.projectId, projectId), ...where))
+        .orderBy(desc(deployments.id))
+        .limit(count)
+        .all()
+        .map((row) => shown(row, places));
+    const at = ({ serverId, folder }: Spot) =>
+      and(eq(deployments.serverId, serverId), eq(deployments.folder, folder));
+    const anywhere = or(...places.map(at));
     return {
       servers: serverRows(this.db).map(({ id, name }) => ({ id, name })),
-      target,
+      places: places.map((place) => ({
+        ...place,
+        live: newest(1, at(place), eq(deployments.state, 'live'))[0] ?? null,
+        deployments: newest(SHOWN, at(place)),
+      })),
       suggestedCommand: next ? await this.suggestedCommand(projectId, next.commit) : '',
       branch: defaultBranch,
       next,
-      live: live ? shown(live) : null,
-      deployments: this.db
-        .select()
-        .from(deployments)
-        .where(eq(deployments.projectId, projectId))
-        .orderBy(desc(deployments.id))
-        .limit(SHOWN)
-        .all()
-        .map(shown),
+      // The server of a row is null once it was removed.
+      elsewhere: newest(SHOWN, anywhere && or(isNull(deployments.serverId), not(anywhere))),
     };
-  }
-
-  private lastLive(projectId: string, { serverId, folder }: DeployTarget): DeploymentRow | undefined {
-    return this.db
-      .select()
-      .from(deployments)
-      .where(
-        and(
-          eq(deployments.projectId, projectId),
-          eq(deployments.state, 'live'),
-          eq(deployments.serverId, serverId),
-          eq(deployments.folder, folder),
-        ),
-      )
-      .orderBy(desc(deployments.id))
-      .limit(1)
-      .get();
   }
 
   // Deploying
@@ -326,7 +362,7 @@ export class DeployService extends EventEmitter<DeployEvents> {
 
   result(id: number): Deployment | null {
     const row = this.row(id);
-    return row ? shown(row) : null;
+    return row ? shown(row, this.places(row.projectId)) : null;
   }
 
   logOf(projectId: string, id: number): DeploymentLog {
@@ -345,17 +381,18 @@ export class DeployService extends EventEmitter<DeployEvents> {
   }
 
   /**
-   * The person's yes to this commit at this place: the newest one, or an earlier one that ran there
-   * before. `link` stores whose yes it was in one step with it, so that a restart repeats nothing.
+   * The person's yes to this commit at this place: the newest one, or an earlier one that ran at one
+   * of the project's places before, so that what was tried at one of them can go to another. `link` stores whose yes it was in one step with it, so that a restart repeats nothing.
    */
   async deploy(projectId: string, input: unknown, link?: (id: number) => void): Promise<Deployment> {
     const { commit, serverId, folder, command } = DeployBody.parse(input);
     return this.deciding.run(projectId, async () => {
       this.assertIdle(projectId);
       const { path, slug, defaultBranch } = this.project(projectId);
-      const target = this.target(projectId);
-      if (!target) throw conflict('Choose a server for this project first.', 'deploy_no_target');
-      if (target.serverId !== serverId || target.folder !== folder)
+      const places = this.places(projectId);
+      if (places.length === 0) throw conflict('Choose a server for this project first.', 'deploy_no_target');
+      const target = places.find((place) => sameSpot(place, { serverId, folder }));
+      if (!target)
         throw conflict('The place has changed since you looked. Look at it again.', 'deploy_moved');
       if (command !== undefined && target.command !== command)
         throw conflict('The command has changed since you looked. Look at it again.', 'deploy_moved');
@@ -398,7 +435,7 @@ export class DeployService extends EventEmitter<DeployEvents> {
         await this.send(row, target, path, slug);
         await this.follow(row.id);
       });
-      return shown(row);
+      return shown(row, places);
     });
   }
 

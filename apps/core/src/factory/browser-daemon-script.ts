@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.10.0';
+export const BROWSER_DAEMON_VERSION = '1.11.0';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -166,6 +166,9 @@ let ephemeralTabIds = new Set();
 let ephemeralSeenAt = 0;
 let nextActionId = 900000;
 const attachedTabs = new Set();
+/** tab id -> the size its page was given, and the connection that keeps it: the size ends with that. */
+const heldSizes = new Map();
+const DEVICE_SIZES = { tablet: { width: 768, height: 1024 }, mobile: { width: 390, height: 844 } };
 let launchingBrowser = null;
 let playtestTimer = null;
 let playtestEndsAt = 0;
@@ -767,6 +770,37 @@ async function withCdpPage(tab, fn) {
   }
 }
 
+/** Lays a tab's page out as a tablet or a phone does, until it gets another size; any other name is the usual size. */
+async function setDevice(tab, device) {
+  const before = heldSizes.get(tab.id);
+  heldSizes.delete(tab.id);
+  if (before) try { before.ws.close(); } catch {}
+  if (!Object.hasOwn(DEVICE_SIZES, device)) return;
+  const ws = new WebSocket(tab.webSocketDebuggerUrl);
+  const held = { device, ws };
+  await new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('CDP WebSocket connect timeout')), 2500);
+    const ended = () => {
+      clearTimeout(t);
+      if (heldSizes.get(tab.id) === held) heldSizes.delete(tab.id);
+      reject(new Error('CDP WebSocket closed'));
+    };
+    ws.onerror = ended;
+    ws.onclose = ended;
+    ws.onopen = () => {
+      heldSizes.set(tab.id, held);
+      const params = { ...DEVICE_SIZES[device], deviceScaleFactor: 1, mobile: true };
+      ws.send(JSON.stringify({ id: 1, method: 'Emulation.setDeviceMetricsOverride', params }));
+      ws.send(JSON.stringify({ id: 2, method: 'Emulation.setTouchEmulationEnabled', params: { enabled: true } }));
+    };
+    ws.onmessage = (ev) => {
+      if (JSON.parse(String(ev.data)).id !== 2) return;
+      clearTimeout(t);
+      resolve();
+    };
+  });
+}
+
 const KEY_MAP = {
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\\r' },
   Space: { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
@@ -1366,6 +1400,7 @@ async function captureState(q) {
     pointer: pointerByTab.get(tab.id) || null,
     playtestElsewhere: playtestHeldByOther(playtestRunning, playtestProjectId, q.projectId),
     following,
+    ...(heldSizes.has(tab.id) ? { device: heldSizes.get(tab.id).device } : {}),
     ...(ofRun ? { ofRun } : {}),
     imageDataUrl,
     capturedAt: nowIso,
@@ -1374,7 +1409,7 @@ async function captureState(q) {
       : ephemeral
         ? '⚡ Streaming Agent Playwright session (:9223) live!'
         : imageDataUrl
-          ? 'Live Chromium CDP stream (1280×720) · Shared with Playwright MCP'
+          ? 'Live Chromium CDP stream · Shared with Playwright MCP'
           : 'Waiting for browser frame…',
   };
 }
@@ -1444,7 +1479,7 @@ async function handleAction(body, q) {
     return captureState(q);
   }
 
-  const { tab, ephemeral } = await resolveShown(q);
+  const { tab, ephemeral, following } = await resolveShown(q);
   if (!tab) {
     // Nothing to start Auto-Interact on: the answer says why it did not start.
     if (action === 'start_playtest') return { ...(await captureState(q)), playtestNotStarted: 'no_tab' };
@@ -1465,6 +1500,13 @@ async function handleAction(body, q) {
   if (action === 'inspect') {
     const picked = await withCdpPage(tab, (call) => inspectAt(call, body.x, body.y, body.up)).catch(() => null);
     return { ...(await captureState(q)), picked };
+  }
+
+  if (action === 'resize') {
+    // An agent's page keeps the size the agent gave it.
+    if (!following) await setDevice(tab, String(body.device)).catch(() => {});
+    await new Promise((r) => setTimeout(r, 200));
+    return captureState(q);
   }
 
   if (action === 'click' || action === 'type' || action === 'key') {

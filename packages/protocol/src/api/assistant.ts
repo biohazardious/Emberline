@@ -92,7 +92,13 @@ export type UpdateAssistantSettingsBody = z.input<typeof UpdateAssistantSettings
 export const AssistantView = AssistantSettings.extend({
   /** The newest message of all chats, so that a page showing another chat can say so. */
   latest: z
-    .object({ projectId: z.string().nullable(), groupId: z.string().optional(), id: z.number().int() })
+    .object({
+      projectId: z.string().nullable(),
+      groupId: z.string().optional(),
+      id: z.number().int(),
+      /** Its answer is still on the way. */
+      thinking: z.boolean().optional(),
+    })
     .nullable(),
   /** The agents that could answer now: installed and signed in, or with a model on the person's own server. */
   ready: z.array(AgentId),
@@ -200,6 +206,8 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
     mergeFor: AssistantMergeScope.optional(),
     /** The person is asked to deploy once all of it is merged. */
     deploy: z.boolean().optional(),
+    /** The name of the place they want it at, where the project has several. */
+    place: z.string().optional(),
   }),
   /** Tasks in several projects of a group, started with one yes. */
   z.object({
@@ -215,9 +223,10 @@ export const AssistantProposal = z.discriminatedUnion('kind', [
     mergeFor: AssistantMergeScope.optional(),
     /** The projects the person asked to deploy once their work is merged. */
     deploy: z.array(z.string()).optional(),
+    place: z.string().optional(),
   }),
   /** What is merged already, on the person's server. It needs a yes to exactly the commit shown. */
-  z.object({ kind: z.literal('deploy'), projectId: z.string() }),
+  z.object({ kind: z.literal('deploy'), projectId: z.string(), place: z.string().optional() }),
   /** One feature planned across a group by an agent, whose tasks wait for a yes of their own. */
   z.object({
     kind: z.literal('group_plan'),
@@ -269,8 +278,8 @@ export const AssistantAftermath = z.object({
   pushes: z.boolean(),
   /** Where a push would go; null without a connected repository. */
   pushTo: AssistantPushTarget.nullable(),
-  /** The name of the server it is deployed to; null when it has none. */
-  deployTo: z.string().nullable(),
+  /** The names of the places it can be deployed to. */
+  deployTo: z.array(z.string()),
 });
 export type AssistantAftermath = z.infer<typeof AssistantAftermath>;
 

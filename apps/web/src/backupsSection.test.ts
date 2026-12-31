@@ -5,7 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { BackupsSection } from './components/settings/BackupsSection';
-import { apiRoutes, choose, cleanup, click, getButton, queryButton, renderDom, waitFor } from './domRender';
+import {
+  apiRoutes,
+  choose,
+  cleanup,
+  click,
+  getButton,
+  queryButton,
+  renderDom,
+  typeInto,
+  waitFor,
+} from './domRender';
 
 vi.mock('./api', async (original) => ({ ...(await original<typeof ApiModule>()), api: vi.fn() }));
 
@@ -25,6 +35,14 @@ beforeEach(() => {
     lastError: null,
     lastRestore: null,
     manualKeep: 10,
+    second: {
+      place: null,
+      servers: [{ id: 's1', name: 'NAS' }],
+      copying: false,
+      copies: 0,
+      lastAt: null,
+      lastError: null,
+    },
     activeRuns: 0,
   };
   vi.mocked(api).mockImplementation(
@@ -42,6 +60,10 @@ beforeEach(() => {
           nextAt: '2026-12-23T00:00:00.000Z',
         };
         return data;
+      },
+      'PUT /api/backups/second-place': (body) => {
+        sent.push(JSON.stringify(body));
+        return (data = { ...data, second: { ...data.second, ...(body as object) } });
       },
       [`DELETE /api/backups/${NAME}`]: () => {
         sent.push('delete');
@@ -68,6 +90,19 @@ const open = async () => {
 const dialog = () => document.querySelector<HTMLElement>('#restore-backup')!;
 
 describe('Settings → Backups', () => {
+  it('copies backups to a server too', async () => {
+    const page = await open();
+    const label = [...page.querySelectorAll('label')].find((l) => l.textContent === 'Copy every backup to')!;
+    await choose(document.getElementById(label.htmlFor) as HTMLButtonElement, 's1');
+    await typeInto(
+      page.querySelector<HTMLInputElement>('input[aria-label="Folder for the copies"]')!,
+      '~/copies',
+    );
+    await click(getButton('Try and save', page));
+    await waitFor(() => expect(page.textContent).toContain('The place works.'));
+    expect(sent).toEqual([JSON.stringify({ place: { kind: 'server', serverId: 's1', folder: '~/copies' } })]);
+  });
+
   it('makes a backup, and asks before it deletes one', async () => {
     const page = await open();
     await click(getButton('Back up now', page));
@@ -86,16 +121,17 @@ describe('Settings → Backups', () => {
   it('shows the time and the number to keep only with a schedule, and the day only for a weekly one', async () => {
     const page = await open();
     expect(page.querySelector('input[type="time"]')).toBeNull();
-    const every = page.querySelector<HTMLButtonElement>('.ui-select')!;
+    const schedule = page.querySelector<HTMLElement>('form')!;
+    const every = schedule.querySelector<HTMLButtonElement>('.ui-select')!;
     await choose(every, 'day');
     await waitFor(() => expect(page.querySelector('input[type="time"]')).not.toBeNull());
     expect(sent).toEqual(['{"every":"day"}']);
     // The server's time zone, not the browser's.
     expect(page.textContent).toMatch(/Next: Dec 23, 2026, 3:00\sAM \(Europe\/Istanbul\)/);
-    expect(page.querySelectorAll('.ui-select')).toHaveLength(1);
+    expect(schedule.querySelectorAll('.ui-select')).toHaveLength(1);
     await choose(every, 'week');
-    await waitFor(() => expect(page.querySelectorAll('.ui-select')).toHaveLength(2));
-    expect(page.querySelectorAll('.ui-select')[1]!.textContent).toBe('Sunday');
+    await waitFor(() => expect(schedule.querySelectorAll('.ui-select')).toHaveLength(2));
+    expect(schedule.querySelectorAll('.ui-select')[1]!.textContent).toBe('Sunday');
   });
 
   it('says that the last scheduled backup failed', async () => {

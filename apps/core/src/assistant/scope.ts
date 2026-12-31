@@ -12,9 +12,15 @@ export const ALL_PROJECTS = 'all';
 /** A project by the name a model may be told; undefined for one it is not to hear of. */
 export type NameOf = (projectId: string) => string | undefined;
 
+/** A place a project can be deployed to, as a model may know it. */
+export interface DeployPlaceName {
+  name: string;
+  server: string;
+}
+
 /** What the assistant can name in a proposal. */
 export interface AssistantScope {
-  projects: { id: string; slug: string; name: string; connected?: boolean; server?: string | null }[];
+  projects: { id: string; slug: string; name: string; connected?: boolean; places?: DeployPlaceName[] }[];
   groups: { id: string; name: string }[];
   /** The group the chat is about: `projects` are its projects, and one answer can be for several. */
   group?: { id: string; name: string };
@@ -49,8 +55,8 @@ export function assistantScope(
   db: Db,
   chat: AssistantChatId,
   cloud: boolean,
-  /** The name of the server that a project is deployed to. */
-  serverOf: (projectId: string) => string | null = () => null,
+  /** The places that a project can be deployed to. */
+  placesOf: (projectId: string) => DeployPlaceName[] = () => [],
 ): AssistantScope {
   const all = db
     .select({ id: projects.id, slug: projects.slug, name: projects.name, repoUrl: projects.repoUrl })
@@ -67,7 +73,7 @@ export function assistantScope(
   return {
     projects: all
       .filter((p) => !hidden.has(p.id) && about(p.id))
-      .map(({ repoUrl, ...p }) => ({ ...p, connected: repoUrl !== null, server: serverOf(p.id) })),
+      .map(({ repoUrl, ...p }) => ({ ...p, connected: repoUrl !== null, places: placesOf(p.id) })),
     others: all
       .filter((p) => !hidden.has(p.id) && !about(p.id))
       .map(({ id, slug, name }) => ({ id, slug, name })),

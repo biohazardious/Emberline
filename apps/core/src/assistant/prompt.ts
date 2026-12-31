@@ -45,7 +45,7 @@ import { CHANGE_KINDS, type Changes, DraftChange } from './changes.js';
 import type { FileContent } from './files.js';
 import { groupOfNewProject, newProjectsOf, projectsNamed } from './grouping.js';
 import { tooShortForALanguage } from './language.js';
-import { ALL_PROJECTS, type AssistantScope, leftOutText, ownGroup } from './scope.js';
+import { ALL_PROJECTS, type AssistantScope, type DeployPlaceName, leftOutText, ownGroup } from './scope.js';
 import type { Workers } from './workers.js';
 
 const PROJECTS_MAX = 40;
@@ -155,6 +155,7 @@ export const ANSWER_SCHEMA = JSON.stringify({
     merge_for: { type: 'string', enum: ['request', 'project', 'all'] },
     push: { type: 'boolean' },
     deploy: { type: 'string' },
+    deploy_to: { type: 'string' },
     changes: {
       type: 'array',
       items: {
@@ -211,6 +212,7 @@ A task is worked on by one coding agent in its own copy of the project. Its work
 - "review_first": true, only beside "tasks", when the person wants to see or approve the work of this request before it is committed to their project or merged, for example "add a menu, but show me before you commit". Then leave "merge" out.
 - "merge_for": only beside "merge" or "review_first", when the person says it for more than this request: "project" for this project from now on, "all" for every project from now on. Without such words leave it out: it holds for this request, and the card lets them change that.
 - "deploy": only when the person asks to deploy, publish or bring a project live: the short name of that project, not of the server. Beside "tasks" it means once their work is merged, so "merge" is true too. With an empty list of tasks it deploys what is merged already. The server changes only after the work is merged, so never say that it is live. It works for projects that have a server; for others say what the person has to do first: add a server in Settings, under Servers, and choose it on the project's Git page, under Deploy. You do not know the address, login or key of a server, and never ask for them in this chat.
+- "deploy_to": only beside "deploy", for a project with several places, such as Test and Live: the name of the place the person means, when they say it. When they do not, leave it out: the card lets them choose.
 
 What to build it with: ${TARGET_SYSTEM_RULES}
 
@@ -262,6 +264,15 @@ const finishedTasks = (db: Db, projectId: string): number =>
     .where(and(eq(tickets.projectId, projectId), eq(tickets.status, 'done')))
     .get()?.n ?? 0;
 
+/** Where it can be deployed to, for a sentence about it. */
+function deployFacts([place, ...more]: readonly DeployPlaceName[] = []): string {
+  if (!place) return 'no server to deploy to yet';
+  const quoted = (name: string) => JSON.stringify(oneLine(name, 80));
+  if (more.length === 0) return `deployed to the server ${quoted(place.server)}`;
+  const all = [place, ...more].map(({ name, server }) => `${quoted(name)} (server ${quoted(server)})`);
+  return `deployed to one of its places: ${all.join(', ')}`;
+}
+
 function projectFacts(db: Db, project: AssistantScope['projects'][number]): string {
   const { mergeWhenChecksPass } = effectiveFactorySettings(db, project.id);
   return [
@@ -274,9 +285,7 @@ function projectFacts(db: Db, project: AssistantScope['projects'][number]): stri
       : project.connected
         ? 'Main is not pushed by itself, unless "push" is true.'
         : 'No Git server is connected, so nothing can be pushed: the person connects one on the Git page.',
-    project.server
-      ? `It is deployed to the server "${oneLine(project.server, 80)}".`
-      : 'It has no server to deploy to yet.',
+    `Its server: ${deployFacts(project.places)}.`,
     `Finished tasks: ${finishedTasks(db, project.id)}`,
     ...(projectIsLocalOnly(db, project.id)
       ? [
@@ -303,7 +312,7 @@ function groupFacts(db: Db, scope: AssistantScope, group: { id: string; name: st
         : project.connected
           ? 'main is not pushed by itself'
           : 'no Git server is connected',
-      project.server ? `deployed to the server "${oneLine(project.server, 80)}"` : 'no server to deploy to',
+      deployFacts(project.places),
       `${finishedTasks(db, project.id)} tasks finished`,
     ].join('; ');
   });
@@ -601,6 +610,7 @@ const Answer = z.object({
   review_first: z.boolean().nullish(),
   merge_for: AssistantMergeScope.nullish().catch(null),
   deploy: z.string().nullish(),
+  deploy_to: z.string().nullish(),
   changes: z.array(DraftChange).nullish(),
   actions: z.array(DraftAction).nullish(),
   look: z.array(DraftLook).nullish().catch(null),
@@ -901,7 +911,7 @@ export function readAssistantAnswer(
         `The person did not name the group ${JSON.stringify(made.name)}, which holds another product. Give "new_group" a new "name" that says what these projects are, unless the person asked for them to go into that group.`,
       );
     // They are read as the tasks of a group that is there already.
-    const { new_group: _, new_project: __, deploy, ...tasksOnly } = parsed.data;
+    const { new_group: _, new_project: __, deploy, deploy_to: ___, ...tasksOnly } = parsed.data;
     const inGroup = readAssistantAnswer(
       { ...tasksOnly, tasks: afterUsed(drafts, made) },
       {
@@ -945,8 +955,10 @@ export function readAssistantAnswer(
   const isNew = newName !== '' && drafts.length > 0;
   const inScope = (name: string) => scope.projects.find((p) => same(p.slug, name) || p.id === name);
   const toDeploy = isNew ? undefined : parsed.data.deploy?.trim();
+  const isAt = (name: string) => (place: DeployPlaceName) =>
+    same(place.name, name) || same(place.server, name);
   const onServer = (name: string) => {
-    const there = scope.projects.filter((p) => p.server && same(p.server, name));
+    const there = scope.projects.filter((p) => p.places?.some(isAt(name)));
     return there.length === 1 ? there[0] : undefined;
   };
   /** The projects to deploy; undefined for a name that none has. */
@@ -968,14 +980,24 @@ export function readAssistantAnswer(
     );
   if (deployed.includes(undefined)) return slip('It named a project that this chat is not about.', which);
   const targets = [...new Set(deployed.flatMap((p) => p ?? []))];
-  const live = targets.filter((p) => p.server);
+  const live = targets.filter((p) => p.places?.length);
+  /** Some models write the place where the project belongs. */
+  const placeSaid = parsed.data.deploy_to?.trim() || (toDeploy && !inScope(toDeploy) ? toDeploy : '');
+  const choice = live.flatMap((p) => (p.places!.length > 1 ? p.places! : []));
+  const place = choice.find((p) => same(p.name, placeSaid))?.name;
+  if (parsed.data.deploy_to?.trim() && choice.length > 0 && !place)
+    return slip(
+      'It named a place that the project does not have.',
+      `"deploy_to" is one of: ${[...new Set(choice.map((p) => JSON.stringify(p.name)))].join(', ')}.`,
+    );
+  const at = place ? { place } : {};
   if (targets.length > 0 && live.length === 0)
     return refuse('This project has no server to deploy to yet. Choose one on its Git page, under Deploy.');
-  const notLive = targets.filter((p) => !p.server);
+  const notLive = targets.filter((p) => !p.places?.length);
   const leftOut =
     notLive.length > 0 ? leftOutText(new Map(notLive.map((p) => [p.name, NO_SERVER_YET]))) : null;
   if (drafts.length === 0) {
-    const [first, ...more] = live.map((p) => ({ kind: 'deploy' as const, projectId: p.id }));
+    const [first, ...more] = live.map((p) => ({ kind: 'deploy' as const, projectId: p.id, ...at }));
     return {
       reply,
       proposal: first ?? null,
@@ -1096,7 +1118,7 @@ export function readAssistantAnswer(
         groupId: scope.group.id,
         tasks: ordered,
         ...wishes,
-        ...(live.length > 0 ? { deploy: live.map((p) => p.id) } : {}),
+        ...(live.length > 0 ? { deploy: live.map((p) => p.id), ...at } : {}),
       },
       refused: leftOut,
     };
@@ -1116,7 +1138,7 @@ export function readAssistantAnswer(
         : {}),
       tasks: ordered.map(({ projectId: _, ...task }): AssistantTask => task),
       ...wishes,
-      ...(live.length > 0 ? { deploy: true } : {}),
+      ...(live.length > 0 ? { deploy: true, ...at } : {}),
     },
     refused:
       isNew && parsed.data.deploy?.trim()

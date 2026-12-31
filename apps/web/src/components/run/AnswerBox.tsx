@@ -37,7 +37,14 @@ export function AnswerBox({
   const permission = (question?.kind ?? run.status.reason) === 'permission';
   const plan = question?.plan;
   const planOnly = run.attention?.detail === PLAN_ONLY_HOLD;
-  const text = question?.text || statusDetail(run.status) || t('The agent did not say what it needs.');
+  const text =
+    question?.text ||
+    statusDetail(run.status) ||
+    (state.loading
+      ? t('Loading the question…')
+      : question
+        ? t('The agent did not say what it needs.')
+        : t('What the agent asks could not be loaded. Its terminal shows it.'));
 
   const fill = useRef(onFill);
   fill.current = onFill;
@@ -126,6 +133,7 @@ export function AnswerBox({
               className="input"
               rows={1}
               maxLength={20_000}
+              readOnly={state.busy}
               aria-label={t('Your answer')}
               title={(!plan && question && pickerNote(question)) || undefined}
               placeholder={

@@ -2,6 +2,9 @@ import { spawn } from 'node:child_process';
 import type { PtydParsedParams, PtydResult } from '@emberline/protocol';
 import { cwdProblem, wrapForUser } from './drop.js';
 
+/** How long a command that ended may still write what it had left. */
+const LAST_OUTPUT_MS = 1_000;
+
 /**
  * Runs one command to completion without a terminal. Used by core for git and build steps so
  * that nothing from an agent's workspace ever executes in the core container.
@@ -70,6 +73,15 @@ export function runExec(
       finish(127, null);
     });
     child.on('close', finish);
+    // A program the command left running may hold its output open for as long as it lives.
+    child.on('exit', (exitCode, signal) => {
+      setTimeout(() => {
+        if (settled) return;
+        finish(exitCode, signal);
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }, LAST_OUTPUT_MS).unref();
+    });
   });
 }
 

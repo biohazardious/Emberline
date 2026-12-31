@@ -1,54 +1,22 @@
-/**
- * Reads what a pull request got back on GitHub: the checks of its newest commit and its open review
- * comments. Only reads. Everything it returns was written elsewhere, by a check or a person.
- */
-import { createHash } from 'node:crypto';
-import type { ForgeCiStatus, PrFeedbackItem } from '@emberline/protocol';
-import { HttpError } from '../errors.js';
-import { stripControlChars } from '../text/control-chars.js';
+/** Reads a pull request's feedback from GitHub; see pr-feedback-source.ts. */
+import type { ForgeCiStatus } from '@emberline/protocol';
+import { type FetchLike, type ForgeTarget, RateLimitError, readJson } from './issues.js';
 import {
-  authHeaders,
-  type FetchLike,
-  forgeFetch,
-  type ForgeTarget,
-  RateLimitError,
-  readJson,
-} from './issues.js';
+  type CheckState,
+  failedCheck,
+  type FoundComment,
+  LOGS_PER_READ,
+  PrFeedbackSource,
+  type PullRequestState,
+  webUrl,
+} from './pr-feedback-source.js';
 
-/** The longest text of one item, and how many job logs one read fetches. */
-const TEXT_MAX = 4_000;
-const LOGS_PER_READ = 5;
-/** What is kept of a job log's end to find the error in, and where reading a log gives up. */
-const LOG_TAIL_BYTES = 256 * 1024;
-const LOG_MAX_BYTES = 50 * 1024 * 1024;
-const LOG_LINES = 60;
-const LOGS_CACHED = 50;
-const ACCESS_TTL_MS = 60 * 60_000;
 const FAILED = new Set(['failure', 'timed_out', 'startup_failure']);
 /**
  * What starts a workflow that runs on the code. Every other event is left out, a new one too: a
  * comment or a review anyone can write, and those that pass on what another workflow was given.
  */
 const CODE_EVENTS = new Set(['push', 'pull_request', 'pull_request_target', 'merge_group']);
-
-export interface PullRequestState {
-  open: boolean;
-  headSha: string;
-  headBranch: string;
-  comments: PrFeedbackItem[];
-  /** Comments of people without write access. */
-  leftOut: number;
-}
-
-export interface CheckState {
-  failed: PrFeedbackItem[];
-  /** Failed checks that something other than the code started. */
-  leftOut: number;
-  /** One that is not left out has not ended. */
-  pending: boolean;
-  /** The token may not read them. */
-  unread: boolean;
-}
 
 interface Check {
   name: string;
@@ -99,36 +67,10 @@ interface RawPullRequest {
   reviews: { nodes: RawComment[] };
 }
 
-const clean = (text: string) => stripControlChars(text.replace(/\r\n?/g, '\n')).trim();
-const clipEnd = (text: string) => (text.length > TEXT_MAX ? `…${text.slice(1 - TEXT_MAX)}` : text);
-const clipStart = (text: string) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)}…` : text);
-const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
-
-function webUrl(value: unknown): string | null {
-  return typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null;
-}
-
-/** The lines of a job log that end in its last error, without colours and the time on every line. */
-export function logExcerpt(log: string): string {
-  const lines = log
-    // eslint-disable-next-line no-control-regex
-    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
-    .split('\n')
-    .map((line) => line.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /, '').trimEnd());
-  const error = lines.findLastIndex((line) => line.startsWith('##[error]'));
-  const end = error < 0 ? lines.length : error + 1;
-  return clipEnd(clean(lines.slice(Math.max(0, end - LOG_LINES), end).join('\n')));
-}
-
-export class PrFeedbackReader {
-  /** Logs of finished jobs never change. */
-  private readonly logs = new Map<string, string>();
-  private readonly access = new Map<string, { write: boolean; at: number }>();
-
-  constructor(
-    private readonly fetch: FetchLike,
-    private readonly now: () => number = Date.now,
-  ) {}
+export class PrFeedbackReader extends PrFeedbackSource {
+  constructor(fetch: FetchLike, now?: () => number) {
+    super('github', fetch, now);
+  }
 
   async pullRequest(target: ForgeTarget, number: number): Promise<PullRequestState> {
     const [owner, name] = target.remote.repoPath.split('/');
@@ -148,8 +90,7 @@ export class PrFeedbackReader {
       throw new RateLimitError(this.now() + 60 * 60_000, '');
     const pr = answer.data?.repository?.pullRequest;
     if (!pr) {
-      const why = answer.errors?.[0]?.message ?? 'no such pull request';
-      throw new HttpError(502, 'forge_error', `GitHub did not return the pull request: ${why.slice(0, 300)}`);
+      throw this.notReturned(answer.errors?.[0]?.message ?? 'no such pull request');
     }
 
     const found: { raw: RawComment; path: string | null; line: number | null }[] = [];
@@ -164,26 +105,17 @@ export class PrFeedbackReader {
         if (raw.state !== 'PENDING') found.push({ raw, path: thread.path, line: thread.line });
       }
     }
-    const comments: PrFeedbackItem[] = [];
-    let leftOut = 0;
-    for (const { raw, path, line } of found) {
-      const text = clipStart(clean(raw.body));
-      if (!text) continue;
-      if (!raw.author || !(await this.mayWrite(target, raw.author))) {
-        leftOut += 1;
-        continue;
-      }
-      comments.push({
-        key: `comment:${raw.id}:${digest(raw.body)}`,
-        kind: 'comment',
-        title: null,
-        author: raw.author.login,
+    const { comments, leftOut } = await this.ofWriters(
+      found.map(({ raw, path, line }): FoundComment => ({
+        id: raw.id,
+        body: raw.body,
+        author: raw.author?.login ?? '',
+        mayWrite: async () => raw.author !== null && this.mayWrite(target, raw.author),
         path,
         line,
-        text,
-        url: webUrl(raw.url),
-      });
-    }
+        url: raw.url,
+      })),
+    );
     return {
       open: pr.state === 'OPEN',
       headSha: pr.headRefOid,
@@ -203,12 +135,7 @@ export class PrFeedbackReader {
     return all.length > 0 ? 'success' : 'unknown';
   }
 
-  /**
-   * The failed checks of a commit, with the end of the log of those whose workflow runs on the code.
-   * A workflow that a comment starts can print that comment, and other apps can quote one: words of
-   * someone without write access. The first are left out, the others come without their text.
-   */
-  async checks(target: ForgeTarget, sha: string): Promise<CheckState> {
+  async checks(target: ForgeTarget, { headSha: sha }: { headSha: string }): Promise<CheckState> {
     const statuses = await this.statuses(target, sha);
     const checkRuns = await this.checkRuns(target, sha);
     const workflowRuns = await this.workflowRuns(target, sha);
@@ -216,18 +143,9 @@ export class PrFeedbackReader {
     const byActions = (checkRuns ?? []).filter((c) => c.byActions);
     const ofCode = (workflowRuns ?? []).filter((r) => r.ofCode);
 
-    const failed: PrFeedbackItem[] = [];
+    const failed: CheckState['failed'] = [];
     const add = (name: string, url: string | null, text = '') =>
-      failed.push({
-        key: `check:${sha}:${digest(name)}`,
-        kind: 'check',
-        title: clean(name).replace(/\n/g, ' ').slice(0, 200),
-        author: null,
-        path: null,
-        line: null,
-        text,
-        url,
-      });
+      failed.push(failedCheck(sha, name, url, text));
     for (const check of others) if (check.failed) add(check.name, check.url);
     const jobIds = new Set<number>();
     let logs = LOGS_PER_READ;
@@ -238,7 +156,7 @@ export class PrFeedbackReader {
       for (const job of jobs) {
         jobIds.add(job.id);
         logs -= 1;
-        const text = logs >= 0 ? await this.jobLog(target, job.id) : '';
+        const text = logs >= 0 ? await this.log(target, `/actions/jobs/${job.id}/logs`) : '';
         add(`${run.name} / ${job.name}`, webUrl(job.html_url), text);
       }
     }
@@ -336,104 +254,18 @@ export class PrFeedbackReader {
     return (data?.jobs ?? []).filter((j) => FAILED.has(j.conclusion ?? ''));
   }
 
-  /** The end of a job's log; empty when it cannot be read (expired, or not the token's to read). */
-  private async jobLog(target: ForgeTarget, jobId: number): Promise<string> {
-    const { apiBaseUrl, repoPath } = target.remote;
-    const url = `${apiBaseUrl}/repos/${repoPath}/actions/jobs/${jobId}/logs`;
-    const known = this.logs.get(url);
-    if (known !== undefined) return known;
-    try {
-      const options = { redirect: 'manual' as const, signal: AbortSignal.timeout(30_000) };
-      let res = await this.fetch(url, { ...options, headers: authHeaders('github', target.token) });
-      if (res.status >= 300 && res.status < 400) {
-        // The log is on a storage server that has a link of its own: the token never goes there.
-        const next = new URL(res.headers.get('location') ?? '', url);
-        await res.body?.cancel().catch(() => undefined);
-        if (next.protocol !== 'https:' && next.origin !== new URL(url).origin) return '';
-        res = await this.fetch(next.href, { ...options, headers: { 'User-Agent': 'Emberline-Core' } });
-      }
-      if (!res.ok || !res.body) {
-        await res.body?.cancel().catch(() => undefined);
-        return '';
-      }
-      const excerpt = logExcerpt(await tailOf(res.body));
-      if (this.logs.size >= LOGS_CACHED) this.logs.delete(this.logs.keys().next().value!);
-      this.logs.set(url, excerpt);
-      return excerpt;
-    } catch {
-      return '';
-    }
-  }
-
   /** Whether the person may push to the repository. An app has no such right that could be asked for. */
   private async mayWrite(
     target: ForgeTarget,
     author: { login: string; __typename: string },
   ): Promise<boolean> {
     if (author.__typename !== 'User') return false;
-    const key = `${target.remote.apiBaseUrl}|${target.remote.repoPath}|${author.login}`.toLowerCase();
-    const known = this.access.get(key);
-    if (known && this.now() - known.at < ACCESS_TTL_MS) return known.write;
-    const data = await this.read<{ permission?: string }>(
-      target,
-      `/collaborators/${encodeURIComponent(author.login)}/permission`,
-    );
-    const write = data?.permission === 'admin' || data?.permission === 'write';
-    this.access.set(key, { write, at: this.now() });
-    return write;
-  }
-
-  /** A read below the repository; null when it is not there or not the token's to read. */
-  private async read<T>(target: ForgeTarget, path: string): Promise<T | null> {
-    const { apiBaseUrl, repoPath } = target.remote;
-    const res = await this.send(target, `${apiBaseUrl}/repos/${repoPath}${path}`, {}, [403, 404]);
-    if (res.ok) return readJson<T>(res);
-    await res.body?.cancel().catch(() => undefined);
-    return null;
-  }
-
-  private async send(
-    target: ForgeTarget,
-    url: string,
-    init: RequestInit,
-    allowed: number[] = [],
-  ): Promise<Response> {
-    const res = await forgeFetch(this.fetch, url, {
-      ...init,
-      headers: { ...authHeaders('github', target.token), ...(init.headers as Record<string, string>) },
-    });
-    if (res.ok) return res;
-    const retryAfter = Number(res.headers.get('retry-after') ?? 0);
-    const limited =
-      res.status === 429 ||
-      (res.status === 403 && (retryAfter > 0 || res.headers.get('x-ratelimit-remaining') === '0'));
-    if (limited) {
-      const reset = Number(res.headers.get('x-ratelimit-reset') ?? 0) * 1000;
-      throw new RateLimitError(
-        retryAfter > 0 ? this.now() + retryAfter * 1000 : reset || this.now() + 60_000,
-        '',
+    return this.writes(target, author.login, async () => {
+      const data = await this.read<{ permission?: string }>(
+        target,
+        `/collaborators/${encodeURIComponent(author.login)}/permission`,
       );
-    }
-    if (allowed.includes(res.status)) return res;
-    await res.body?.cancel().catch(() => undefined);
-    throw new HttpError(502, 'forge_error', `GitHub did not return the pull request (${res.status})`);
+      return data?.permission === 'admin' || data?.permission === 'write';
+    });
   }
-}
-
-async function tailOf(body: ReadableStream<Uint8Array>): Promise<string> {
-  const reader = body.getReader();
-  let tail = Buffer.alloc(0);
-  let read = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    read += value.length;
-    tail = Buffer.concat([tail, value]);
-    if (tail.length > 2 * LOG_TAIL_BYTES) tail = tail.subarray(-LOG_TAIL_BYTES);
-    if (read > LOG_MAX_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      throw new Error('the log is too long');
-    }
-  }
-  return tail.subarray(-LOG_TAIL_BYTES).toString('utf8');
 }

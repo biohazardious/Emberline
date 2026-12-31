@@ -63,6 +63,18 @@
   justify-content: flex-end;
 }
 
+.composer-time {
+  margin-right: auto;
+}
+
+.start-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+
 .task-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

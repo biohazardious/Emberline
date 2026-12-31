@@ -96,6 +96,7 @@ import {
   ne,
   notInArray,
   or,
+  type SQL,
   sql,
 } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
@@ -612,6 +613,8 @@ const LAST_SCREEN_LINES = 200;
 const LAST_SCREEN_MAX = 64 * 1024;
 /** Checks of a run that finished longer ago are over. */
 const CHECKS_WITHIN_MS = 24 * 60 * 60_000;
+/** An agent that still runs this long after its stop is stopped again. */
+const STOP_AGAIN_MS = 5_000;
 
 export { AUTO_RETRY_DELAYS_MS, minutesOf, STALL_WATCHDOG_MS, WAITING_INPUT_TIMEOUT_MS } from './lifecycle.js';
 
@@ -830,6 +833,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   private reconcilePass: Promise<void> | null = null;
   private lastAutoGcAt = 0;
   private lastEventPruneAt = 0;
+  /** The newest run event when the runs over the cap were last looked for (0: not yet). */
+  private prunedUpTo = 0;
   /** Garbage collection's verdicts on worktrees it must keep. */
   private readonly keptWorktrees: KeptWorktrees;
   /** Auto-GC's last verdict on a kept worktree, by run id (the keptWorktrees' cache). */
@@ -1184,14 +1189,30 @@ export class RunService extends EventEmitter<RunServiceEvents> {
 
   /** All runs, or those of one project, the newest first. */
   list(projectId?: string): Run[] {
+    return this.listed(projectId === undefined ? undefined : eq(runs.projectId, projectId));
+  }
+
+  /** Those of these runs that are still there. */
+  listOf(ids: readonly string[]): Run[] {
+    return this.listed(inArray(runs.id, [...ids]));
+  }
+
+  private listed(which: SQL | undefined): Run[] {
+    const rows = this.db.select().from(runs).where(which).orderBy(desc(runs.createdAt)).all();
+    const telemetry = this.telemetryOfRows(rows);
+    return this.withAttention(rows.map((row) => ({ ...toRun(row), telemetry: telemetry.get(row.id)! })));
+  }
+
+  /** The runs that go on and the newest others, newest first and without their telemetry. */
+  recent(max: number): Run[] {
+    const newest = this.db.select({ id: runs.id }).from(runs).orderBy(desc(runs.createdAt)).limit(max);
     const rows = this.db
       .select()
       .from(runs)
-      .where(projectId === undefined ? undefined : eq(runs.projectId, projectId))
+      .where(or(isNull(runs.endedAt), inArray(runs.id, newest)))
       .orderBy(desc(runs.createdAt))
       .all();
-    const telemetry = this.telemetryOfRows(rows);
-    return this.withAttention(rows.map((row) => ({ ...toRun(row), telemetry: telemetry.get(row.id)! })));
+    return this.withAttention(rows.map((row) => toRun(row)));
   }
 
   private telemetryOfRows(rows: readonly RunRow[]): Map<string, RunTelemetry> {
@@ -1294,9 +1315,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         // The saved screen travels once, as `lastScreen`, not with every timeline entry.
         payload: e.type === 'last_screen' ? {} : (e.payload ?? null),
       }));
-    const toolCalls = events.filter((e) => e.type === 'PreToolUse').length;
     const [withAttention] = this.withAttention([
-      { ...toRun(row), telemetry: this.computeTelemetryForRow(row, toolCalls, compactionOf(this.db, id)) },
+      { ...toRun(row), telemetry: this.telemetryOfRows([row]).get(id)! },
     ]);
     return {
       ...(withAttention as Run),
@@ -1706,6 +1726,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         this.db,
         persona,
         explicitAgent || explicitModel ? { agent: explicitAgent, model: explicitModel } : undefined,
+        body.projectId,
       );
       return input.agent && !tag ? chain.slice(0, 1) : chain;
     };
@@ -2072,7 +2093,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       throw conflict(`this run was handed off to run ${row.handedOffTo.slice(0, 8)}; continue that one`);
     // After those two: a stopped or handed-off run cannot be handed off, so it is not told to.
     refuseRemovedAgent(row);
-    refuseAtCostLimit(this.db, { ...row, model: runModel(row) });
+    refuseAtCostLimit(this.db, { ...row, model: runModel(row) }, row.projectId);
     if (this.settingUp.has(id))
       throw conflict('the worktree is still being set up; the agent starts once setup is done');
     // A pending automatic retry is taken now (by the scheduler or the user's own resume).
@@ -2679,9 +2700,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
     // Tests substitute a fake `claude`; the Claude-specific extras need the real CLI.
     const isRealClaude = this.isRealClaude();
-    const { customMcpServers } = resolveMcpServersForPersona(this.db, persona);
+    const { customMcpServers } = resolveMcpServersForPersona(this.db, persona, row.projectId);
     const activeSkillPrompt = isRealClaude ? resolveSkillPluginPromptForPersona(this.db, persona) : '';
-    const browserTools = this.browserToolsFor(row.agent, persona);
+    const browserTools = this.browserToolsFor(row.agent, persona, row.projectId);
 
     const browserFiles = browserFilesFor(this.config);
     if (browserTools) {
@@ -2827,12 +2848,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   }
 
   /** Whether a run of this agent and role gets the tools of the live browser. */
-  private browserToolsFor(agent: string, persona: AgentPersona): boolean {
+  private browserToolsFor(agent: string, persona: AgentPersona, projectId: string): boolean {
     if (!providerAdapter(agent).browserTools) return false;
     const forced = process.env.EMBERLINE_PLAYWRIGHT_MCP;
     if (forced === '1' || forced === 'true') return true;
     if (forced === '0' || forced === 'false') return false;
-    return this.isRealClaude() && resolveMcpServersForPersona(this.db, persona).playwrightEnabled;
+    return this.isRealClaude() && resolveMcpServersForPersona(this.db, persona, projectId).playwrightEnabled;
   }
 
   /** What the run does in the browser now, for its page and for Code > Browser. */
@@ -2877,7 +2898,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const hasTools =
       typeof started === 'boolean'
         ? started
-        : this.browserToolsFor(row.agent, (row.persona as AgentPersona) ?? 'coder');
+        : this.browserToolsFor(row.agent, (row.persona as AgentPersona) ?? 'coder', row.projectId);
     const ended = Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
     // Retention removed an old run's steps: nothing can be said about them.
     const forgotten = steps.length === 0 && compactionOf(this.db, id) !== undefined;
@@ -3451,7 +3472,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       const row = this.row(id);
       refuseRemovedAgent(row);
       // Emberline's own prompts go in: the run is then paused with them, and goes on with them.
-      if (!opts.automatic) refuseAtCostLimit(this.db, { ...row, model: runModel(row) });
+      if (!opts.automatic) refuseAtCostLimit(this.db, { ...row, model: runModel(row) }, row.projectId);
       if (!row.ptydSessionId || row.endedAt) throw conflict('the agent session has ended; start a new run');
       if (row.cancelledAt) throw conflict('this run was stopped; start a new run');
       // A one-shot CLI exits after its turn: typed into it, the prompt would be lost with no one told.
@@ -4608,35 +4629,37 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * whose worktree still exists (one that is gone cannot run a preview any more).
    */
   private activeComposePreviewPorts(exceptRunId: string | null): Set<number> {
-    const rows = this.db
-      .select({ runId: runEvents.runId, type: runEvents.type, payload: runEvents.payload })
-      .from(runEvents)
-      .where(inArray(runEvents.type, ['preview_started', 'preview_stopped', 'preview_failed']))
-      .orderBy(desc(runEvents.id))
+    const started = this.db
+      .select({ id: runs.id, worktree: runs.worktreePath })
+      .from(runs)
+      .where(
+        inArray(
+          runs.id,
+          this.db
+            .selectDistinct({ id: runEvents.runId })
+            .from(runEvents)
+            .where(eq(runEvents.type, 'preview_started')),
+        ),
+      )
       .all();
-    const seen = new Set<string>();
-    // Runs whose newest event is a `preview_failed` whose down failed: the containers may still run.
-    const held = new Set<string>();
+    const newest = (runId: string, types: string[]) =>
+      this.db
+        .select({ type: runEvents.type, payload: runEvents.payload })
+        .from(runEvents)
+        .where(and(eq(runEvents.runId, runId), inArray(runEvents.type, types)))
+        .orderBy(desc(runEvents.id))
+        .limit(1)
+        .get();
     const ports = new Set<number>();
-    for (const row of rows) {
-      if (seen.has(row.runId)) continue;
-      if (row.type === 'preview_failed') {
-        // Only the newest event decides; a failure older than a held one is skipped.
-        if (held.has(row.runId)) continue;
-        if ((row.payload as { downOk?: boolean } | null)?.downOk === false) held.add(row.runId);
-        else seen.add(row.runId);
-        continue;
-      }
-      seen.add(row.runId);
-      if (row.runId === exceptRunId || row.type !== 'preview_started') continue;
-      const p = (row.payload ?? {}) as PreviewPayload;
-      if (p.kind !== 'compose' || typeof p.port !== 'number') continue;
-      const worktree = this.db
-        .select({ path: runs.worktreePath })
-        .from(runs)
-        .where(eq(runs.id, row.runId))
-        .get()?.path;
-      if (worktree && existsSync(worktree)) ports.add(p.port);
+    for (const { id, worktree } of started) {
+      if (id === exceptRunId || !worktree || !existsSync(worktree)) continue;
+      let last = newest(id, ['preview_started', 'preview_stopped', 'preview_failed']);
+      // Its down failed: the containers of the preview before it may still run.
+      if (last?.type === 'preview_failed' && (last.payload as { downOk?: boolean } | null)?.downOk === false)
+        last = newest(id, ['preview_started', 'preview_stopped']);
+      if (last?.type !== 'preview_started') continue;
+      const p = (last.payload ?? {}) as PreviewPayload;
+      if (p.kind === 'compose' && typeof p.port === 'number') ports.add(p.port);
     }
     return ports;
   }
@@ -5227,21 +5250,23 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     projectId: string,
     requestHost?: string,
   ): Promise<ComposePreviewEnvironmentsResponse> {
-    const started = this.db
-      .select({ runId: runEvents.runId, payload: runEvents.payload, ticketId: runs.ticketId })
+    const owners = this.db
+      .select({ runId: runEvents.runId, ticketId: runs.ticketId })
       .from(runEvents)
       .innerJoin(runs, eq(runs.id, runEvents.runId))
-      .where(and(eq(runs.projectId, projectId), eq(runEvents.type, 'preview_started')))
-      .orderBy(desc(runEvents.id))
+      .where(
+        and(
+          eq(runs.projectId, projectId),
+          eq(runEvents.type, 'preview_started'),
+          sql`json_extract(${runEvents.payload}, '$.kind') = 'compose'`,
+        ),
+      )
+      .groupBy(runEvents.runId)
+      .orderBy(desc(sql`max(${runEvents.id})`))
+      .limit(MAX_LISTED_ENVIRONMENTS)
       .all();
-    const owners = new Map<string, string | null>();
-    for (const row of started) {
-      if (owners.size >= MAX_LISTED_ENVIRONMENTS) break;
-      if (owners.has(row.runId) || (row.payload as PreviewPayload | null)?.kind !== 'compose') continue;
-      owners.set(row.runId, row.ticketId);
-    }
     const environments: ComposePreviewEnvironment[] = [];
-    for (const [runId, ticketId] of owners) {
+    for (const { runId, ticketId } of owners) {
       const status = await this.previewStatus(runId, requestHost);
       if (status.kind !== 'compose') continue;
       environments.push(
@@ -5355,32 +5380,31 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const allRuns = this.db.select().from(runs).orderBy(desc(runs.createdAt)).all();
     const scopedRuns = body.projectId ? allRuns.filter((r) => r.projectId === body.projectId) : allRuns;
 
-    for (const row of scopedRuns) {
-      const isFinished = Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
-      if (!isFinished) continue;
-      if (row.ptydSessionId && this.ptyd.status === 'connected') {
-        await this.ptyd
-          .get()
-          .remove(row.ptydSessionId)
-          .then(() => {
-            closedSessions += 1;
-          })
-          .catch(() => undefined);
-      }
-      if (!row.endedAt || row.ptydSessionId) {
+    const isFinished = (row: RunRow) =>
+      Boolean(row.endedAt) || row.state === 'done' || row.state === 'failed';
+    for (const { id } of scopedRuns.filter((r) => isFinished(r) && (!r.endedAt || r.ptydSessionId))) {
+      await this.sessionLock.run(id, async () => {
+        // Continued since the list was read, or a prompt was typed whose hook is not here yet.
+        const row = this.db.select().from(runs).where(eq(runs.id, id)).get();
+        if (!row || !isFinished(row)) return;
+        if (!row.endedAt && this.promptSentSince(id, latestDoneEventId(this.db, id))) return;
+        if (row.ptydSessionId && this.ptyd.status === 'connected') {
+          await this.ptyd
+            .get()
+            .remove(row.ptydSessionId)
+            .then(() => {
+              closedSessions += 1;
+            })
+            .catch(() => undefined);
+        }
         const updated = this.db
           .update(runs)
-          .set({
-            endedAt: row.endedAt ?? new Date(),
-            ptydSessionId: null,
-          })
-          .where(eq(runs.id, row.id))
+          .set({ endedAt: row.endedAt ?? new Date(), ptydSessionId: null })
+          .where(eq(runs.id, id))
           .returning()
           .get();
-        if (updated) {
-          this.emit('run', toRun(updated), false);
-        }
-      }
+        if (updated) this.emit('run', toRun(updated), false);
+      });
     }
 
     // 2. Also remove any exited orphaned sessions in ptyd
@@ -5421,11 +5445,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         (body.includeFailed && row.state === 'failed') ||
         (Boolean(row.endedAt) && (row.state === 'done' || body.includeFailed));
       if (!isCandidate) continue;
+      // It goes on by itself: once its usage limit is over, or at its next try.
+      if ((row.state === 'rate_limited' || row.autoRetryAt) && !row.cancelledAt) continue;
       const list = byProject.get(row.projectId) ?? [];
       list.push(row);
       byProject.set(row.projectId, list);
     }
 
+    const removeRun = (id: string) =>
+      this.remove(id).then(
+        () => true,
+        (error: unknown) => {
+          this.log?.warn({ runId: id, err: error }, 'the clean-up could not remove a run');
+          return false;
+        },
+      );
     const archiveDeadline = Date.now() + MANUAL_GC_ARCHIVE_BUDGET_MS;
     const teardownDeadline = Date.now() + this.teardownBudgets.request;
     for (const [projId, list] of byProject.entries()) {
@@ -5447,6 +5481,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         if (proj && row.worktreePath && row.worktreePath !== proj.path) {
           const worktreePath = row.worktreePath;
           let removedWt = false;
+          let removed = false;
           // The archive and the prune (or the start of its teardown) under the worktree's prune lock.
           const step = await this.teardowns.unlessPruning(worktreePath, async () => {
             // A prune of another run sharing it started its teardown: like a held lock, left for the
@@ -5465,16 +5500,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
               // Wrapped: the lock is held until the job has started, not until it ends.
               const job = this.teardowns.teardownThenPrune(row, proj, async (r) => {
                 removedWt = r;
-                await this.remove(row.id).catch(() => undefined);
+                if (existsSync(worktreePath)) return;
+                removed = await removeRun(row.id);
               });
               return { job };
             }
             removedWt = await this.pruneRunWorktree(proj.path, worktreePath).catch(() => false);
-            return 'remove' as const;
+            // The entry is what leads to the folder: it stays while the folder does.
+            return existsSync(worktreePath) ? ('prune_failed' as const) : ('remove' as const);
           });
           // `null`: a prune of this worktree is archiving it or starting its teardown; the run is left for
           // the next clean-up, which finds the worktree pruned or tearing down.
-          if (step === null || step === 'archive_pending') {
+          if (step === null || step === 'archive_pending' || step === 'prune_failed') {
             const reason = step ?? 'prune_running';
             if (!reportedPaths.has(worktreePath)) keptWorktrees.push({ runId: row.id, reason });
             reportedPaths.add(worktreePath);
@@ -5485,7 +5522,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             // its run) in the background when it ends.
             if (await settlesWithin(step.job, teardownDeadline - Date.now())) {
               if (removedWt) prunedWorktrees += 1;
-              removedRuns += 1;
+              if (removed) removedRuns += 1;
+              else keptWorktrees.push({ runId: row.id, reason: 'prune_failed' });
             } else {
               keptWorktrees.push({ runId: row.id, reason: 'teardown_running' });
             }
@@ -5493,8 +5531,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           }
           if (removedWt) prunedWorktrees += 1;
         }
-        await this.remove(row.id).catch(() => undefined);
-        removedRuns += 1;
+        if (await removeRun(row.id)) removedRuns += 1;
       }
     }
 
@@ -5655,9 +5692,20 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * Returns whether more runs are left over the cap.
    */
   pruneRunEvents(): boolean {
+    const newest =
+      this.db
+        .select({ id: sql<number | null>`max(${runEvents.id})` })
+        .from(runEvents)
+        .get()?.id ?? 0;
+    // Counted again only where something was added since the last look; the first one is at everything.
+    const grown = this.db
+      .selectDistinct({ runId: runEvents.runId })
+      .from(runEvents)
+      .where(gt(runEvents.id, this.prunedUpTo));
     const over = this.db
       .select({ runId: runEvents.runId })
       .from(runEvents)
+      .where(this.prunedUpTo > 0 ? inArray(runEvents.runId, grown) : undefined)
       .groupBy(runEvents.runId)
       .having(sql`count(*) > ${MAX_EVENTS_PER_RUN}`)
       .limit(PRUNE_RUNS_PER_PASS + 1)
@@ -5700,7 +5748,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         )
         .run();
     }
-    return over.length > PRUNE_RUNS_PER_PASS;
+    if (over.length > PRUNE_RUNS_PER_PASS) return true;
+    this.prunedUpTo = newest;
+    return false;
   }
 
   /**
@@ -5750,9 +5800,33 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       const nowMs = Date.now();
       const watched = new Set<string>();
 
-      for (const row of open) {
+      // As it is now: a run may have moved on while the ones before it were looked at. One that has a
+      // new session or none any more waits for the next pass, which knows its session.
+      const unchanged = (listed: RunRow): RunRow | undefined => {
+        const now = this.db.select().from(runs).where(eq(runs.id, listed.id)).get();
+        return now && now.ptydSessionId === listed.ptydSessionId && !now.endedAt === !listed.endedAt
+          ? now
+          : undefined;
+      };
+
+      for (const listed of open) {
+        const row = unchanged(listed);
+        if (!row) continue;
         const sessionId = row.ptydSessionId;
         const session = sessionId ? byId.get(sessionId) : undefined;
+        // The stop did not reach the runner, or the agent ignored it.
+        if (
+          sessionId &&
+          row.cancelledAt &&
+          session?.status === 'running' &&
+          nowMs - row.cancelledAt.getTime() > STOP_AGAIN_MS
+        ) {
+          await this.ptyd
+            .get()
+            .kill(sessionId, 'SIGKILL')
+            .catch(() => undefined);
+          continue;
+        }
         const step = openRunStep(row, session, nowMs, {
           waitingReason: () => this.waitingReason(row.id),
           unattended: () => Boolean(this.unattendedOrigin(row.id)),
@@ -5823,34 +5897,37 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         byId.delete(sessionId);
       }
       this.stuckWatch.keepOnly(watched);
-      for (const row of attached) {
-        if (!row.endedAt || !row.ptydSessionId) continue;
-        if (byId.has(row.ptydSessionId)) {
-          await this.saveLastScreen(row.id, row.ptydSessionId);
-          await this.ptyd
-            .get()
-            .remove(row.ptydSessionId)
-            .catch(() => undefined);
-          byId.delete(row.ptydSessionId);
-        }
-        const updated = this.db
-          .update(runs)
-          .set({ ptydSessionId: null })
-          .where(eq(runs.id, row.id))
-          .returning()
-          .get();
-        if (updated) {
-          this.emit('run', toRun(updated), false);
-        }
+      for (const listed of attached) {
+        const sessionId = listed.ptydSessionId;
+        if (!listed.endedAt || !sessionId) continue;
+        await this.sessionLock.run(listed.id, async () => {
+          if (!unchanged(listed)) return;
+          if (byId.has(sessionId)) {
+            await this.saveLastScreen(listed.id, sessionId);
+            await this.ptyd
+              .get()
+              .remove(sessionId)
+              .catch(() => undefined);
+            byId.delete(sessionId);
+          }
+          this.detach(listed.id, sessionId);
+        });
       }
 
       // Periodic background garbage collection of old completed runs & worktrees
       if (nowMs - this.lastAutoGcAt > AUTO_GC_INTERVAL_MS) {
         this.lastAutoGcAt = nowMs;
+        // Only what chooses the runs to look at: the prompts of all of them would be megabytes.
         const allFinished = this.db
-          .select()
+          .select({
+            id: runs.id,
+            projectId: runs.projectId,
+            ticketId: runs.ticketId,
+            resolution: runs.resolution,
+            worktreePath: runs.worktreePath,
+          })
           .from(runs)
-          .where(isNotNull(runs.endedAt))
+          .where(and(isNotNull(runs.endedAt), inArray(runs.state, ['done', 'failed'])))
           .orderBy(desc(runs.createdAt))
           .all();
         const projectMap = new Map(
@@ -5860,9 +5937,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             .all()
             .map((p) => [p.id, p]),
         );
-        const byProj = new Map<string, RunRow[]>();
+        const byProj = new Map<string, typeof allFinished>();
         for (const r of allFinished) {
-          if (r.state !== 'done' && r.state !== 'failed') continue;
           const arr = byProj.get(r.projectId) ?? [];
           arr.push(r);
           byProj.set(r.projectId, arr);
@@ -5917,13 +5993,16 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                   // Teardown commands (and compose downs) may take minutes: they run beside reconcile, and this worktree is
                   // pruned (and its run removed) only once they finished. The guard keeps a later
                   // pass from starting them again meanwhile.
-                  void this.teardowns.teardownThenPrune(stale, proj, () =>
-                    this.remove(stale.id, { automatic: true }),
+                  void this.teardowns.teardownThenPrune(this.row(stale.id), proj, () =>
+                    existsSync(worktreePath) ? undefined : this.remove(stale.id, { automatic: true }),
                   );
                   return false;
                 }
-                await this.pruneRunWorktree(proj.path, worktreePath).catch(() => undefined);
-                return true;
+                await this.pruneRunWorktree(proj.path, worktreePath).catch((error: unknown) => {
+                  this.log?.warn({ runId: stale.id, err: error }, 'auto-GC could not remove a worktree');
+                });
+                // The run is what leads to the folder: both stay for the next pass.
+                return !existsSync(worktreePath);
               });
               // `null`: a manual prune of this worktree is archiving it or starting its teardown; the
               // next pass finds it pruned or tearing down.
@@ -5946,6 +6025,17 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       this.reconcilePass = null;
       done();
     }
+  }
+
+  /** Forgets the closed session of an ended run, while it is still that one. */
+  private detach(id: string, sessionId: string): void {
+    const updated = this.db
+      .update(runs)
+      .set({ ptydSessionId: null })
+      .where(and(eq(runs.id, id), eq(runs.ptydSessionId, sessionId)))
+      .returning()
+      .get();
+    if (updated) this.emit('run', toRun(updated), false);
   }
 
   /**

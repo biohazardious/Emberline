@@ -294,6 +294,8 @@ export const tickets = sqliteTable(
     permissionMode: text('permission_mode').$type<PermissionMode>(),
     /** Which test account its agent signs in with (`TestAccountChoice`); null when nobody chose. */
     testAccount: text('test_account'),
+    /** When it starts by itself, once. */
+    startAt: integer('start_at', { mode: 'timestamp_ms' }),
     status: text('status').notNull(),
     priority: integer('priority').notNull().default(1),
     /** What a person sorts the board by; the labels of an issue are in `externalLabels`. */
@@ -407,6 +409,19 @@ export const runs = sqliteTable(
     index('runs_ticket_created_idx').on(t.ticketId, t.createdAt),
     // Scheduler sweeps by state, /metrics counts per state, and event retention's age cut-off.
     index('runs_state_changed_idx').on(t.state, t.stateChangedAt),
+    // The few runs that every look at the open ones wants, among all the finished.
+    index('runs_open_idx')
+      .on(t.createdAt)
+      .where(sql`${t.endedAt} is null`),
+    index('runs_session_idx')
+      .on(t.ptydSessionId)
+      .where(sql`${t.ptydSessionId} is not null`),
+    index('runs_next_message_idx')
+      .on(t.id)
+      .where(sql`${t.nextMessage} is not null`),
+    index('runs_reminder_idx')
+      .on(t.id)
+      .where(sql`${t.reminder} is not null`),
   ],
 );
 
@@ -546,6 +561,8 @@ export const costs = sqliteTable(
   {
     /** The run's id, or `answers`. */
     source: text('source').notNull(),
+    /** The project of the run, also once both are gone; null for answers that belong to none. */
+    projectId: text('project_id'),
     /** YYYY-MM, by core's time zone. */
     month: text('month').notNull(),
     agent: text('agent').notNull(),
@@ -614,6 +631,7 @@ export const scheduledJobs = sqliteTable(
     /** The agent its runs use; null follows the persona's routes. */
     agent: text('agent'),
     model: text('model').notNull().default('auto'),
+    persona: text('persona').notNull().default('coder'),
     /** False: only its web address or a person starts it. */
     onSchedule: integer('on_schedule', { mode: 'boolean' }).notNull().default(true),
     /** SHA-256 of the web address's secret; null: the web address is off. */
@@ -860,6 +878,8 @@ export const assistantRequests = sqliteTable(
     pushTo: text('push_to', { mode: 'json' }).$type<AssistantPushTarget>(),
     /** The person is asked to deploy it once everything is merged. */
     deploy: integer('deploy', { mode: 'boolean' }).notNull().default(false),
+    /** The name of the place they want it at; null when they named none. */
+    deployPlace: text('deploy_place'),
     state: text('state').$type<'open' | 'done' | 'stopped'>().notNull().default('open'),
     /** What was told last of each task (by its id), so that nothing is told twice, also after a restart. */
     told: text('told', { mode: 'json' }).$type<Record<string, string>>().notNull(),

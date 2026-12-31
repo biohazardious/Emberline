@@ -40,6 +40,7 @@ const ticket = (status: TicketStatus): Ticket => ({
   priority: 1,
   permissionMode: null,
   testAccount: null,
+  startAt: null,
   labels: [],
   position: 1024,
   depth: 0,
@@ -74,11 +75,13 @@ const drawer = (status: TicketStatus, run?: Run, patch: Partial<Ticket> = {}) =>
 
 let runs: Run[];
 let started: unknown[];
+let saved: unknown[];
 let usage: TicketUsage | undefined;
 beforeEach(() => {
   usage = undefined;
   runs = [];
   started = [];
+  saved = [];
   vi.mocked(api).mockImplementation(
     apiRoutes({
       'GET /api/runs': () => runs,
@@ -102,6 +105,10 @@ beforeEach(() => {
         started.push(body);
         return ticket('review');
       },
+      'PATCH /api/tickets/t1': (body) => {
+        saved.push(body);
+        return ticket('ready');
+      },
       'POST /api/tickets/t1/start': (body) => {
         started.push(body);
         return { ticket: ticket('in_progress'), run: testRun('r9') };
@@ -117,6 +124,19 @@ describe('TicketDrawer', () => {
     await click(getButton('Start'));
     await waitFor(() => expect(location.pathname).toBe('/runs/r9'));
     expect(started).toEqual([{ permissionMode: 'auto', persona: 'coder' }]);
+  });
+
+  it('starts by itself at a time, which can be changed and taken back', async () => {
+    const view = await renderDom(drawer('ready'));
+    await click(getButton('Start at a time…'));
+    await typeInto(document.querySelector<HTMLInputElement>('#drawer-start-at')!, '2099-01-01T10:00');
+    await click(getButton('Start at this time'));
+    const startAt = new Date('2099-01-01T10:00').toISOString();
+    await waitFor(() => expect(saved).toEqual([{ startAt, permissionMode: 'auto' }]));
+    await view.unmount();
+    await renderDom(drawer('ready', undefined, { startAt }));
+    await click(getButton('Do not start it by itself'));
+    await waitFor(() => expect(saved[1]).toEqual({ startAt: null }));
   });
 
   it('says what a task waits for, and starts it anyway only on a second click', async () => {

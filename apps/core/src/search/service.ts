@@ -5,8 +5,9 @@ import {
   type SearchHit,
   withoutProjectSummary,
 } from '@emberline/protocol';
-import { and, desc, eq, inArray, like, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, like, type SQL, sql, type SQLWrapper } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
+import { indexQuery, SAID_TYPES, saidText } from './index-tables.js';
 import { projects, runEvents, runs, tickets } from '../db/schema.js';
 
 /** Hits per kind: enough to choose from, few enough to read. */
@@ -38,13 +39,19 @@ export function search(db: Db, query: string): SearchHit[] {
   const words = wordsOf(query);
   if (words.join('').length < SEARCH_MIN_LENGTH) return [];
   const all = (text: SQL) => and(...words.map((w) => like(text, sql`${pattern(w)} escape '\\'`)));
+  const indexed = indexQuery(words);
+  const work = (kind: 'task' | 'run', id: SQLWrapper) =>
+    indexed === null
+      ? undefined
+      : sql`${id} in (select ref from search_entries where kind = ${kind}
+          and id in (select rowid from search_work where search_work match ${indexed}))`;
   const inTitle = (title: string) => words.every((w) => title.toLowerCase().includes(w));
 
   const taskText = sql`${tickets.key} || ' ' || ${tickets.title} || ' ' || ${tickets.body}`;
   const taskHits = db
     .select()
     .from(tickets)
-    .where(all(taskText))
+    .where(and(work('task', tickets.id), all(taskText)))
     // A match in the title first, then the task touched last.
     .orderBy(desc(all(sql`${tickets.key} || ' ' || ${tickets.title}`)!), desc(tickets.updatedAt))
     .limit(PER_KIND)
@@ -90,7 +97,10 @@ export function search(db: Db, query: string): SearchHit[] {
     .from(runs)
     .innerJoin(projects, eq(projects.id, runs.projectId))
     .where(
-      all(sql`coalesce(${runs.title}, '') || ' ' || coalesce(${runs.branch}, '') || ' ' || ${runs.prompt}`),
+      and(
+        work('run', runs.id),
+        all(sql`coalesce(${runs.title}, '') || ' ' || coalesce(${runs.branch}, '') || ' ' || ${runs.prompt}`),
+      ),
     )
     .orderBy(desc(runs.createdAt))
     .limit(RUN_SCAN)
@@ -110,18 +120,22 @@ export function search(db: Db, query: string): SearchHit[] {
     });
   }
 
-  // What the agent said at the end of a turn, and what it was told.
-  const said = sql<string>`case ${runEvents.type}
-    when 'Stop' then json_extract(${runEvents.payload}, '$.last_assistant_message')
-    when 'prompt_sent' then json_extract(${runEvents.payload}, '$.text')
-    else json_extract(${runEvents.payload}, '$.prompt') end`;
+  const said = sql<string>`${sql.raw(saidText('run_events.type', 'run_events.payload'))}`;
   const answers: SearchHit[] = [];
   const matches = db
     .select({ ...runColumns, type: runEvents.type, said })
     .from(runEvents)
     .innerJoin(runs, eq(runs.id, runEvents.runId))
     .innerJoin(projects, eq(projects.id, runs.projectId))
-    .where(and(inArray(runEvents.type, ['Stop', 'UserPromptSubmit', 'prompt_sent']), all(said)))
+    .where(
+      and(
+        indexed === null
+          ? undefined
+          : sql`${runEvents.id} in (select rowid from search_said where search_said match ${indexed})`,
+        inArray(runEvents.type, [...SAID_TYPES]),
+        all(said),
+      ),
+    )
     .orderBy(desc(runEvents.id))
     .limit(SAID_SCAN)
     .all();

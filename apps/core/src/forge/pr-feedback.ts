@@ -1,11 +1,12 @@
 /**
  * A pull request's feedback, back to the agent that wrote it. A person sees what failed and what was
  * asked for on the run's page and sends it with one press. A project can do that by itself: core then
- * asks GitHub every few minutes (nothing has to reach this server), sends what is new, pushes the
+ * asks the Git server every few minutes (nothing has to reach this server), sends what is new, pushes the
  * fix, and stops after a few rounds.
  */
 import { existsSync } from 'node:fs';
 import {
+  type ForgePullRequest,
   PR_FEEDBACK_ROUNDS,
   type PrFeedback,
   type PrFeedbackItem,
@@ -62,6 +63,23 @@ export interface PrFeedbackOptions {
   notify?: (run: Run, number: number, stop: PrFeedbackStop) => void;
 }
 
+const PATH_BEFORE_NUMBER = { github: 'pull', gitlab: '-/merge_requests', gitea: 'pulls', azure: null };
+
+/** Whether the pull request is one of this repository. */
+function isOfRepository(
+  pr: Pick<ForgePullRequest, 'provider' | 'url' | 'number'>,
+  remote: ForgeTarget['remote'],
+): boolean {
+  const page = `/${PATH_BEFORE_NUMBER[pr.provider]}/`;
+  const url = pr.url.toLowerCase();
+  if (pr.provider === 'github') return url.startsWith(`${remote.repoWebUrl}${page}`.toLowerCase());
+  // A server of one's own may call itself by another name than the project's address does.
+  return (
+    URL.canParse(url) &&
+    new URL(url).pathname.endsWith(`/${remote.repoPath}${page}${pr.number}`.toLowerCase())
+  );
+}
+
 interface Seen {
   target: ForgeTarget;
   feedback: PrFeedback;
@@ -111,7 +129,7 @@ export class PrFeedbackService {
     await this.passing;
   }
 
-  /** What the run's pull request got back; null when the run has none on GitHub. */
+  /** What the run's pull request got back; null when the run has none that can be read. */
   async get(runId: string): Promise<PrFeedback | null> {
     const run = this.current(runId);
     return (await this.look(run))?.feedback ?? null;
@@ -125,7 +143,7 @@ export class PrFeedbackService {
       const wanted = new Set(keys);
       const items = seen.feedback.items.filter((i) => wanted.has(i.key));
       if (items.length === 0)
-        throw conflict('This feedback was sent already, or changed on GitHub. Look at it again.');
+        throw conflict('This feedback was sent already, or changed since. Look at it again.');
       await this.deliver(run, seen.feedback, items, false);
       return (await this.mustLook(run)).feedback;
     });
@@ -235,7 +253,7 @@ export class PrFeedbackService {
   ): Promise<void> {
     if (!feedback.open) throw conflict('The pull request is not open any more.');
     const hint = this.options.completionHint?.(run) ?? '';
-    const { text, included } = prFeedbackPrompt(feedback.number, items, RUN_PROMPT_MAX - hint.length);
+    const { text, included } = prFeedbackPrompt(feedback, items, RUN_PROMPT_MAX - hint.length);
     if (included.length === 0) throw conflict('The feedback is too long to send.');
     if (!automatic) await this.options.personContinues?.(run.id);
     await this.runService.prompt(run.id, `${text}${hint}`, { automatic });
@@ -282,31 +300,28 @@ export class PrFeedbackService {
 
   private async mustLook(run: Run): Promise<Seen> {
     const seen = await this.look(run);
-    if (!seen) throw conflict('This run has no pull request on GitHub.');
+    if (!seen) throw conflict('This run has no pull request whose feedback can be read.');
     return seen;
   }
 
   private async look(run: Run): Promise<Seen | null> {
     const recorded = this.forge.recordedPullRequest(run.id);
-    if (recorded?.provider !== 'github') return null;
+    const reader = recorded && this.forge.readers[recorded.provider];
+    if (!recorded || !reader) return null;
     const target = await this.forge.projectRemote(run.projectId);
     // The project's repository may have changed since: the number means another pull request there.
-    if (
-      target.remote.provider !== 'github' ||
-      !recorded.url.toLowerCase().startsWith(`${target.remote.repoWebUrl}/pull/`.toLowerCase())
-    )
-      return null;
-    const { reader } = this.forge;
+    if (target.remote.provider !== recorded.provider || !isOfRepository(recorded, target.remote)) return null;
     const pr = await reader.pullRequest(target, recorded.number);
     if (pr.headBranch !== run.branch) return null;
     const checks = pr.open
-      ? await reader.checks(target, pr.headSha)
+      ? await reader.checks(target, { number: recorded.number, headSha: pr.headSha })
       : { failed: [], leftOut: 0, pending: false, unread: false };
     const { sent, stopped } = this.history(run.id);
     return {
       target,
       headSha: pr.headSha,
       feedback: {
+        provider: recorded.provider,
         number: recorded.number,
         url: recorded.url,
         open: pr.open,

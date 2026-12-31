@@ -56,9 +56,9 @@ export function CodeExplorerToolbar({
     {
       id: 'download-archive',
       label: t('Download archive'),
-      description: t('Export workspace as .tar.gz'),
+      description: t('The files of the version chosen here, as .tar.gz'),
       icon: <Package className="icon" aria-hidden />,
-      href: `/api/projects/${projectId}/export.tar.gz`,
+      href: `/api/projects/${projectId}/export.tar.gz?targetId=${encodeURIComponent(targetId)}`,
     },
   ];
 
@@ -113,7 +113,10 @@ export function CodeExplorerToolbar({
           {error}
         </div>
       )}
-      {statusMessage && <div className="banner banner-ok code-banner">{statusMessage}</div>}
+      {/* Always there, so a screen reader hears each text as it appears. */}
+      <div role="status">
+        {statusMessage && <div className="banner banner-ok code-banner">{statusMessage}</div>}
+      </div>
     </>
   );
 }

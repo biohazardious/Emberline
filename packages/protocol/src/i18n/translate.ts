@@ -85,6 +85,8 @@ const MESSAGE_VALUE = /^(error|message|reason|detail|problem|hint|note|list)\d*$
 export const holdsMessage = (name: string): boolean => MESSAGE_VALUE.test(name);
 const SENTENCE_END = /(?<=[.!?]) (?=["'A-Z{])/;
 const REMEMBERED = 500;
+/** Longer than any message with its values; matching a longer text with every pattern would take long. */
+const LONGEST = 4_000;
 
 /**
  * Translates a finished English message, such as one core made or stored earlier. Its values are
@@ -97,6 +99,7 @@ export function messageTranslator(catalog: Catalog, language: Language): (messag
 
   const one = (message: string): string | null => {
     if (Object.hasOwn(catalog, message)) return lookUp(catalog, language, message);
+    if (message.length > LONGEST) return null;
     patterns ??= patternsOf(catalog);
     for (const { key, names, regex } of patterns) {
       const match = regex.exec(message);

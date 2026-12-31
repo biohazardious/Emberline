@@ -1,5 +1,6 @@
 /** API contracts: scheduled / cron agent jobs (Phase 2.2). */
 import { z } from 'zod';
+import { AgentPersona } from './personas.js';
 import { PermissionMode } from './projects.js';
 import { AgentId, AgentModelId } from './runs.js';
 
@@ -31,6 +32,8 @@ export const ScheduledJob = z.object({
   agent: AgentId.nullable(),
   /** `auto` unless `agent` is set. */
   model: AgentModelId,
+  /** Whose instructions, and agents, its runs follow. */
+  persona: AgentPersona,
   /** False: only its web address (or a person) starts it; `cronExpr` and `nextRunAt` then mean nothing. */
   onSchedule: z.boolean(),
   /** Its web address starts it (`POST /api/hooks/jobs/:id` with the secret). */
@@ -63,6 +66,7 @@ export const CreateScheduledJobBody = z.object({
   overlapPolicy: CronOverlapPolicy.default('skip'),
   agent: AgentId.nullable().default(null),
   model: AgentModelId.default('auto'),
+  persona: AgentPersona.default('coder'),
   onSchedule: z.boolean().default(true),
 });
 export type CreateScheduledJobBody = z.input<typeof CreateScheduledJobBody>;
@@ -79,10 +83,24 @@ export const UpdateScheduledJobBody = z
     /** Without a `model` beside it, the model goes back to `auto`. */
     agent: AgentId.nullable(),
     model: AgentModelId,
+    persona: AgentPersona,
     onSchedule: z.boolean(),
   })
   .partial();
 export type UpdateScheduledJobBody = z.input<typeof UpdateScheduledJobBody>;
+
+/** Something that starts by itself, at its next time. */
+export const UpcomingStart = z.object({
+  kind: z.enum(['schedule', 'task']),
+  id: z.string(),
+  title: z.string(),
+  /** The task's key; null for a schedule. */
+  key: z.string().nullable(),
+  projectId: z.string(),
+  projectName: z.string(),
+  at: z.string(),
+});
+export type UpcomingStart = z.infer<typeof UpcomingStart>;
 
 export const CronPreviewBody = z.object({
   cronExpr: z.string().trim().min(1).max(100),

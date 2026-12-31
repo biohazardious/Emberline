@@ -59,6 +59,7 @@ import {
   UpdateProjectSdkVersionBody,
   UpdateProjectSummaryBody,
   type ProjectSettingsResponse,
+  type ProjectRoutesBody,
   type ProjectSdkVersionsResponse,
   type ProjectSummaryResponse,
   UpdateProjectBlueprintBody,
@@ -109,6 +110,8 @@ import {
   getCommitIdentity,
   getFactorySettings,
   readProjectGates,
+  readProjectRoutes,
+  writeProjectRoutes,
   initLocalGitRepository,
   readProjectBlueprint,
   runSetAside,
@@ -1163,6 +1166,21 @@ export function registerProjectRoutes(
       writeTokenLimit(db, row.id, TokenLimitSettings.parse(request.body ?? {}));
       return readTokenLimit(db, row.id);
     },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/projects/:id/persona-routes',
+    async (request): Promise<ProjectRoutesBody> => ({
+      routes: readProjectRoutes(db, projectId(request.params.id)),
+    }),
+  );
+
+  /** The whole list: a persona that is left out follows the general agents again. */
+  app.put<{ Params: { id: string } }>(
+    '/api/projects/:id/persona-routes',
+    async (request): Promise<ProjectRoutesBody> => ({
+      routes: writeProjectRoutes(db, projectId(request.params.id), request.body ?? {}),
+    }),
   );
 
   app.patch('/api/factory/settings', async (request): Promise<FactorySettings> => {

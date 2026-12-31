@@ -68,6 +68,8 @@ export const RunFileDiff = z.object({
   patch: z.string(),
   /** A binary file the browser can draw. */
   picture: PictureChange.optional(),
+  /** The file or its changes go on after what is here. */
+  cut: z.boolean().optional(),
 });
 export type RunFileDiff = z.infer<typeof RunFileDiff>;
 

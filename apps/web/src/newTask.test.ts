@@ -105,6 +105,21 @@ const pick = (label: string, value: string) => {
 };
 
 describe('New task', () => {
+  it('saves a task that starts at a time, and takes no time that is over', async () => {
+    answer = () => ({ ticket: { ...ticket, startAt: '2030-01-01T00:00:00Z' }, run: null, startError: null });
+    await open();
+    await typeInto(box(), 'Tidy up');
+    await click(getButton('Start at a time…'));
+    const time = document.querySelector<HTMLInputElement>('#task-start-at')!;
+    await typeInto(time, '2020-01-01T10:00');
+    expect(getButton('Start at this time').disabled).toBe(true);
+    await typeInto(time, '2099-01-01T10:00');
+    await click(getButton('Start at this time'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent[0]!.body).toMatchObject({ startAt: new Date('2099-01-01T10:00').toISOString() });
+    expect(onStarted).not.toHaveBeenCalled();
+  });
+
   it('starts one agent in the open project and leads to its run', async () => {
     await open();
     expect(getButton('Start').disabled).toBe(true);

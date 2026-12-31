@@ -4,6 +4,59 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Emberline says so when it is reached through a web server that `EMBERLINE_TRUST_PROXY` does not name. Every visitor then looks like the same computer, and five wrong passwords from anyone close the sign-in for all of them. With `EMBERLINE_TRUST_PROXY=true` the log advises to give the proxy's address instead.
+- **Backups in a second place**: under Settings → Backups, choose a folder, such as a network share, or one of your servers, and every backup is copied there as well. Emberline tries the place when you choose it, and tells you when a copy fails.
+- **Start at a time**: a task can start by itself once, for example at night. Set the time in the New task box or in the task, where it can also be changed or taken back. Its card on the board shows it.
+- **Coming up** on Home lists what starts by itself next, in all projects: schedules, and tasks with a time.
+- A schedule can work as any persona. The template for the weekly audit uses Security.
+- **A second step at sign-in**, if you want one: a code from an authenticator app on your phone, under Settings → General. Recovery codes help when the phone is not at hand, and `reset-password` turns the step off.
+- **Costs by project**: Settings → Usage limits shows what each project cost this month, and a project can have a monthly limit of its own, in its settings under Usage. At the limit, only the work of that project on API keys waits.
+- **Agents of this project**: a project can have other agents for a persona than all the others, in its settings under Agents.
+- **Several places for one project**: name them on the Deploy page, such as Test and Live, and bring the version you tried on one of them to another. The assistant deploys to the one you name, and asks when you name none.
+- **Feedback on pull requests from GitLab, Gitea and Forgejo**: failed checks and review comments go back to the agent as they do from GitHub, with one press or by themselves.
+- An MCP server can be given to some projects only.
+- **Upload a backup** on the same page, for example after moving to a new server. The file is checked, then listed for restoring.
+
+### Changed
+
+- An analysis writes up to 25 findings for each topic. It stopped at 15, so that some were only seen once others were fixed. It is told that this is a limit and no goal: a short or empty list is fine.
+- **The live browser's phone and tablet sizes** lay the page out as such a device does. They only made the picture smaller.
+- **Download archive** on the Code page gives the files of the version that is selected there. It always gave those of main.
+- Emberline stays quick as projects grow. Search uses an index, the larger answers of the server travel compressed, the board loads a task's long texts only when the task is opened or searched, and after a small change only the runs it concerns are read again, not all of them. The assistant's chat is loaded when it is opened, its newest messages first. The server also reads far less for its regular work: each agent's log once instead of twice, and only what is new.
+- The setting that allowed automatic starts in all projects is now called **Pause all automatic starts** and does what it says. It had the same name as the switch on each board. Your choice is kept.
+- What happens when an agent reaches its limit is chosen in one place, under Agent per persona. Usage limits shows the choice and leads there.
+- The board's menu has one **Export…**, where the format is chosen.
+- A new Emberline makes a backup of its data every night and keeps seven. An existing one keeps the schedule it has.
+
+### Fixed
+
+- The demo page and the file view follow no link that an agent put in the place of its whole task folder.
+- Core no longer stops answering for a while over a task that names files with many opened braces or wildcards, or over very long odd error messages, messages to translate and `pyproject.toml` files.
+- A stop that did not reach the runner is sent again, until the agent has stopped.
+- One task that cannot start for an unexpected reason no longer takes the others of the same start with it. It is tried again later, and the board names it and the reason.
+- The clean-up looks at each task again right before it closes its session, so a task that went on meanwhile keeps its agent.
+- A task whose folder could not be deleted stays in the list, and the clean-up says so and tries again. The entry was gone, and the folder stayed unseen.
+- **Clean up** with failed tasks leaves alone what waits for its usage limit or for its next try.
+- A backup that breaks off leaves no half file that looks like a backup.
+- A failure to take files out of the next commit, to check the build and test commands of a project, or to delete an old build file is no longer passed over in silence.
+- A command that leaves a program running in the background is over when the command is.
+- Changes of a file that is too large to show in full say so, and a renamed file is compared with what it was under its old name.
+- File names with letters such as ş, ü and é are shown and found as they are.
+- A message about a usage limit that did not get through is sent again, like the others.
+- The estimate of the usage of a long run counts all its steps, not only the last 200.
+- **Renew secret** and **Turn off** for the web address of a schedule ask first, as they cut off every service that uses it.
+- What you type while a message to an agent or the assistant is being sent stays in the field.
+- A move from the open details of a task that fails says so there. The message only showed on the board behind them.
+- Ctrl+Shift+Enter leaves a terminal with the keyboard, and a line below it says so.
+- Escape leaves the full screen of the live browser, and Tab stays in it meanwhile.
+- A template for a schedule asks before it replaces what you typed.
+- While the question of an agent loads, the page says that. It said that the agent did not say what it needs.
+- **Download screenshot** in the live browser saves a file, and **Take screenshot**, which kept nothing, is called **Refresh the picture**. **Open terminal** there opens the terminal.
+- A screen reader hears that a file was saved on the Code page, and in which folder a file of the list is.
+- The templates for schedules and the task that fixes a console error are in the language of the interface.
+
 ## [0.24.2] - 2026-12-30
 
 ### Added

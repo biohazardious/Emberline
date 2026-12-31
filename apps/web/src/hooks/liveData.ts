@@ -38,6 +38,19 @@ export const assistantChatUrl = (chat: AssistantChatId): string => {
   return `/api/assistant/messages${projectId ? `?projectId=${encodeURIComponent(projectId)}` : about}`;
 };
 
+/** The messages of a chat that are loaded when it opens; the ones before them come when asked for. */
+export const CHAT_PART = 50;
+export const latestInChatUrl = (chat: AssistantChatId): string => {
+  const url = assistantChatUrl(chat);
+  return `${url}${url.includes('?') ? '&' : '?'}last=${CHAT_PART}`;
+};
+
+/** Reads an open chat again, whichever part of it is shown. */
+export function refreshChat(client: QueryClient, chat: AssistantChatId): void {
+  for (const url of [assistantChatUrl(chat), latestInChatUrl(chat)])
+    void client.invalidateQueries({ queryKey: ['api', url] });
+}
+
 /** Queries that are read once more when the read on its way is there. */
 const readingAgain = new WeakSet<Query>();
 
@@ -65,6 +78,27 @@ function readAgain(client: QueryClient, filters: QueryFilters): void {
   void client.invalidateQueries(filters);
 }
 
+/** More runs than this are read with the whole list: their ids would make too long an address. */
+const RUNS_AT_ONCE = 50;
+
+/** Reads the runs that `match` again, and leaves the others in the list as they are. */
+function readRunsAgain(client: QueryClient, match: (run: Run) => boolean): void {
+  const before = client.getQueryData<Run[]>(liveKeys.runs)?.filter(match);
+  if (!before || before.length > RUNS_AT_ONCE) return readAgain(client, { queryKey: liveKeys.runs });
+  // A read of the whole list on its way may be from before now.
+  readAfterwards(client, { queryKey: liveKeys.runs });
+  if (before.length === 0) return;
+  api<Run[]>(`/api/runs?ids=${before.map((run) => run.id).join(',')}`)
+    .then((read) => {
+      const now = new Map(read.map((run) => [run.id, run]));
+      client.setQueryData<Run[]>(liveKeys.runs, (list) =>
+        // One that changed meanwhile was told of by an event, which is newer than this read.
+        list?.map((run) => (before.includes(run) ? (now.get(run.id) ?? run) : run)),
+      );
+    })
+    .catch(() => client.invalidateQueries({ queryKey: liveKeys.runs }));
+}
+
 /**
  * Mounted once (inside the authenticated shell): applies pushed events to the query cache and
  * refetches live data after every reconnect, so no update is missed while disconnected.
@@ -90,7 +124,7 @@ export function LiveEvents(): null {
           const recompute = ticketEventRecomputesAttention(client.getQueryData<Ticket[]>(key), event.ticket);
           client.setQueryData<Ticket[]>(key, (list) => (list ? upsert(list, event.ticket) : list));
           readAfterwards(client, { queryKey: key });
-          if (recompute) readAgain(client, { queryKey: liveKeys.runs });
+          if (recompute) readRunsAgain(client, (run) => run.ticketId === event.ticket.id);
           break;
         }
         case 'ticket_removed':
@@ -98,7 +132,7 @@ export function LiveEvents(): null {
             list?.filter((t) => t.id !== event.id),
           );
           readAfterwards(client, { queryKey: liveKeys.tickets(event.projectId) });
-          readAgain(client, { queryKey: liveKeys.runs });
+          readRunsAgain(client, (run) => run.ticketId === event.id);
           break;
         case 'scheduler':
           {
@@ -112,7 +146,7 @@ export function LiveEvents(): null {
               !before?.finishing !== !event.scheduler.finishing ||
               !before?.waitsForDisk !== !event.scheduler.waitsForDisk
             )
-              readAgain(client, { queryKey: liveKeys.runs });
+              readRunsAgain(client, (run) => !run.endedAt || run.state === 'rate_limited');
             if (JSON.stringify(before?.windows) !== JSON.stringify(event.scheduler.windows))
               void client.invalidateQueries({ queryKey: ['api', '/api/costs'] });
             // The banner tells of it, and /api/system is read only now and then.
@@ -133,7 +167,7 @@ export function LiveEvents(): null {
           break;
         }
         case 'assistant':
-          void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(chatOf(event))] });
+          refreshChat(client, chatOf(event));
           void client.invalidateQueries({ queryKey: ['api', '/api/assistant'] });
           break;
         case 'analysis':
@@ -223,9 +257,35 @@ export function useRuns(): {
 /** Query options of a project's tickets, kept live by {@link LiveEvents} (shared by every reader). */
 export const ticketsQuery = (projectId: string) => ({
   queryKey: liveKeys.tickets(projectId),
-  queryFn: () => api<Ticket[]>(`/api/projects/${projectId}/tickets`),
+  queryFn: () => api<Ticket[]>(`/api/projects/${projectId}/tickets?brief=1`),
   staleTime: Infinity,
 });
+
+/** The descriptions of a project's tickets, by id: read once someone searches in them. */
+export function useTicketTexts(projectId: string, wanted: boolean): ReadonlyMap<string, string> | undefined {
+  return useQuery({
+    queryKey: ['ticket-texts', projectId],
+    queryFn: async () =>
+      new Map((await api<Ticket[]>(`/api/projects/${projectId}/tickets`)).map((x) => [x.id, x.body])),
+    enabled: wanted,
+    staleTime: 60_000,
+  }).data;
+}
+
+/** The ticket with the texts the list leaves out; undefined until they are there. */
+export function useWholeTicket(ticket: Ticket | undefined): { ticket: Ticket | undefined; error: unknown } {
+  const { data, error } = useQuery({
+    queryKey: ['ticket', ticket?.id, ticket?.updatedAt],
+    queryFn: () => api<Ticket>(`/api/tickets/${ticket!.id}`),
+    enabled: ticket?.brief === true,
+    // While a newer one is read, what was open stays open.
+    placeholderData: (before: Ticket | undefined) => (before?.id === ticket?.id ? before : undefined),
+  });
+  if (!ticket?.brief) return { ticket, error: undefined };
+  if (!data) return { ticket: undefined, error };
+  const { brief: _, ...shown } = ticket;
+  return { ticket: { ...shown, body: data.body, completion: data.completion }, error: undefined };
+}
 
 /** A project's tickets, kept live by {@link LiveEvents}. */
 export function useTickets(projectId: string): {

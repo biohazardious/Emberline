@@ -23,6 +23,20 @@ afterEach(async () => t.close());
 const hydrogen = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (High)' };
 const carbon = { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (High)' };
 
+it('tells of a web server in front that is not named, until it is', async () => {
+  const system = (headers: Record<string, string>) =>
+    t.app.inject({ url: '/api/system', headers: { 'x-forwarded-for': '203.0.113.9', ...headers } });
+  await system({});
+  expect(notices.list()).toEqual([]);
+  await system({ cookie });
+  await system({ cookie });
+  expect(notices.list()).toMatchObject([
+    { kind: 'unknown_proxy', text: expect.stringContaining('127.0.0.1'), dismissedAt: null },
+  ]);
+  notices.proxyKnown();
+  expect(notices.list()[0]!.dismissedAt).not.toBeNull();
+});
+
 describe('notice copy', () => {
   it("lists new models with the provider's name and a link to Settings", () => {
     notices.newModels('antigravity', [hydrogen, carbon]);

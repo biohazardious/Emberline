@@ -159,19 +159,31 @@ export function finishedTasks(
     });
 }
 
-/** The project's summary as a starting task gets it; `leaveOut` are tasks its prompt already tells about. */
-export function projectSummary(db: Db, projectId: string, leaveOut: readonly string[] = []): string {
-  const inProgress = db
+const tasksInProgress = (db: Db, projectId: string, leaveOut: readonly string[]) =>
+  db
     .select({ id: tickets.id, key: tickets.key, title: tickets.title })
     .from(tickets)
     .where(and(eq(tickets.projectId, projectId), inArray(tickets.status, ['in_progress', 'review'])))
     .orderBy(asc(tickets.position))
-    .all();
+    .all()
+    .filter(({ id }) => !leaveOut.includes(id));
+
+/** The project's summary as a starting task gets it; `leaveOut` are tasks its prompt already tells about. */
+export function projectSummary(db: Db, projectId: string, leaveOut: readonly string[] = []): string {
   return projectSummarySection({
     notes: readProjectSummary(db, projectId).notes,
-    inProgress: inProgress.filter(({ id }) => !leaveOut.includes(id)),
+    inProgress: tasksInProgress(db, projectId, leaveOut),
     finished: finishedTasks(db, projectId, leaveOut),
   });
+}
+
+/** Whether {@link projectSummary} has anything to tell, without writing it. */
+export function hasProjectSummary(db: Db, projectId: string, leaveOut: readonly string[]): boolean {
+  return (
+    clean(readProjectSummary(db, projectId).notes) !== '' ||
+    tasksInProgress(db, projectId, leaveOut).length > 0 ||
+    mergedTasks(db, projectId, 1 + leaveOut.length).some(({ id }) => !leaveOut.includes(id))
+  );
 }
 
 export function readProjectSummary(db: Db, projectId: string): ProjectSummarySettings {

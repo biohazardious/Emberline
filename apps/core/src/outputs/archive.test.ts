@@ -342,6 +342,28 @@ describe('BuildOutputArchive.archiveRun', () => {
     expect(existsSync(stored('p2/other/other.apk'))).toBe(true);
   });
 
+  it('keeps counting a stored file that could not be deleted', async () => {
+    setQuotaBytes(1000);
+    addProject('p1');
+    const wt = addWorktree('r1');
+    addRun('r1', 'p1', wt);
+    put(wt, 'dist/old.apk', 800);
+    await archive.archiveRun('r1');
+    const files = (archive as unknown as { files: { unlinkFile: (p: string) => Promise<boolean> } }).files;
+    const unlink = vi.spyOn(files, 'unlinkFile').mockRejectedValue(new Error('EACCES'));
+    const next = addWorktree('r2');
+    addRun('r2', 'p1', next);
+    put(next, 'dist/new.apk', 700);
+    await archive.archiveRun('r2');
+    const old = () => allRowsOf('p1').find((r) => r.name === 'old.apk')!;
+    expect(old().evictedAt).toBeNull();
+    await expect(archive.remove(old().id)).rejects.toMatchObject({ statusCode: 409 });
+    unlink.mockRestore();
+    await archive.archiveRun('r2');
+    expect(old().evictedAt).not.toBeNull();
+    expect(existsSync(stored('p1/r1/old.apk'))).toBe(false);
+  });
+
   it('archives nothing more while pinned outputs fill the quota, and says so', async () => {
     setQuotaBytes(3000);
     addProject('p1');

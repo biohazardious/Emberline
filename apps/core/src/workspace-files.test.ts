@@ -103,6 +103,30 @@ describe('workspace file explorer containment', () => {
     expect(sizeBytes).toBe(11);
   });
 
+  it('follows no link that took the place of the whole folder', async () => {
+    writeFileSync(path.join(outside, 'app.ts'), 'secret');
+    const worktree = path.join(base, '.worktrees', 'project', 'run1');
+    mkdirSync(path.dirname(worktree), { recursive: true });
+    symlinkSync(outside, worktree);
+    rmTemp(root);
+    symlinkSync(outside, root);
+    for (const place of [root, worktree]) {
+      await expect(readWorkspaceFileContent(place, 'main', 'app.ts')).rejects.toThrow('symbolic link');
+      await expect(readWorkspaceFileRaw(place, 'app.ts')).rejects.toThrow('symbolic link');
+      await expect(writeWorkspaceFileContent(place, 'main', 'app.ts', 'pwned')).rejects.toThrow(
+        'symbolic link',
+      );
+      await expect(
+        uploadWorkspaceFiles(place, 'main', [{ path: 'up.bin', dataBase64: 'AAAA' }]),
+      ).rejects.toThrow('symbolic link');
+      await expect(writeNewWorkspaceFile(place, 'up.bin', Buffer.from('x'))).rejects.toThrow('symbolic link');
+      await expect(deleteWorkspaceFileEntry(place, 'app.ts')).rejects.toThrow('symbolic link');
+      await expect(listWorkspaceFilesFlat(place)).rejects.toThrow('symbolic link');
+    }
+    expect(readFileSync(path.join(outside, 'app.ts'), 'utf8')).toBe('secret');
+    expect(existsSync(path.join(outside, 'up.bin'))).toBe(false);
+  });
+
   it('refuses to write through a symlinked file or directory', async () => {
     symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'link.txt'));
     symlinkSync(outside, path.join(root, 'linked-dir'));

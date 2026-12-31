@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   type BrowserUrlResponse,
   BrowserActionBody,
@@ -18,6 +19,7 @@ import {
 import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { projects } from '../db/schema.js';
+import { realWorkspace } from '../outputs/safe-fs.js';
 import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import {
   browserFilesFor,
@@ -302,15 +304,22 @@ export function registerProjectWorkspaceRoutes(
     },
   );
 
-  app.get<{ Params: { id: string } }>('/api/projects/:id/export.tar.gz', async (request, reply) => {
-    const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
-    if (!row) throw notFound('no such project');
-    const archive = await exportProjectTarGz(row.path);
-    return reply
-      .header('content-type', 'application/gzip')
-      .header('content-disposition', contentDisposition('attachment', `${row.slug}.tar.gz`))
-      .send(archive);
-  });
+  app.get<{ Params: { id: string }; Querystring: { targetId?: string } }>(
+    '/api/projects/:id/export.tar.gz',
+    async (request, reply) => {
+      const targetId = request.query.targetId ?? 'main';
+      const { project, workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
+      const root = await realWorkspace(workspacePath).catch(() => {
+        throw notFound('the files of this version are not there any more');
+      });
+      const archive = await exportProjectTarGz(root);
+      const name = targetId === 'main' ? project.slug : `${project.slug}-${path.basename(root)}`;
+      return reply
+        .header('content-type', 'application/gzip')
+        .header('content-disposition', contentDisposition('attachment', `${name}.tar.gz`))
+        .send(archive);
+    },
+  );
 
   /** Steps noted before a test account was saved, and those of scripts, may still show its password. */
   const withoutPasswords = (projectId: string, snap: BrowserViewportSnapshot): BrowserViewportSnapshot => {

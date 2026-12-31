@@ -14,8 +14,10 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { z } from 'zod';
+import { normalizeIp } from './auth/sessions.js';
 import { callInside } from './auth/inside.js';
 import { registerAuth } from './auth/plugin.js';
+import { compressAnswers } from './compress.js';
 import type { CoreConfig } from './config.js';
 import { manualKeep } from './backups/files.js';
 import { BackupService } from './backups/service.js';
@@ -106,6 +108,7 @@ import { ToolchainService } from './toolchain/service.js';
 import { type DeployDeps, DeployService } from './deploy/service.js';
 import { UpdateService } from './updates/service.js';
 import { CostService } from './usage/costs.js';
+import { RunLogs } from './usage/run-logs.js';
 import { TicketUsageService } from './usage/ticket-usage.js';
 import { keepAnswerTokens } from './usage/unsaved-answers.js';
 import { StepWatch } from './usage/step-watch.js';
@@ -247,7 +250,9 @@ export async function buildServer(
   presence.onWatched = markSeen;
   // The transcripts are at `.claude/projects` in the runner's home.
   const runnerHome = path.resolve(deps.config.transcriptsDir, '../..');
+  const runLogs = new RunLogs(runnerHome);
   const ticketUsage = new TicketUsageService(deps.db, deps.runs, runnerHome, {
+    logs: runLogs,
     log: (message, err) => app.log.warn({ err }, message),
   });
   const stopAnswerTokens = keepAnswerTokens(deps.db);
@@ -255,6 +260,7 @@ export async function buildServer(
     log: (message, err) => app.log.warn({ err }, message),
   });
   const costs = new CostService(deps.db, deps.runs, runnerHome, new StepWatch(runnerHome), {
+    logs: runLogs,
     timeZone: deps.config.timeZone,
     changed: () => deps.scheduler.wake(),
     tell: (news) => notifications.notifyCosts(news),
@@ -284,7 +290,7 @@ export async function buildServer(
     manualKeep: manualKeep(),
     // Once the answer to the request that asked for it is out.
     restart: () => void setTimeout(() => deps.restart?.(), RESTART_DELAY_MS),
-    failed: (message) => notifications.notifyBackupFailed(message),
+    failed: (message, copy) => notifications.notifyBackupFailed(message, copy),
     log: (message, err) => app.log.error({ err }, message),
   });
   const scanners = deps.scanners ?? new Scanners();
@@ -458,6 +464,7 @@ export async function buildServer(
 
   installErrorHandler(app, deps.onDiskFull);
   installSecurityHeaders(app, deps.config.previewPorts);
+  compressAnswers(app);
   await app.register(cookie);
   // Browsers offer `emberline` plus `emberline.key.<key>` (the per-login key, see auth/plugin.ts);
   // only `emberline` is echoed, so the key never comes back in a response.
@@ -478,24 +485,35 @@ export async function buildServer(
   registerAuth(app, deps);
   registerOpsRoutes(app, deps, startedAt);
 
-  app.get('/api/system', async (): Promise<SystemStatus> => ({
-    version: VERSION,
-    apiVersion: API_VERSION,
-    ptyd: deps.ptyd.status,
-    runnerOutdated:
-      deps.ptyd.status === 'connected' && (deps.ptyd.protocolVersion ?? 0) < PTYD_MIN_PROTOCOL_VERSION,
-    runnerUpdateAvailable:
-      deps.ptyd.status === 'connected' &&
-      (deps.ptyd.protocolVersion ?? 0) >= PTYD_MIN_PROTOCOL_VERSION &&
-      (deps.ptyd.protocolVersion ?? 0) < PTYD_PROTOCOL_VERSION,
-    runnerNotSecured: deps.ptyd.status === 'connected' && deps.ptyd.unsecured,
-    runnerCannotConfine: deps.ptyd.cannotConfine,
-    runnerProblem: deps.ptyd.startProblem,
-    opsMissing: opsShownMissing(deps),
-    sshKeyMissing: sshKeyMissingProjects(deps.db),
-    docker: deps.runs.docker.status,
-    disk: await deps.scheduler.disk(),
-  }));
+  /** Only on signed-in requests: anyone can send such a header. */
+  const lookAtProxy = (request: FastifyRequest) => {
+    if (!request.headers['x-forwarded-for']) return;
+    const peer = normalizeIp(request.raw.socket.remoteAddress);
+    if (normalizeIp(request.ip) === peer) notices.unknownProxy(peer);
+    else notices.proxyKnown();
+  };
+  app.get(
+    '/api/system',
+    { onRequest: async (request) => lookAtProxy(request) },
+    async (): Promise<SystemStatus> => ({
+      version: VERSION,
+      apiVersion: API_VERSION,
+      ptyd: deps.ptyd.status,
+      runnerOutdated:
+        deps.ptyd.status === 'connected' && (deps.ptyd.protocolVersion ?? 0) < PTYD_MIN_PROTOCOL_VERSION,
+      runnerUpdateAvailable:
+        deps.ptyd.status === 'connected' &&
+        (deps.ptyd.protocolVersion ?? 0) >= PTYD_MIN_PROTOCOL_VERSION &&
+        (deps.ptyd.protocolVersion ?? 0) < PTYD_PROTOCOL_VERSION,
+      runnerNotSecured: deps.ptyd.status === 'connected' && deps.ptyd.unsecured,
+      runnerCannotConfine: deps.ptyd.cannotConfine,
+      runnerProblem: deps.ptyd.startProblem,
+      opsMissing: opsShownMissing(deps),
+      sshKeyMissing: sshKeyMissingProjects(deps.db),
+      docker: deps.runs.docker.status,
+      disk: await deps.scheduler.disk(),
+    }),
+  );
   registerProjectRoutes(app, {
     ...deps,
     postMerge,
@@ -537,7 +555,7 @@ export async function buildServer(
   );
   registerTicketRoutes(app, deps.db, deps.tickets, ticketUsage, tokenLimit);
   registerSchedulerRoutes(app, deps.scheduler);
-  registerCostRoutes(app, costs);
+  registerCostRoutes(app, deps.db, costs);
   registerNotificationRoutes(app, notifications);
   registerForgeRoutes(app, deps.db, forge, prFeedback);
   registerForgeAccountRoutes(app, forge.accounts, deps.db);
@@ -549,7 +567,7 @@ export async function buildServer(
   registerGitRoutes(app, gitPage);
   registerIssueRoutes(app, new IssueImportService(deps.db, deps.tickets, forge, issueSync), issueSync);
   const jobHooks = new JobHookService(deps.db, cron, deps.tickets);
-  registerCronRoutes(app, cron, jobHooks);
+  registerCronRoutes(app, deps.db, cron, jobHooks);
   await app.register(async (scope) => registerJobHookRoutes(scope, jobHooks));
   registerUpdateRoutes(app, updates);
   registerBackupRoutes(app, backups);

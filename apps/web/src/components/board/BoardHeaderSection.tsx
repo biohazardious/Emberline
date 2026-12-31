@@ -1,4 +1,4 @@
-import type { Ticket, TicketExportFormat } from '@emberline/protocol';
+import type { Ticket } from '@emberline/protocol';
 import { Download, FolderGit2, ListChecks, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { api, errorMessage } from '../../api';
@@ -19,7 +19,7 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
   const newTask = useNewTask();
   const autoStart = useAutoStart(projectId);
   const [seeding, setSeeding] = useState(false);
-  const [exportFormat, setExportFormat] = useState<TicketExportFormat | null>(null);
+  const [exporting, setExporting] = useState(false);
   const total = tickets?.length ?? 0;
   const facts = useMemo(
     () => (tickets ?? []).map((ticket) => ticketFacts(ticket, latestRun.get(ticket.id))),
@@ -57,12 +57,12 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
         icon: <FolderGit2 className="icon" aria-hidden />,
         onSelect: ctx.openImport,
       },
-      ...(['csv', 'json'] as const).map((format) => ({
-        id: `export-${format}`,
-        label: t('Export {format}', { format: format.toUpperCase() }),
+      {
+        id: 'export',
+        label: t('Export…'),
         icon: <Download className="icon" aria-hidden />,
-        onSelect: () => setExportFormat(format),
-      })),
+        onSelect: () => setExporting(true),
+      },
     );
   }
   if (canSeed) {
@@ -114,14 +114,12 @@ export function BoardHeaderSection({ ctx }: { ctx: BoardCtx }) {
         <AutoStartSwitch autoStart={autoStart} onError={setError} />
       </div>
       <AutoStartHint autoStart={autoStart} tickets={tickets} openTicket={ctx.openTicket} />
-      {project && (
+      {project && exporting && (
         <BoardExportMenu
           projectId={project.id}
           columns={BOARD_COLUMNS}
           tickets={tickets}
-          openFormat={exportFormat}
-          onClose={() => setExportFormat(null)}
-          hideTrigger
+          onClose={() => setExporting(false)}
         />
       )}
     </PageHeader>

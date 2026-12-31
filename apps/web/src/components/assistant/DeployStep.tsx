@@ -1,10 +1,12 @@
 import type { AssistantMessage, DeployView } from '@emberline/protocol';
+import { useState } from 'react';
 import { Link } from 'wouter';
 import { errorMessage } from '../../api';
-import { deploymentText } from '../../deployText';
+import { deploymentText, placeText } from '../../deployText';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
 import { projectPath } from '../../projectPaths';
+import { Select } from '../ui/Select';
 import { DeploymentLogView } from '../deploy/DeploymentLogView';
 import { deployUrl } from '../deploy/DeployTab';
 
@@ -16,11 +18,18 @@ export interface SeenDeploy {
 }
 
 /** What a yes would deploy, as it stands now; null while it is not known or not possible. */
-export function useDeployStep(projectId: string) {
+export function useDeployStep(projectId: string, wanted: string | undefined) {
   const { data, error } = useApi<DeployView>(deployUrl(projectId), 60_000);
-  const target = data?.target;
+  const [picked, setPicked] = useState<string>();
+  const places = data?.places ?? [];
+  const byName = places.find((place) => place.name.toLowerCase() === wanted?.toLowerCase());
+  // With several and none named, the person chooses.
+  const target =
+    places.find((place) => place.id === picked) ??
+    byName ??
+    (places.length === 1 && !wanted ? places[0] : undefined);
   const seen: SeenDeploy | null =
-    target && data.next
+    target && data?.next
       ? {
           commit: data.next.commit,
           serverId: target.serverId,
@@ -28,7 +37,7 @@ export function useDeployStep(projectId: string) {
           command: target.command,
         }
       : null;
-  return { view: data, error, seen };
+  return { view: data, error, seen, place: target, pick: setPicked };
 }
 
 /** The deploy on a card that is still open. */
@@ -36,18 +45,16 @@ export function DeployStep({
   view,
   error,
   projectId,
-}: {
-  view: DeployView | undefined;
-  error: unknown;
-  projectId: string;
-}) {
+  place: target,
+  pick,
+}: Pick<ReturnType<typeof useDeployStep>, 'view' | 'error' | 'place' | 'pick'> & { projectId: string }) {
   if (!view)
     return <p className="muted small">{error === undefined ? t('Loading…') : errorMessage(error)}</p>;
-  const { target, servers, next, live, branch } = view;
-  if (!target || !next)
+  const { places, servers, next, branch } = view;
+  if (places.length === 0 || !next)
     return (
       <p>
-        {target
+        {places.length > 0
           ? t('There is no commit on {branch} yet.', { branch })
           : t('This project has no server to deploy to yet.')}{' '}
         <Link href={`${projectPath(projectId, 'git')}#deploy`}>{t('Open the Deploy page')}</Link>
@@ -58,12 +65,41 @@ export function DeployStep({
       <p>
         <code>{next.commit.slice(0, 8)}</code> {next.subject}
       </p>
+      {(places.length > 1 || !target) && (
+        <label className="field">
+          {t('Where to')}
+          <Select className="input" value={target?.id ?? ''} onChange={pick}>
+            {!target && <option value="">{t('Choose a place')}</option>}
+            {places.map((place) => (
+              <option key={place.id} value={place.id}>
+                {place.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      {target && <Goes target={target} servers={servers} commit={next.commit} />}
+    </>
+  );
+}
+
+function Goes({
+  target,
+  servers,
+  commit,
+}: {
+  target: DeployView['places'][number];
+  servers: DeployView['servers'];
+  commit: string;
+}) {
+  return (
+    <>
       <p className="muted small">
         {t('Goes to {server}, into {folder}.', {
-          server: servers.find((server) => server.id === target.serverId)?.name ?? '',
+          server: placeText(target.name, servers.find((server) => server.id === target.serverId)?.name ?? ''),
           folder: target.folder,
         })}{' '}
-        {live?.commit === next.commit
+        {target.live?.commit === commit
           ? t('This version runs there already.')
           : t('If it fails, the version from before comes back.')}
       </p>

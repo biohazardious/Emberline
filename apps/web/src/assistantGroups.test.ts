@@ -22,7 +22,7 @@ const settingsOf = (patch: object = {}) => ({
   merges: true,
   pushes: false,
   pushTo: null,
-  deployTo: null,
+  deployTo: [],
   ...patch,
 });
 const card = (patch: Partial<AssistantMessage> = {}): AssistantMessage => ({
@@ -120,7 +120,7 @@ describe('the chat of a group', () => {
   it('leaves each project its own way of merging until the person ticks one for all', async () => {
     const pushTo = { url: 'https://github.com/me/shop.git', branch: 'main' };
     const mixed = card({
-      aftermaths: { p1: settingsOf({ deployTo: 'Home' }), p2: settingsOf({ merges: false, pushTo }) },
+      aftermaths: { p1: settingsOf({ deployTo: ['Home'] }), p2: settingsOf({ merges: false, pushTo }) },
     });
     answer({ [CHAT]: [mixed], [START]: mixed });
     await show();

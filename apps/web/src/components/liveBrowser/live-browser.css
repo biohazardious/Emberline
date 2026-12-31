@@ -258,6 +258,14 @@
   max-width: min(390px, 100%);
 }
 
+/* A tall picture: as high as the window has room for. */
+.live-browser-frame-tablet,
+.live-browser-frame-tablet > .live-browser-canvas-img,
+.live-browser-frame-mobile,
+.live-browser-frame-mobile > .live-browser-canvas-img {
+  max-height: max(480px, 100vh - 300px);
+}
+
 .live-browser-canvas-img {
   display: block;
   max-width: 100%;

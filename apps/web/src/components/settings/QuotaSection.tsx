@@ -1,61 +1,39 @@
 import type { QuotaPolicy } from '@emberline/protocol';
+import { Link } from 'wouter';
 import { useScheduler } from '../../hooks/liveData';
 import { useClaudeUsage } from '../../hooks/useSettingsQueries';
 import { QuotaPanel } from '../QuotaPanel';
 import { SectionState } from '../SectionState';
-import { SettingRow } from '../ui/SettingRow';
 import { CostSection } from './CostSection';
 import { SettingsGroup } from './fields';
 import './settings-panels.css';
+import { settingsPath } from './sections';
 import type { SettingsForm } from './useSettingsForm';
-import { Select } from '../ui/Select';
 import { t, tx } from '../../i18n';
 
 const choiceOf = ({ newRuns, inFlight }: QuotaPolicy) => (newRuns === inFlight ? newRuns : 'mixed');
 
-/** What a limit does to the work: one choice for tasks that start and tasks that run. */
-function LimitPolicy({ form: { settings, save } }: { form: SettingsForm }) {
+/** What a limit does to the work, as it is chosen under Agent per persona. */
+function LimitPolicy({ form: { settings } }: { form: SettingsForm }) {
   const extra = useClaudeUsage(30_000).data?.extraUsage;
   const choice = choiceOf(settings.quotaPolicy);
   return (
-    <SettingsGroup
-      title={t('When an agent reaches its limit')}
-      now={
-        choice === 'fallback'
-          ? t('Its tasks continue on another agent.')
-          : choice === 'wait'
-            ? t('Its tasks wait until it resets.')
-            : settings.quotaPolicy.newRuns === 'fallback'
-              ? t('New tasks switch, running ones wait')
-              : t('New tasks wait, running ones switch')
-      }
-    >
-      <SettingRow
-        label={t('Its tasks')}
-        htmlFor="setting-limit-policy"
-        summary={t('Which agent takes over is under Agent per persona.')}
-        control={
-          <Select
-            id="setting-limit-policy"
-            className="input"
-            value={choice}
-            onChange={(chosen) => {
-              const next = chosen as QuotaPolicy['newRuns'];
-              void save({ quotaPolicy: { newRuns: next, inFlight: next } });
-            }}
-          >
-            <option value="wait">{t('Wait until it resets')}</option>
-            <option value="fallback">{t('Continue on another agent')}</option>
-            {choice === 'mixed' && (
-              <option value="mixed" disabled>
-                {settings.quotaPolicy.newRuns === 'fallback'
-                  ? t('New tasks switch, running ones wait')
-                  : t('New tasks wait, running ones switch')}
-              </option>
-            )}
-          </Select>
-        }
-      />
+    <SettingsGroup title={t('When an agent reaches its limit')}>
+      <p className="muted settings-group-help">
+        {tx('{now} You change this under <link>Agent per persona</link>.', {
+          now:
+            choice === 'fallback'
+              ? t('Its tasks continue on another agent.')
+              : choice === 'wait'
+                ? t('Its tasks wait until it resets.')
+                : `${
+                    settings.quotaPolicy.newRuns === 'fallback'
+                      ? t('New tasks switch, running ones wait')
+                      : t('New tasks wait, running ones switch')
+                  }.`,
+          link: <Link href={settingsPath('routing')} />,
+        })}
+      </p>
       {extra && (
         <p className="muted settings-group-help">
           {extra.enabled

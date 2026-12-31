@@ -50,7 +50,23 @@ import {
   uniqueLabels,
   UpdateTicketBody as UpdateTicketBodySchema,
 } from '@emberline/protocol';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  max,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { isArchived } from '../project-archive.js';
 import type { AgentFileRejection } from '../factory/agent-files.js';
@@ -121,7 +137,7 @@ import {
   unblockedSince,
 } from './dependencies.js';
 import { clipCodeUnits, clipText } from '../text/control-chars.js';
-import { includesProjectSummary, projectSummary } from './project-summary.js';
+import { hasProjectSummary, includesProjectSummary, projectSummary } from './project-summary.js';
 import { StartList } from './start-list.js';
 import { groupContext } from '../project-groups/context.js';
 import {
@@ -223,6 +239,8 @@ export const AUTO_START_KEY = 'factory.autoStartProjects';
 const CHAIN_STOPS_KEY = 'factory.chainStops';
 /** How soon a chain that waits for the daily limit looks again: a raised limit is noticed as well. */
 const LIMIT_LOOK_MS = 60_000;
+/** How often tasks with a start time are looked at. */
+const DUE_LOOK_MS = 15_000;
 /** The same after refused starts, whose cause may go by itself (a clone still running, the runner away). */
 const REFUSED_LOOK_MS = [60_000, 2 * 60_000, 5 * 60_000, 15 * 60_000] as const;
 /** The switch answers after this at the latest; a start that takes longer goes on behind it. */
@@ -321,6 +339,7 @@ export const toTicket = (
   persona: (row.persona as AgentPersona) ?? 'coder',
   permissionMode: row.permissionMode ?? null,
   testAccount: row.testAccount ?? null,
+  startAt: row.startAt?.toISOString() ?? null,
   position: row.position,
   depth: row.depth,
   dependsOn: deps.dependsOn,
@@ -443,6 +462,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   private readonly failedInARow = new Map<string, number>();
   /** Tasks a person told to start together that wait for their turn. */
   private readonly startList: StartList;
+  private dueTimer: NodeJS.Timeout | undefined;
   /** Finished runs waiting out the settle window before their pipeline (R8). */
   private readonly settlingRuns = new Map<string, NodeJS.Timeout>();
   private readonly pipelineSettleMs: number;
@@ -574,6 +594,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Drops pending settle timers (shutdown, tests). */
   dispose(): void {
     this.startList.dispose();
+    clearInterval(this.dueTimer);
     for (const timer of this.nextLooks.values()) clearTimeout(timer);
     this.nextLooks.clear();
     for (const timer of this.settlingRuns.values()) clearTimeout(timer);
@@ -984,12 +1005,16 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const available =
       effectiveFactorySettings(this.db, projectId).autoPickupReady && !isArchived(this.db, projectId);
     const enabled = available && this.autoChainProjects.has(projectId);
-    return { enabled, available, notice: available ? this.autoStartNotice(projectId, enabled) : null };
+    return { enabled, available, notice: this.autoStartNotice(projectId, enabled, available) };
   }
 
   /** What a person has to know when the switch went off, or is on and nothing starts. */
-  private autoStartNotice(projectId: string, enabled: boolean): AutoStartNotice | null {
-    if (!enabled) {
+  private autoStartNotice(projectId: string, enabled: boolean, available: boolean): AutoStartNotice | null {
+    const refused = this.refusedStarts.get(projectId);
+    // Tasks started together go on by themselves, whatever the switch says.
+    const inList = refused !== undefined && this.startList.waiting(projectId).includes(refused.ticketId);
+    if (!available && !inList) return null;
+    if (!enabled && !inList) {
       const runId = getSetting<Record<string, string>>(this.db, CHAIN_STOPS_KEY)?.[projectId];
       const row = runId ? this.db.select().from(runs).where(eq(runs.id, runId)).get() : undefined;
       // Removed, or it goes on: what stopped the chain is no news any more.
@@ -1011,7 +1036,6 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         limit: getFactorySettings(this.db).maxAutoRunsPerProjectPerDay,
         until: until.toISOString(),
       };
-    const refused = this.refusedStarts.get(projectId);
     const ticket = refused && this.find(refused.ticketId);
     if (!refused || !ticket || (ticket.status !== 'ready' && ticket.status !== 'backlog')) return null;
     return { kind: 'cannot_start', ticketId: ticket.id, key: ticket.key, message: refused.message };
@@ -1088,6 +1112,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   async resumeChains(): Promise<void> {
     this.contenders.resume();
     this.keepWhatIsLeft();
+    this.dueTimer = setInterval(() => void this.startDue().catch(() => undefined), DUE_LOOK_MS);
+    this.dueTimer.unref();
     const known = new Set(
       this.db
         .select({ id: projects.id })
@@ -1520,6 +1546,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     );
     if (body.agent) this.runs.refuseUnknownModel({ agent: body.agent, model: body.model });
     assertTestAccountChoice(this.db, projectId, body.testAccount);
+    if (body.startAt) body.start = false;
     const persona = body.persona ?? (body.plan ? 'product_owner' : 'coder');
     const names = body.attachments.map((a) => a.name);
     const { title, text } = splitTaskPrompt(body.prompt, names);
@@ -1556,6 +1583,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       persona,
       permissionMode: body.permissionMode,
       testAccount: body.testAccount,
+      startAt: body.startAt,
       labels: body.plan ? [] : body.labels,
       ...(body.plan ? { priority: 3 } : {}),
     });
@@ -1667,6 +1695,22 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     for (const id of mine) if (this.row(id).status === 'backlog') this.update(id, { status: 'ready' });
     this.startList.add(projectId, mine);
     await this.startList.goOn(projectId);
+  }
+
+  /** Tasks whose time has come. What keeps one from starting now does not cost it its start. */
+  async startDue(now = new Date()): Promise<void> {
+    const due = this.db.select().from(tickets).where(lte(tickets.startAt, now)).all();
+    const ids = new Map<string, string[]>();
+    for (const row of due) {
+      this.publish(
+        this.db.update(tickets).set({ startAt: null }).where(eq(tickets.id, row.id)).returning().get(),
+      );
+      if (this.project(row.projectId).archivedAt) continue;
+      ids.set(row.projectId, [...(ids.get(row.projectId) ?? []), row.id]);
+    }
+    for (const [projectId, mine] of ids)
+      // The list keeps it and tries again, and the board says why it did not start.
+      await this.startTogether(projectId, mine).catch(() => undefined);
   }
 
   /** The tasks of {@link startTogether} that wait for their turn. */
@@ -2063,17 +2107,22 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const waiting = rows.filter(
       (row) =>
         (row.state === 'queued' || row.state === 'rate_limited') &&
-        waitsForCosts(this.db, currentRoute(row)) !== null,
+        waitsForCosts(this.db, currentRoute(row), projectId) !== null,
     ).length;
     return { working: rows.length - waiting, waiting };
   }
 
   /** Whether a run of the task would only wait for the monthly cost limit. */
   private wouldWaitForCosts(ticket: Ticket): boolean {
-    if (!costHold(this.db) || projectIsLocalOnly(this.db, ticket.projectId)) return false;
-    const chain = resolveRunRoutes(this.db, ticket.persona, routingTag(ticket.body ?? '') ?? {});
+    if (!costHold(this.db, ticket.projectId) || projectIsLocalOnly(this.db, ticket.projectId)) return false;
+    const chain = resolveRunRoutes(
+      this.db,
+      ticket.persona,
+      routingTag(ticket.body ?? '') ?? {},
+      ticket.projectId,
+    );
     const routes = getQuotaPolicy(this.db).newRuns === 'fallback' ? chain : chain.slice(0, 1);
-    return routes.every((route) => waitsForCosts(this.db, route) !== null);
+    return routes.every((route) => waitsForCosts(this.db, route, ticket.projectId) !== null);
   }
 
   private async dispatchNextReadyTicketUnlocked(
@@ -2085,7 +2134,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     /** Work that would wait for the cost limit has as many places of its own. */
     const full = () => {
       const { working, waiting } = this.ticketRuns(projectId);
-      return { working: working >= max, waiting: costHold(this.db) === null || waiting >= max };
+      return { working: working >= max, waiting: costHold(this.db, projectId) === null || waiting >= max };
     };
     const before = full();
     if (before.working && before.waiting) return [];
@@ -2110,7 +2159,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
     // Read after the finalization above: tickets it moved to Done may unblock others.
     // An untrusted issue import waits for a person (external.triage); no automatic path starts it.
-    const allTickets = this.list(projectId).filter((t) => (!only || only.has(t.id)) && !t.external?.triage);
+    // One with a time of its own waits for that time (see startDue).
+    const allTickets = this.list(projectId).filter(
+      (t) => (!only || only.has(t.id)) && !t.external?.triage && t.startAt === null,
+    );
     const byPriority = (a: Ticket, b: Ticket) => b.priority - a.priority || a.position - b.position;
     const queue = [
       ...allTickets.filter((t) => t.status === 'ready').sort(byPriority),
@@ -2138,6 +2190,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     // the busy runs cannot change there, and a run started in this pass counts with its claims.
     let footprints = serialize ? this.overlapFootprints(projectId) : [];
     let refused: { ticketId: string; error: unknown } | null = null;
+    let unexpected = 0;
     for (const next of queue) {
       // A run that failed at its start turned the chain off: the rest of the queue would fail as well.
       if (chain && !this.autoChainProjects.has(projectId)) break;
@@ -2165,14 +2218,20 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
             { unattended: true },
           ),
         );
+        unexpected = 0;
       } catch (error) {
         // Someone started it by hand in the meantime: take the next one.
         if (this.runs.activeRunForTicket(next.id) || this.startingTickets.has(next.id)) continue;
         refused ??= { ticketId: next.id, error };
         // What is wrong with one task does not hold the others back.
         if (error instanceof HttpError && error.statusCode < 500) continue;
-        this.startRefused(projectId, next.id, error);
-        throw error;
+        if (only) this.startList.putOff(next.id);
+        unexpected += 1;
+        // Two in a row look like more than the tasks: the others wait for the next look.
+        if (unexpected === 1 && next !== queue.at(-1)) continue;
+        if (unexpected === 1 && started.length > 0) continue;
+        this.startRefused(projectId, refused.ticketId, refused.error);
+        throw refused.error;
       } finally {
         if (serialize) footprints = this.overlapFootprints(projectId);
       }
@@ -2501,10 +2560,21 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       !waits &&
       mergeAgreed(this.db, run.ticketId, projectSettings.mergeWhenChecksPass);
     const fSettings = agreed || waits ? { ...projectSettings, mergeWhenChecksPass: agreed } : projectSettings;
-    const projectTickets = this.db.select().from(tickets).where(eq(tickets.projectId, run.projectId)).all();
+    const inPipeline = () =>
+      this.db
+        .select({ id: tickets.id })
+        .from(tickets)
+        .where(
+          and(
+            eq(tickets.projectId, run.projectId),
+            or(eq(tickets.status, 'ready'), sql`substr(${tickets.title}, 1, 9) = '[Factory]'`),
+          ),
+        )
+        .limit(1)
+        .get() !== undefined;
     const hasFactoryPipeline =
       fSettings.autoPickupReady &&
-      (projectTickets.some((t) => t.title.startsWith('[Factory]') || t.status === 'ready') ||
+      (inPipeline() ||
         // The rest of a plan may be in other projects of the group: they wait for this merge.
         this.dependentsElsewhere(run).some((id) => this.row(id).status === 'ready'));
 
@@ -3300,6 +3370,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           persona: resolvePersona(body.persona),
           permissionMode: body.permissionMode,
           testAccount: body.testAccount,
+          startAt: body.startAt ? new Date(body.startAt) : null,
           position: edgePosition(this.db, projectId, body.status, 'bottom'),
           depth,
           ...(external
@@ -3462,7 +3533,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
    */
   update(id: string, input: UpdateTicketBody, { byPerson = false }: ByPerson = {}): Ticket {
     const current = this.row(id);
-    const { dependsOn, ...patch } = UpdateTicketBodySchema.parse(input);
+    const { dependsOn, startAt, ...patch } = UpdateTicketBodySchema.parse(input);
     if (patch.status && patch.status !== current.status) this.contenders.refuseWhileOpen(id);
     const blockedBefore = dependsOn ? this.dependenciesOf([id]) : undefined;
     if (dependsOn) replaceDependencies(this.db, current, dependsOn);
@@ -3470,9 +3541,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     assertTestAccountChoice(this.db, current.projectId, patch.testAccount);
     if (patch.labels) patch.labels = this.asSpelled(current.projectId, patch.labels);
     const set: Partial<TicketRow> = { ...patch, updatedAt: new Date() };
+    if (startAt !== undefined) set.startAt = startAt === null ? null : new Date(startAt);
+    // Who gives it a time wants it done: that is its triage.
+    if (startAt) set.externalTriage = false;
+    if (!['backlog', 'ready'].includes(patch.status ?? current.status)) set.startAt = null;
     // A label sorts the board and says nothing about the issue's text, so it is no triage either.
     const reorderOnly =
       dependsOn === undefined &&
+      !startAt &&
       Object.entries(patch).every(
         ([k, v]) =>
           v === undefined || k === 'position' || k === 'labels' || (k === 'status' && v === current.status),
@@ -3662,13 +3738,14 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       }
     }
     // Built before anything changes: a section that cannot be built refuses the start cleanly.
-    const summary = projectSummary(this.db, ticket.projectId, [ticket.id, ...ticket.dependsOn]);
-    const withSummary = summary !== '' && includesProjectSummary(this.db, ticket);
+    const told = [ticket.id, ...ticket.dependsOn];
+    const memory = includesProjectSummary(this.db, ticket);
+    const summary = memory ? projectSummary(this.db, ticket.projectId, told) : '';
     const { prompt, summaryLength } = this.startPrompt(
       ticket,
       opts.extraPromptSection ?? '',
-      withSummary ? summary : '',
-      includesProjectSummary(this.db, ticket),
+      summary,
+      memory,
     );
     // So is a mode the run's agent cannot honour (before an idle run is replaced).
     const request = this.runRequest(ticket, input, opts.unattended, prompt);
@@ -3683,7 +3760,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         await this.runs.stop(active.id, { source: 'system', reason: opts.replaceIdleRun.reason });
       const started = await this.startUnguarded(ticket, input, opts.unattended, prompt);
       // Also when it was left out: only starts that had a summary to give are compared.
-      if (summary) this.runs.note(started.run.id, 'project_summary', { length: summaryLength });
+      if (memory ? summary : hasProjectSummary(this.db, ticket.projectId, told))
+        this.runs.note(started.run.id, 'project_summary', { length: summaryLength });
       return started;
     } finally {
       this.startingTickets.delete(id);
@@ -3710,12 +3788,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
         'two_agents_unsuited',
       );
     for (const choice of agents) this.runs.refuseUnknownModel(choice);
-    const chains = agents.map((choice) => resolveRunRoutes(this.db, persona, choice));
+    const chains = agents.map((choice) => resolveRunRoutes(this.db, persona, choice, ticket.projectId));
     const heads = chains.map((chain) => chain[0]!) as [Route, Route];
     if (sameRoute(...heads)) throw badRequest('Choose two different agents, or two models of one agent.');
-    const summary = projectSummary(this.db, ticket.projectId, [ticket.id, ...ticket.dependsOn]);
     const memory = includesProjectSummary(this.db, ticket);
-    const { prompt } = this.startPrompt(ticket, '', memory ? summary : '', memory);
+    const summary = memory ? projectSummary(this.db, ticket.projectId, [ticket.id, ...ticket.dependsOn]) : '';
+    const { prompt } = this.startPrompt(ticket, '', summary, memory);
     const requests = (['a', 'b'] as const).map((contender, i) => {
       const { body, origin } = this.runRequest(ticket, start, false, prompt);
       const routes = chains[i]!.filter((route) => !sameRoute(route, heads[1 - i]!));
@@ -3986,7 +4064,13 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const ticket = this.publish(
       this.db
         .update(tickets)
-        .set({ status, position, updatedAt: new Date() })
+        // Only what waits can start by itself.
+        .set({
+          status,
+          position,
+          updatedAt: new Date(),
+          ...(status === 'backlog' || status === 'ready' ? {} : { startAt: null }),
+        })
         .where(eq(tickets.id, id))
         .returning()
         .get(),

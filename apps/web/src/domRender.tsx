@@ -165,12 +165,14 @@ type Route = (body: unknown) => unknown;
 
 /**
  * A stand-in for `api`: `routes` maps "METHOD /path" to an answer (a function gets the body; what
- * it throws or rejects with is the failure). Anything else fails as a 404, so a stray request shows.
+ * it throws or rejects with is the failure). A list asked for in short or in part is the one route of
+ * that list. Anything else fails as a 404, so a stray request shows.
  */
 export const apiRoutes =
   (routes: Record<string, Route>): typeof api =>
   async <T,>(path: string, method = 'GET', body?: unknown): Promise<T> => {
-    const route = routes[`${method} ${path}`];
+    const route =
+      routes[`${method} ${path}`] ?? routes[`${method} ${path.replace(/[?&](?:brief=1|last=\d+)$/, '')}`];
     if (!route) throw new ApiRequestError(404, 'not_found', `no test route for ${method} ${path}`);
     return (await route(body)) as T;
   };

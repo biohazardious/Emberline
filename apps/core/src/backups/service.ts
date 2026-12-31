@@ -1,20 +1,25 @@
 /** Settings → Backups: makes, schedules, lists, deletes and restores backups of core's database. */
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { type Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import {
   type Backup,
   BackupSchedule,
   type BackupsResponse,
   type RestoreBackupResponse,
+  SetBackupPlaceBody,
   UpdateBackupScheduleBody,
 } from '@emberline/protocol';
 import Database from 'better-sqlite3';
 import { and, eq, inArray, isNotNull, isNull, notInArray, or } from 'drizzle-orm';
 import { ASSISTANT_FILES_DIR } from '../assistant/files.js';
+import { PASSWORD_KEY } from '../auth/plugin.js';
 import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { deployments, projects, runs } from '../db/schema.js';
+import { freeBytes, isDiskFull, MIN_FREE_BYTES } from '../disk.js';
 import { badRequest, conflict, HttpError, notFound } from '../errors.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
@@ -27,10 +32,12 @@ import {
   deleteBackup,
   linkFolder,
   listBackups,
+  madeAt,
   newBackupFile,
   pruneBackups,
 } from './files.js';
-import { LAST_RESTORE_KEY, prepareRestore } from './restore.js';
+import { assertRestorable, LAST_RESTORE_KEY, prepareRestore } from './restore.js';
+import { SecondPlace } from './second-place.js';
 
 const SCHEDULE_KEY = 'backups.schedule';
 /** How the last scheduled backup went; notifications read whether it still fails. */
@@ -39,6 +46,9 @@ const DEFAULT_SCHEDULE: BackupSchedule = { every: 'off', weekday: 0, time: '03:0
 /** Backups a restore takes of the state before it. */
 const KEPT_BEFORE_RESTORE = 3;
 const TICK_MS = 60_000;
+/** What an upload is called until it is checked. */
+const UPLOAD = 'upload.partial-';
+const NO_ROOM = 'The server has too little free space for this backup.';
 const DOWNLOAD_LINK_MS = 5 * 60_000;
 
 export interface ScheduleState {
@@ -53,8 +63,8 @@ export interface BackupServiceOptions {
   manualKeep?: number;
   /** Stops core, so that its container starts it again on the restored database. */
   restart: () => void;
-  /** A scheduled backup failed; `message` says why. */
-  failed?: (message: string) => void;
+  /** A scheduled backup failed, or only its `copy` in the second place; `message` says why. */
+  failed?: (message: string, copy?: boolean) => void;
   log?: (message: string, err?: unknown) => void;
 }
 
@@ -66,6 +76,7 @@ export class BackupService {
   private restoring = false;
   private readonly links = new Map<string, { name: string; until: number }>();
   private readonly manualKeep: number;
+  private readonly second: SecondPlace;
 
   constructor(
     private readonly db: Db,
@@ -73,15 +84,50 @@ export class BackupService {
     private readonly options: BackupServiceOptions,
   ) {
     this.manualKeep = options.manualKeep ?? DEFAULT_MANUAL_KEEP;
+    this.second = new SecondPlace(db, options.dataDir);
   }
 
-  start(): void {
+  start(now = new Date()): void {
+    this.scheduleNewInstall(now);
+    this.dropCutOffUploads();
     this.timer = setInterval(() => void this.tick(), TICK_MS);
     this.timer.unref();
   }
 
   stop(): void {
     clearInterval(this.timer);
+    this.second.stop();
+  }
+
+  private dropCutOffUploads(): void {
+    const dir = backupsDir(this.options.dataDir);
+    if (!existsSync(dir)) return;
+    for (const name of readdirSync(dir)) if (name.startsWith(UPLOAD)) rmSync(path.join(dir, name), { force: true });
+  }
+
+  /** A new Emberline makes a backup every night. One from before keeps what it does, also when that is none. */
+  private scheduleNewInstall(now: Date): void {
+    if (getSetting(this.db, SCHEDULE_KEY) !== undefined) return;
+    if (getSetting(this.db, PASSWORD_KEY) !== undefined) return;
+    if (this.db.select({ id: projects.id }).from(projects).limit(1).get()) return;
+    setSetting(this.db, SCHEDULE_KEY, { ...DEFAULT_SCHEDULE, every: 'day' } satisfies BackupSchedule);
+    this.saveState({ since: now.toISOString(), lastError: null });
+  }
+
+  async setSecondPlace(rawBody: unknown): Promise<BackupsResponse> {
+    const parsed = SetBackupPlaceBody.safeParse(rawBody);
+    if (!parsed.success) throw badRequest(parsed.error.issues.map((i) => i.message).join('; '));
+    await this.second.set(parsed.data.place);
+    void this.copyToSecond();
+    return this.get();
+  }
+
+  /** Goes on by itself: a slow network must not hold up the page. Answers with why it failed, or null. */
+  private copyToSecond(): Promise<string | null> {
+    return this.second.copy(
+      () => listBackups(this.options.dataDir),
+      () => ({ manual: this.manualKeep, scheduled: this.schedule().keep }),
+    );
   }
 
   get(): BackupsResponse {
@@ -94,6 +140,7 @@ export class BackupService {
       lastError: schedule.every === 'off' ? null : (this.state()?.lastError ?? null),
       lastRestore: getSetting<BackupsResponse['lastRestore']>(this.db, LAST_RESTORE_KEY) ?? null,
       manualKeep: this.manualKeep,
+      second: this.second.get(),
       activeRuns: this.activeRuns(),
     };
   }
@@ -116,6 +163,44 @@ export class BackupService {
       await this.write('manual');
       pruneBackups(this.options.dataDir, 'manual', this.manualKeep);
     });
+    void this.copyToSecond();
+    return this.get();
+  }
+
+  /**
+   * A backup from elsewhere, such as from the server Emberline ran on before. Only one that could be
+   * restored gets on the list, under the time it was made where its name still says it.
+   */
+  async upload(name: string, content: Readable, now = new Date()): Promise<BackupsResponse> {
+    const dir = backupsDir(this.options.dataDir);
+    const partial = path.join(dir, `${UPLOAD}${randomBytes(6).toString('hex')}`);
+    mkdirSync(dir, { recursive: true });
+    try {
+      // What it may take without filling the disk that the live database is on.
+      let room = (await freeBytes(dir)) - MIN_FREE_BYTES;
+      const count = new Transform({
+        transform(chunk: Buffer, _encoding, done) {
+          room -= chunk.length;
+          done(room < 0 ? new HttpError(413, 'backup_too_large', NO_ROOM) : null, chunk);
+        },
+      });
+      await pipeline(content, count, createWriteStream(partial, { mode: 0o600 }));
+      await this.exclusive(async () => {
+        assertRestorable(partial);
+        const copy = new Database(partial);
+        try {
+          copy.pragma('journal_mode = DELETE');
+        } finally {
+          copy.close();
+        }
+        renameSync(partial, newBackupFile(dir, 'uploaded', madeAt(path.basename(name)) ?? now));
+      });
+    } catch (error) {
+      if (isDiskFull(error)) throw new HttpError(413, 'backup_too_large', NO_ROOM);
+      throw error;
+    } finally {
+      for (const end of ['', '-wal', '-shm', '-journal']) rmSync(`${partial}${end}`, { force: true });
+    }
     return this.get();
   }
 
@@ -197,7 +282,12 @@ export class BackupService {
       this.options.log?.('the scheduled backup failed', error);
     }
     this.saveState({ since: now.toISOString(), lastError });
-    if (lastError) this.options.failed?.(lastError.message);
+    if (lastError) return this.options.failed?.(lastError.message);
+    // Told once, until a copy worked again.
+    const failedBefore = this.second.get().lastError !== null;
+    void this.copyToSecond().then((why) => {
+      if (why && !failedBefore) this.options.failed?.(why, true);
+    });
   }
 
   private schedule(): BackupSchedule {

@@ -58,6 +58,13 @@
   font-size: var(--text-xs);
 }
 
+.term-way-out {
+  margin: 0;
+  padding: 4px 12px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
 .term-size {
   display: flex;
   align-items: center;

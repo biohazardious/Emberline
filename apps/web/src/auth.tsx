@@ -1,4 +1,10 @@
-import { type AuthState, MIN_PASSWORD_LENGTH, type SessionIssued } from '@emberline/protocol';
+import {
+  type AuthState,
+  INVALID_CODE,
+  MIN_PASSWORD_LENGTH,
+  SECOND_STEP_REQUIRED,
+  type SessionIssued,
+} from '@emberline/protocol';
 import {
   Bot,
   Eye,
@@ -24,6 +30,7 @@ import {
   useState,
 } from 'react';
 import { api, ApiRequestError, errorMessage } from './api';
+import { CodeField } from './components/CodeField';
 import { CopyButton } from './components/ui/CopyButton';
 import { Toasts } from './toast';
 import { LanguageChoice } from './components/LanguageChoice';
@@ -484,6 +491,8 @@ function LoginForm({
   checkReset: () => Promise<void>;
 }) {
   const [password, setPassword] = useState('');
+  /** Null until core asks for the second step. */
+  const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [showReset, setShowReset] = useState(false);
@@ -499,17 +508,20 @@ function LoginForm({
     setBusy(true);
     setError(undefined);
     try {
-      setSessionKey((await api<SessionIssued>('/api/auth/login', 'POST', { password })).sessionKey);
+      const body = code === null ? { password } : { password, code };
+      setSessionKey((await api<SessionIssued>('/api/auth/login', 'POST', body)).sessionKey);
       await onDone();
     } catch (e) {
+      setBusy(false);
+      if (e instanceof ApiRequestError && e.code === SECOND_STEP_REQUIRED) return setCode('');
+      if (e instanceof ApiRequestError && e.code === INVALID_CODE) setCode('');
       setError(
-        e instanceof ApiRequestError && e.status === 401
+        e instanceof ApiRequestError && e.status === 401 && e.code !== INVALID_CODE
           ? t('That password is not correct.')
           : e instanceof ApiRequestError && e.status === 429
             ? asSentence(e.message)
             : errorMessage(e),
       );
-      setBusy(false);
     }
   };
 
@@ -526,6 +538,15 @@ function LoginForm({
           autoComplete="current-password"
           autoFocus
         />
+        {code !== null && (
+          <CodeField
+            id="login-code"
+            label={t('Code from your authenticator app, or a recovery code')}
+            value={code}
+            onChange={setCode}
+            autoFocus
+          />
+        )}
         {setupTaken && !error && (
           <p className="auth-notice" role="status">
             {t('The admin password was already set in another browser. Sign in with it.')}
@@ -542,7 +563,11 @@ function LoginForm({
             <TriangleAlert className="icon" aria-hidden /> {error}
           </p>
         )}
-        <button id="login-submit" className="btn btn-primary auth-submit" disabled={busy || !password}>
+        <button
+          id="login-submit"
+          className="btn btn-primary auth-submit"
+          disabled={busy || !password || code === ''}
+        >
           {busy ? (
             <>
               <LoaderCircle className="icon icon-spin" aria-hidden /> {t('Signing in…')}
@@ -557,7 +582,7 @@ function LoginForm({
           onClick={() => setShowReset((v) => !v)}
           aria-expanded={showReset}
         >
-          {t('Forgot your password?')}
+          {code === null ? t('Forgot your password?') : t('Lost your phone, or forgot your password?')}
         </button>
         {showReset && (
           <div className="auth-help-box">
@@ -582,6 +607,7 @@ function LoginForm({
                   )}
             </p>
             <ResetCommand command="reset-password" />
+            {code !== null && <p>{t('This also turns off the second step.')}</p>}
             <p role="status">
               {t(
                 'This page then asks for a new password by itself. Choose it right away. Projects and tasks are kept.',

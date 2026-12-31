@@ -17,12 +17,17 @@ export const labelsOf = (ticket: Ticket): string[] =>
   uniqueLabels([...ticket.labels, ...(ticket.external?.labels ?? [])]);
 
 /** The search looks in the task's text, its labels, its issue, and its branch and agent. */
-export function ticketFacts(ticket: Ticket, run: Run | undefined): TaskFacts {
+export function ticketFacts(
+  ticket: Ticket,
+  run: Run | undefined,
+  /** The descriptions the list left out, by id. */
+  texts?: ReadonlyMap<string, string>,
+): TaskFacts {
   return {
     text: [
       ticket.key,
       ticket.title,
-      ticket.body,
+      ticket.brief ? (texts?.get(ticket.id) ?? '') : ticket.body,
       ticket.external ? `#${ticket.external.number}` : '',
       ...labelsOf(ticket),
       run ? `${run.branch ?? ''} ${run.agent}` : '',
@@ -38,8 +43,9 @@ export function filterTickets(
   tickets: readonly Ticket[],
   latestRunByTicket: ReadonlyMap<string, Run>,
   filter: TaskFilter,
+  texts?: ReadonlyMap<string, string>,
 ): Ticket[] {
   return tickets.filter((ticket) =>
-    matchesFilter(ticketFacts(ticket, latestRunByTicket.get(ticket.id)), filter),
+    matchesFilter(ticketFacts(ticket, latestRunByTicket.get(ticket.id), texts), filter),
   );
 }

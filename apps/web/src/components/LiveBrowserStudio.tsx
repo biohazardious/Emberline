@@ -11,7 +11,15 @@ import {
   type SystemStatus,
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
-import { type FormEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type MouseEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
 import {
@@ -28,9 +36,11 @@ import {
   screenshotPoint,
 } from '../containerPreview';
 import { useApi } from '../hooks/useApi';
+import { useModalFocus } from '../hooks/useModalFocus';
 import { useNewTask } from '../newTask';
+import { runPath } from '../projectPaths';
 import { LiveBrowserSidePanel } from './liveBrowser/LiveBrowserSidePanel';
-import { type BrowserDeviceSize, LiveBrowserToolbar } from './liveBrowser/LiveBrowserToolbar';
+import { LiveBrowserToolbar } from './liveBrowser/LiveBrowserToolbar';
 import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
 import { type PointedElement, PointPanel } from './liveBrowser/PointPanel';
 import { QaCheckNote, useQaCheck } from './liveBrowser/QaCheckNote';
@@ -54,7 +64,7 @@ export function LiveBrowserStudio({
   const [acting, setActing] = useState(false);
   const [liveFollow, setLiveFollow] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
-  const [deviceSize, setDeviceSize] = useState<BrowserDeviceSize>('desktop');
+  const shell = useRef<HTMLDivElement>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [sideTab, setSideTab] = useState<'activity' | 'console'>('activity');
   const [urlInput, setUrlInput] = useState('');
@@ -351,9 +361,15 @@ export function LiveBrowserStudio({
   const handleFixConsoleError = (entry: BrowserConsoleEntry) =>
     newTask({
       projectId: project.id,
-      text: `Fix a browser console error\n\nThe live browser reported this on ${snap?.targetUrl ?? t('the active page')}:\n\n\`\`\`\n${entry.text}\n\`\`\`\n\nFind and fix the cause, then run the project's build.`,
+      text: [
+        t('Fix a browser console error'),
+        t('The live browser reported this on {page}:', { page: snap?.targetUrl ?? t('the active page') }),
+        `\`\`\`\n${entry.text}\n\`\`\``,
+        t("Find and fix the cause, then run the project's build."),
+      ].join('\n\n'),
     });
 
+  const deviceSize = snap?.device ?? 'desktop';
   const consoleLogs = snap?.consoleLogs ?? [];
   const agentActions = snap?.agentActions ?? [];
   const errorCount = consoleLogs.filter((c) => c.level === 'error').length;
@@ -369,7 +385,12 @@ export function LiveBrowserStudio({
   };
 
   return (
-    <div className={fullscreen ? 'live-browser-shell-fullscreen' : 'live-browser-shell'}>
+    <div
+      ref={shell}
+      className={fullscreen ? 'live-browser-shell-fullscreen' : 'live-browser-shell'}
+      {...(fullscreen && { role: 'dialog', 'aria-modal': true, 'aria-label': t('Live browser') })}
+    >
+      {fullscreen && <CoveringKeyboard panel={shell} onClose={() => setFullscreen(false)} />}
       <LiveBrowserToolbar
         snap={snap}
         loading={loading}
@@ -399,7 +420,7 @@ export function LiveBrowserStudio({
         onOpenEndpoint={(endpoint) => void handleOpenEndpoint(endpoint)}
         onRunQaCheck={() => void handleRunQaBrowserCheck()}
         onRefreshSnapshot={() => void fetchSnapshot(false)}
-        onChangeDeviceSize={setDeviceSize}
+        onChangeDeviceSize={(device) => void sendAction({ action: 'resize', device })}
         onToggleSidePanel={handleToggleSidePanel}
         onToggleFullscreen={() => setFullscreen((f) => !f)}
         onClose={
@@ -489,13 +510,19 @@ export function LiveBrowserStudio({
             agentActions={agentActions}
             consoleLogs={consoleLogs}
             errorCount={errorCount}
-            onOpenTerminal={(runId) => navigate(`/runs/${runId}`)}
+            onOpenTerminal={(runId) => navigate(runPath(runId, 'terminal'))}
             onFixConsoleError={handleFixConsoleError}
           />
         )}
       </div>
     </div>
   );
+}
+
+/** While the view covers the page: Escape leaves it, and Tab stays in it. */
+function CoveringKeyboard({ panel, onClose }: { panel: RefObject<HTMLElement | null>; onClose: () => void }) {
+  useModalFocus(panel, onClose);
+  return null;
 }
 
 /**

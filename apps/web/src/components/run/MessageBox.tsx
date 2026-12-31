@@ -1,7 +1,7 @@
 import type { Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { clearDraft, loadDraft, saveDraft } from '../../answer';
+import { leftAfterSend, loadDraft, saveDraft } from '../../answer';
 import { api, ApiRequestError, errorMessage } from '../../api';
 import { liveKeys } from '../../hooks/liveData';
 import { MoreMenu } from '../ui/MoreMenu';
@@ -45,7 +45,9 @@ export function MessageBox({
   const canWait = !later && run.state === 'working' && !run.nextMessage;
   // A session that ended can also just go on, without a word.
   const canContinue = Boolean(run.endedAt) && run.resumable && run.status.kind !== 'ready';
+  const textNow = useRef(text);
   const setText = (value: string) => {
+    textNow.current = value;
     setTextState(value);
     saveDraft(run.id, value);
   };
@@ -70,8 +72,7 @@ export function MessageBox({
       // Through its task, so a task that was in review or done is in progress again.
       else if (onTask) await api(`/api/tickets/${run.ticketId}/prompt`, 'POST', { text: message });
       else await api(`/api/runs/${run.id}/prompt`, 'POST', { text: message });
-      setTextState('');
-      clearDraft(run.id);
+      setText(leftAfterSend(text, textNow.current));
       void client.invalidateQueries({ queryKey: liveKeys.runs });
       void client.invalidateQueries({ queryKey: ['run-timeline', run.id] });
     } catch (e) {

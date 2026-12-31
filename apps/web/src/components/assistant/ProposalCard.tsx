@@ -15,7 +15,7 @@ import { useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { openAssistantChat } from '../../assistantChat';
-import { assistantChatUrl } from '../../hooks/liveData';
+import { assistantChatUrl, latestInChatUrl, refreshChat } from '../../hooks/liveData';
 import { groupPath, projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
@@ -86,13 +86,14 @@ interface CardProps {
 function DeployCard({
   message,
   projectId,
+  place,
   projects,
   onChanged,
-}: Omit<CardProps, 'groups'> & { projectId: string }) {
+}: Omit<CardProps, 'groups'> & { projectId: string; place: string | undefined }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const { view, error: unread, seen } = useDeployStep(projectId);
+  const { seen, ...step } = useDeployStep(projectId, place);
   const { decision, deployment } = message;
   // In a chat about several projects it says which one.
   const project = message.projectId === null && projects.find((p) => p.id === projectId)?.name;
@@ -113,7 +114,7 @@ function DeployCard({
       {decision === 'started' ? (
         <DeployProgress deployment={deployment} />
       ) : (
-        decision === 'open' && <DeployStep view={view} error={unread} projectId={projectId} />
+        decision === 'open' && <DeployStep {...step} projectId={projectId} />
       )}
       {error && (
         <p className="form-error" role="alert">
@@ -160,7 +161,7 @@ function GroupChatCard({
     setError(undefined);
     try {
       onChanged(await api<AssistantMessage>(`/api/assistant/messages/${message.id}/start`, 'POST', {}));
-      void queryClient.invalidateQueries({ queryKey: ['api', assistantChatUrl(chat)] });
+      refreshChat(queryClient, chat);
       openAssistantChat(chat);
     } catch (e) {
       setError(errorMessage(e));
@@ -236,7 +237,7 @@ export function ProposalCard(props: CardProps) {
   if (proposal?.kind === 'settings') return <SettingsCard {...props} />;
   if (proposal?.kind === 'actions') return <ActionsCard {...props} actions={proposal.actions} />;
   return proposal?.kind === 'deploy' ? (
-    <DeployCard {...props} projectId={proposal.projectId} />
+    <DeployCard {...props} projectId={proposal.projectId} place={proposal.place} />
   ) : (
     <StepsCard {...props} />
   );
@@ -285,7 +286,10 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
   /** Another way than a project's own, so how long it holds matters. */
   const otherWay = !mixed && after.some((p) => p.merges !== merge);
   const toPush = after.filter((p) => p.pushTo && !p.pushes);
-  const toDeploy = after.filter((p) => p.deployTo);
+  /** The place that was named, or the only one. */
+  const placeOf = ({ deployTo }: After) =>
+    deployTo.length === 1 ? deployTo[0] : deployTo.find((name) => name === wanted?.place);
+  const toDeploy = after.filter((p) => p.deployTo.length > 0);
   const toCreate =
     (newProject !== undefined && !newProject.created) || (newOnes?.made.some((p) => !p.created) ?? false);
   const project = projects.find((p) => p.id === single?.projectId);
@@ -300,9 +304,12 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
       else {
         // The talk went into the chat of the new project, which the list has to know first.
         await Promise.all(
-          ['/api/projects', '/api/project-groups', assistantChatUrl(chatOf(message))].map((url) =>
-            queryClient.invalidateQueries({ queryKey: ['api', url] }),
-          ),
+          [
+            '/api/projects',
+            '/api/project-groups',
+            assistantChatUrl(chatOf(message)),
+            latestInChatUrl(chatOf(message)),
+          ].map((url) => queryClient.invalidateQueries({ queryKey: ['api', url] })),
         );
         openAssistantChat(chatOf(now));
       }
@@ -535,8 +542,15 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
               />
               <span>
                 {several
-                  ? t('Then ask me to deploy {project} to {server}', { project: p.name, server: p.deployTo! })
-                  : t('Then ask me to deploy it to {server}', { server: p.deployTo! })}
+                  ? placeOf(p)
+                    ? t('Then ask me to deploy {project} to {server}', {
+                        project: p.name,
+                        server: placeOf(p)!,
+                      })
+                    : t('Then ask me to deploy {project}', { project: p.name })
+                  : placeOf(p)
+                    ? t('Then ask me to deploy it to {server}', { server: placeOf(p)! })
+                    : t('Then ask me to deploy it')}
               </span>
             </label>
           ))}

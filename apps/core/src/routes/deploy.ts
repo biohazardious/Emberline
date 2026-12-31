@@ -39,7 +39,7 @@ export function registerDeployRoutes(app: FastifyInstance, deploy: DeployService
     deploy.view(request.params.id),
   );
   app.put<One>('/api/projects/:id/deploy', async (request): Promise<DeployView> =>
-    deploy.setTarget(request.params.id, request.body ?? {}),
+    deploy.setPlace(request.params.id, request.body ?? {}),
   );
   app.post<One>('/api/projects/:id/deployments', async (request): Promise<Deployment> =>
     deploy.deploy(request.params.id, request.body ?? {}),

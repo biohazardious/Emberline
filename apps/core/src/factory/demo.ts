@@ -19,7 +19,7 @@ import {
 import type { Db } from '../db/index.js';
 import { notFound } from '../errors.js';
 import { KeyedMutex } from '../keyed-mutex.js';
-import { openVerifiedFile } from '../outputs/safe-fs.js';
+import { openVerifiedFile, realWorkspace } from '../outputs/safe-fs.js';
 import { readWorktreeBytes } from '../runs/git.js';
 import { approvedChecks, approvedSetup } from '../worktree-config/load.js';
 import {
@@ -613,13 +613,15 @@ export async function serveWorkspaceDemoAsset(params: {
   demoBaseHref: string;
   subPath: string;
 }): Promise<{ status: number; contentType: string; body: Buffer | string }> {
-  const { workspacePath, demoBaseHref, subPath } = params;
-  const entryRel = await detectDemoEntryRelPath(workspacePath);
-  if (!entryRel) {
+  const { demoBaseHref, subPath } = params;
+  // A link in the place of the whole folder is not followed; every check below compares with this path.
+  const workspacePath = await realWorkspace(params.workspacePath).catch(() => null);
+  const entryRel = workspacePath && (await detectDemoEntryRelPath(workspacePath));
+  if (!workspacePath || !entryRel) {
     return {
       status: 404,
       contentType: 'text/html; charset=utf-8',
-      body: `<!doctype html><html><body style="background:#0d0f14;color:#e2e8f0;font-family:sans-serif;padding:2rem;"><h3>No playable demo bundle found in ${workspacePath}</h3><p>Build it in Emberline under Code, Preview.</p></body></html>`,
+      body: `<!doctype html><html><body style="background:#0d0f14;color:#e2e8f0;font-family:sans-serif;padding:2rem;"><h3>No playable demo bundle found in ${params.workspacePath}</h3><p>Build it in Emberline under Code, Preview.</p></body></html>`,
     };
   }
 
@@ -672,12 +674,12 @@ export async function serveWorkspaceDemoAsset(params: {
 
   // The lexical check above does not see symlinks; resolve them and stay inside the demo root, which
   // may itself be a link the agent made: it has to lead to a place in the workspace.
-  const [realWorkspace, realRoot, realTarget] = await Promise.all(
-    [workspacePath, demoRootDir, targetFile].map((place) => realpath(place).catch(() => null)),
+  const [realRoot, realTarget] = await Promise.all(
+    [demoRootDir, targetFile].map((place) => realpath(place).catch(() => null)),
   );
-  if (!realWorkspace || !realRoot || !realTarget) return notFound;
+  if (!realRoot || !realTarget) return notFound;
   const within = (root: string, place: string) => place === root || place.startsWith(root + path.sep);
-  if (!within(realWorkspace, realRoot) || !within(realRoot, realTarget)) return notFound;
+  if (!within(workspacePath, realRoot) || !within(realRoot, realTarget)) return notFound;
   targetFile = realTarget;
   // A link put there since the check above is refused: the agent owns this folder.
   const opened = await openVerifiedFile(realTarget, realTarget).catch(() => null);

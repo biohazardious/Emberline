@@ -1,7 +1,9 @@
 import { createReadStream } from 'node:fs';
+import { Readable } from 'node:stream';
 import type { BackupDownloadResponse, BackupsResponse, RestoreBackupResponse } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { BackupService } from '../backups/service.js';
+import { badRequest } from '../errors.js';
 
 type Named = { Params: { name: string } };
 
@@ -13,6 +15,24 @@ export function registerBackupRoutes(app: FastifyInstance, backups: BackupServic
   app.patch('/api/backups/schedule', async (request): Promise<BackupsResponse> =>
     backups.updateSchedule(request.body ?? {}),
   );
+
+  app.put('/api/backups/second-place', async (request): Promise<BackupsResponse> =>
+    backups.setSecondPlace(request.body),
+  );
+
+  // In a scope of its own: only here a body is taken as it comes, whatever its size.
+  void app.register(async (scope) => {
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser('application/octet-stream', (_request, payload, done) => done(null, payload));
+    scope.post<{ Querystring: { name?: string } }>(
+      '/api/backups/upload',
+      { bodyLimit: Number.MAX_SAFE_INTEGER },
+      async (request): Promise<BackupsResponse> => {
+        if (!(request.body instanceof Readable)) throw badRequest('Send the backup file.');
+        return backups.upload(String(request.query.name ?? ''), request.body);
+      },
+    );
+  });
 
   app.delete<Named>('/api/backups/:name', async (request): Promise<BackupsResponse> =>
     backups.remove(request.params.name),

@@ -1,8 +1,8 @@
-import type { Deployment, DeployTarget, DeployView } from '@emberline/protocol';
-import { type FormEvent, useState } from 'react';
+import type { Deployment, DeployPlace, DeployView, SetDeployPlaceBody } from '@emberline/protocol';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
-import { deploymentText, isOpen } from '../../deployText';
+import { deploymentText, isOpen, placeText } from '../../deployText';
 import { useApi } from '../../hooks/useApi';
 import { dateLocale, t } from '../../i18n';
 import { SectionState } from '../SectionState';
@@ -23,29 +23,35 @@ const Commit = ({ commit, subject }: { commit: string; subject: string }) => (
   </span>
 );
 
-function TargetForm({
+type Place = DeployView['places'][number];
+
+function PlaceForm({
   view,
+  place: before,
   projectId,
   onSaved,
   onCancel,
 }: {
   view: DeployView;
+  /** The one to change; none for a new one. */
+  place?: DeployPlace;
   projectId: string;
   onSaved: (view: DeployView) => void;
   onCancel?: () => void;
 }) {
-  const { servers, target, suggestedCommand } = view;
-  const [serverId, setServerId] = useState(target?.serverId ?? servers[0]!.id);
-  const [folder, setFolder] = useState(target?.folder ?? '');
-  const [command, setCommand] = useState(target?.command ?? suggestedCommand);
-  const [checkUrl, setCheckUrl] = useState(target?.checkUrl ?? '');
+  const { servers, places, suggestedCommand } = view;
+  const [name, setName] = useState(before?.name ?? (places.length === 0 ? t('Live') : ''));
+  const [serverId, setServerId] = useState(before?.serverId ?? servers[0]!.id);
+  const [folder, setFolder] = useState(before?.folder ?? '');
+  const [command, setCommand] = useState(before?.command ?? suggestedCommand);
+  const [checkUrl, setCheckUrl] = useState(before?.checkUrl ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const save = async (next: DeployTarget | null) => {
+  const save = async (place: SetDeployPlaceBody['place']) => {
     setBusy(true);
     setError(undefined);
     try {
-      onSaved(await api<DeployView>(deployUrl(projectId), 'PUT', { target: next }));
+      onSaved(await api<DeployView>(deployUrl(projectId), 'PUT', { id: before?.id ?? null, place }));
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -53,10 +59,24 @@ function TargetForm({
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void save({ serverId, folder, command, checkUrl: checkUrl.trim() || null });
+    void save({ name, serverId, folder, command, checkUrl: checkUrl.trim() || null });
   };
   return (
     <form className="form" onSubmit={submit}>
+      <label className="field">
+        {t('Name of the place')}
+        <input
+          type="text"
+          className="input"
+          required
+          autoComplete="off"
+          maxLength={80}
+          placeholder={t('Test')}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <span className="muted small">{t('Such as Test or Live. A project can have several places.')}</span>
+      </label>
       <label className="field">
         {t('Server')}
         <Select className="input" value={serverId} onChange={setServerId}>
@@ -135,7 +155,7 @@ function TargetForm({
             {t('Cancel')}
           </button>
         )}
-        {target && (
+        {before && (
           <button
             type="button"
             className="btn btn-sm btn-ghost danger"
@@ -144,7 +164,7 @@ function TargetForm({
               if (window.confirm(t('Forget this place? What runs on the server goes on.'))) void save(null);
             }}
           >
-            {t('Do not deploy this project')}
+            {t('Remove this place')}
           </button>
         )}
       </div>
@@ -155,14 +175,14 @@ function TargetForm({
 /** Asks before the server changes, naming exactly what goes where. */
 function DeployDialog({
   projectId,
-  target,
+  place,
   serverName,
   version,
   back,
   onClose,
 }: {
   projectId: string;
-  target: DeployTarget;
+  place: Place;
   serverName: string;
   version: { commit: string; subject: string };
   back: boolean;
@@ -170,7 +190,7 @@ function DeployDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const { serverId, folder, command } = target;
+  const { serverId, folder, command } = place;
   const deploy = async () => {
     setBusy(true);
     setError(undefined);
@@ -192,8 +212,8 @@ function DeployDialog({
       id="deploy"
       title={
         back
-          ? t('Go back to this version on {server}?', { server: serverName })
-          : t('Deploy to {server}?', { server: serverName })
+          ? t('Go back to this version on {server}?', { server: placeText(place.name, serverName) })
+          : t('Deploy to {server}?', { server: placeText(place.name, serverName) })
       }
       onClose={() => onClose(false)}
     >
@@ -226,13 +246,145 @@ function DeployDialog({
   );
 }
 
-/** Git, Deploy: where the project runs, the newest version, and those from before. */
+interface Asked {
+  place: Place;
+  version: { commit: string; subject: string };
+  back: boolean;
+}
+
+/** One place: what runs there, what can go there, and what went there before. */
+function PlaceSection({
+  view,
+  place,
+  serverName,
+  onAsk,
+  onEdit,
+}: {
+  view: DeployView;
+  place: Place;
+  serverName: string;
+  onAsk: (asked: Asked) => void;
+  onEdit: () => void;
+}) {
+  const { next, places } = view;
+  const { live, deployments, name } = place;
+  const open = places.some((x) => x.deployments.some(isOpen));
+  const goingHere = deployments.some(isOpen);
+  const same = next !== null && live?.commit === next.commit;
+  // What was tried at another place, where that is not the newest version anyway.
+  const tried = places.filter(
+    (other) =>
+      other.id !== place.id &&
+      other.live &&
+      other.live.commit !== live?.commit &&
+      other.live.commit !== next?.commit,
+  );
+  const earlier = new Set<string>();
+  return (
+    <section className="git-release" aria-label={name}>
+      <div>
+        <h3>{name}</h3>
+        <p className="muted small">
+          {name === serverName ? '' : `${serverName}, `}
+          <span className="mono">{place.folder}</span>
+        </p>
+      </div>
+      <div>
+        <h4>{t('Runs now')}</h4>
+        <p>
+          {live ? (
+            <>
+              <Commit {...live} /> <span className="muted small">{when(live.finishedAt!)}</span>
+            </>
+          ) : (
+            <span className="muted">{t('Nothing was deployed there yet.')}</span>
+          )}
+        </p>
+      </div>
+      <div className="git-release-actions">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!next || open}
+          onClick={() => onAsk({ place, version: next!, back: false })}
+        >
+          {goingHere ? t('Deploying…') : same ? t('Deploy again') : t('Deploy the newest version')}
+        </button>
+        {tried.map((other) => (
+          <button
+            key={other.id}
+            type="button"
+            className="btn"
+            disabled={open}
+            onClick={() => onAsk({ place, version: other.live!, back: false })}
+          >
+            {t('Deploy the version from {place}', { place: other.name })}
+          </button>
+        ))}
+        <button type="button" className="btn btn-ghost" disabled={open} onClick={onEdit}>
+          {t('Change')}
+        </button>
+      </div>
+      {deployments.length > 0 && (
+        <div>
+          <h4>{t('Deploys')}</h4>
+          <ul className="deploy-list">
+            {deployments.map((deployment) => {
+              const { state, commit } = deployment;
+              // Each version once, and not the one that runs.
+              const back = state === 'live' && commit !== live?.commit && !earlier.has(commit);
+              if (back) earlier.add(commit);
+              return (
+                <DeployRow key={deployment.id} deployment={deployment}>
+                  {back && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      disabled={open}
+                      onClick={() => onAsk({ place, version: deployment, back: true })}
+                    >
+                      {t('Go back to it')}
+                    </button>
+                  )}
+                </DeployRow>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DeployRow({ deployment, children }: { deployment: Deployment; children?: ReactNode }) {
+  return (
+    <li className="deploy-row">
+      <div className="deploy-row-head">
+        <Commit {...deployment} />
+        <span className="muted small">{when(deployment.createdAt)}</span>
+        {children}
+      </div>
+      <p
+        className={deployment.state === 'failed' ? 'form-error' : 'muted small'}
+        role={isOpen(deployment) ? 'status' : undefined}
+      >
+        {deployment.state === 'live'
+          ? t('Deployed to {server}.', { server: deployment.serverName })
+          : deploymentText(deployment)}
+      </p>
+      <DeploymentLogView deployment={deployment} />
+    </li>
+  );
+}
+
+/** Git, Deploy: the places the project runs at, the newest version, and those from before. */
 export function DeployTab({ projectId }: { projectId: string }) {
   const { data, error, loading, refresh, setData } = useApi<DeployView>(deployUrl(projectId), (view) =>
-    view?.deployments.some(isOpen) ? 5_000 : 60_000,
+    view?.places.some((place) => place.deployments.some(isOpen)) ? 5_000 : 60_000,
   );
-  const [editing, setEditing] = useState(false);
-  const [asking, setAsking] = useState<{ version: { commit: string; subject: string }; back: boolean }>();
+  /** The id of the place that is changed, or `new`. */
+  const [editing, setEditing] = useState<string>();
+  const [asking, setAsking] = useState<Asked>();
   if (!data)
     return (
       <SectionState
@@ -243,7 +395,7 @@ export function DeployTab({ projectId }: { projectId: string }) {
         errorPrefix={t('Could not load the deploys')}
       />
     );
-  const { servers, target, next, live, deployments, branch } = data;
+  const { servers, places, next, elsewhere, branch } = data;
   if (servers.length === 0)
     return (
       <section className="git-release">
@@ -257,112 +409,66 @@ export function DeployTab({ projectId }: { projectId: string }) {
         </div>
       </section>
     );
-  if (!target || editing)
+  const edited = places.find((place) => place.id === editing);
+  if (places.length === 0 || edited || editing === 'new')
     return (
       <section className="git-release">
-        <h3>{t('Where this project runs')}</h3>
-        <TargetForm
+        <h3>{edited ? edited.name : t('Where this project runs')}</h3>
+        <PlaceForm
+          key={editing}
           view={data}
+          place={edited}
           projectId={projectId}
           onSaved={(view) => {
             setData(view);
-            setEditing(false);
+            setEditing(undefined);
           }}
-          onCancel={target ? () => setEditing(false) : undefined}
+          onCancel={places.length > 0 ? () => setEditing(undefined) : undefined}
         />
       </section>
     );
-  const serverName = servers.find((server) => server.id === target.serverId)?.name ?? '';
-  const open = deployments.some(isOpen);
-  const same = next !== null && live?.commit === next.commit;
-  const earlier = new Set<string>();
+  const serverOf = (place: Place) => servers.find((server) => server.id === place.serverId)?.name ?? '';
   return (
-    <section className="git-release">
-      <div>
-        <h3>{serverName}</h3>
-        <p className="muted small mono">{target.folder}</p>
-      </div>
-      <div>
-        <h3>{t('Runs now')}</h3>
-        <p>
-          {live ? (
-            <>
-              <Commit {...live} /> <span className="muted small">{when(live.finishedAt!)}</span>
-            </>
-          ) : (
-            <span className="muted">{t('Nothing was deployed there yet.')}</span>
-          )}
-        </p>
-      </div>
-      <div>
-        <h3>{t('Newest on {branch}', { branch })}</h3>
-        <p>
-          {next ? (
-            <Commit {...next} />
-          ) : (
-            <span className="muted">{t('There is no commit on {branch} yet.', { branch })}</span>
-          )}
-        </p>
-      </div>
-      <div className="git-release-actions">
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={!next || open}
-          onClick={() => setAsking({ version: next!, back: false })}
-        >
-          {open ? t('Deploying…') : same ? t('Deploy again') : t('Deploy')}
-        </button>
-        <button type="button" className="btn btn-ghost" disabled={open} onClick={() => setEditing(true)}>
-          {t('Change')}
-        </button>
-      </div>
-      {deployments.length > 0 && (
+    <div className="deploy-places">
+      <div className="deploy-newest">
         <div>
-          <h3>{t('Deploys')}</h3>
-          <ul className="deploy-list">
-            {deployments.map((deployment) => {
-              const { id, state, commit, serverName: there, createdAt } = deployment;
-              // Each version once, and not the one that runs.
-              const back =
-                state === 'live' && there === serverName && commit !== live?.commit && !earlier.has(commit);
-              if (back) earlier.add(commit);
-              return (
-                <li key={id} className="deploy-row">
-                  <div className="deploy-row-head">
-                    <Commit {...deployment} />
-                    <span className="muted small">{when(createdAt)}</span>
-                    {back && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-ghost"
-                        disabled={open}
-                        onClick={() => setAsking({ version: deployment, back: true })}
-                      >
-                        {t('Go back to it')}
-                      </button>
-                    )}
-                  </div>
-                  <p
-                    className={state === 'failed' ? 'form-error' : 'muted small'}
-                    role={isOpen(deployment) ? 'status' : undefined}
-                  >
-                    {state === 'live'
-                      ? t('Deployed to {server}.', { server: there })
-                      : deploymentText(deployment)}
-                  </p>
-                  <DeploymentLogView deployment={deployment} />
-                </li>
-              );
-            })}
-          </ul>
+          <h3>{t('Newest on {branch}', { branch })}</h3>
+          <p>
+            {next ? (
+              <Commit {...next} />
+            ) : (
+              <span className="muted">{t('There is no commit on {branch} yet.', { branch })}</span>
+            )}
+          </p>
         </div>
+        <button type="button" className="btn btn-sm" onClick={() => setEditing('new')}>
+          {t('Add another place')}
+        </button>
+      </div>
+      {places.map((place) => (
+        <PlaceSection
+          key={place.id}
+          view={data}
+          place={place}
+          serverName={serverOf(place)}
+          onAsk={setAsking}
+          onEdit={() => setEditing(place.id)}
+        />
+      ))}
+      {elsewhere.length > 0 && (
+        <details>
+          <summary>{t('Deploys to places that were removed')}</summary>
+          <ul className="deploy-list">
+            {elsewhere.map((deployment) => (
+              <DeployRow key={deployment.id} deployment={deployment} />
+            ))}
+          </ul>
+        </details>
       )}
       {asking && (
         <DeployDialog
           projectId={projectId}
-          target={target}
-          serverName={serverName}
+          serverName={serverOf(asking.place)}
           {...asking}
           onClose={(started) => {
             setAsking(undefined);
@@ -370,6 +476,6 @@ export function DeployTab({ projectId }: { projectId: string }) {
           }}
         />
       )}
-    </section>
+    </div>
   );
 }

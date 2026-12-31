@@ -4,16 +4,27 @@ import type {
   JobHookSecret,
   Run,
   ScheduledJob,
+  UpcomingStart,
   UpdateScheduledJobBody,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { JobHookService } from '../cron/job-hook.js';
 import type { CronService } from '../cron/service.js';
+import { upcomingStarts } from '../cron/upcoming.js';
+import type { Db } from '../db/index.js';
 
-export function registerCronRoutes(app: FastifyInstance, cron: CronService, hooks: JobHookService): void {
+export function registerCronRoutes(
+  app: FastifyInstance,
+  db: Db,
+  cron: CronService,
+  hooks: JobHookService,
+): void {
   app.get<{ Querystring: { projectId?: string } }>('/api/cron', async (request): Promise<ScheduledJob[]> =>
     cron.list(request.query.projectId),
   );
+
+  /** Everything that starts by itself, the soonest first. */
+  app.get('/api/upcoming', async (): Promise<UpcomingStart[]> => upcomingStarts(db));
 
   app.post<{ Body: CreateScheduledJobBody }>('/api/cron', async (request, reply): Promise<ScheduledJob> => {
     const job = cron.create(request.body ?? {});

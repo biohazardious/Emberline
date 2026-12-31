@@ -499,12 +499,13 @@ describe('what the assistant looks at', () => {
       })
     ).json();
     const target = {
+      name: 'Live',
       serverId: id,
       folder: '/srv/secret-folder',
       command: 'secret-command',
       checkUrl: 'http://secret-address:1/',
     };
-    await h.api('PUT', `/api/projects/${shop}/deploy`, { target });
+    await h.api('PUT', `/api/projects/${shop}/deploy`, { id: null, place: target });
     h.t.db
       .insert(deployments)
       .values({
@@ -523,7 +524,7 @@ describe('what the assistant looks at', () => {
       .run();
     answers({ look: [{ what: 'deploy' }] }, {});
     await say();
-    expect(asked(2)).toContain('Its server: Home');
+    expect(asked(2)).toContain('Its place "Live" on the server "Home":');
     expect(asked(2)).toContain('failed, on the server now: untouched, why: ***@*** could not be reached.');
     expect(asked(2)).not.toContain('secret-');
   });

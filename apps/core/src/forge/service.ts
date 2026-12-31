@@ -26,7 +26,10 @@ import {
 } from './account-store.js';
 import { remoteUrlForDisplay, sameForgeServer } from './hosts.js';
 import { createAzurePullRequest, isAzurePath, refreshAzurePullRequest } from './azure.js';
+import { GiteaFeedbackReader } from './pr-feedback-gitea.js';
+import { GitlabFeedbackReader } from './pr-feedback-gitlab.js';
 import { PrFeedbackReader } from './pr-feedback-reader.js';
+import type { PrFeedbackSource } from './pr-feedback-source.js';
 import { redactGitText } from '../git-gateway/gateway.js';
 import { type FetchLike, type ForgeTarget, forgeFetch, IssuesClient, readJson } from './issues.js';
 
@@ -194,7 +197,9 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
   /** Issue reads and write-back, sharing this service's fetch. */
   readonly issues: IssuesClient;
   /** Checks and review comments of GitHub pull requests, sharing this service's fetch. */
-  readonly reader: PrFeedbackReader;
+  private readonly github: PrFeedbackReader;
+  /** Who reads the feedback on a pull request; Azure DevOps has nobody yet. */
+  readonly readers: Partial<Record<ForgeProvider, PrFeedbackSource>>;
   /** Forge accounts (one per server host), sharing this service's fetch. */
   readonly accounts: ForgeAccountsService;
 
@@ -206,7 +211,12 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
     super();
     this.fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
     this.issues = new IssuesClient({ fetch: this.fetch });
-    this.reader = new PrFeedbackReader(this.fetch);
+    this.github = new PrFeedbackReader(this.fetch);
+    this.readers = {
+      github: this.github,
+      gitlab: new GitlabFeedbackReader(this.fetch),
+      gitea: new GiteaFeedbackReader(this.fetch),
+    };
     this.accounts = new ForgeAccountsService(db, this.fetch);
   }
 
@@ -744,7 +754,26 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
 
     if (remote.provider === 'azure') return refreshAzurePullRequest(this.fetch, { remote, token }, pr);
 
-    return pr;
+    const res = await forgeFetch(
+      this.fetch,
+      `${remote.apiBaseUrl}/repos/${remote.repoPath}/pulls/${pr.number}`,
+      { headers: { Authorization: `token ${token}`, 'User-Agent': 'Emberline-Core' } },
+    );
+    if (!res.ok) return pr;
+    const data = await readJson<{
+      title?: string;
+      html_url?: string;
+      state?: string;
+      merged?: boolean;
+      draft?: boolean;
+    }>(res);
+    return {
+      ...pr,
+      title: data.title ?? pr.title,
+      url: data.html_url ?? pr.url,
+      state: data.merged ? 'merged' : data.state === 'closed' ? 'closed' : 'open',
+      draft: Boolean(data.draft ?? pr.draft),
+    };
   }
 
   private async fetchGithubCiStatus(
@@ -752,7 +781,7 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
     token: string,
     sha: string,
   ): Promise<ForgeCiStatus> {
-    return await this.reader.status({ remote, token }, sha);
+    return await this.github.status({ remote, token }, sha);
   }
 }
 

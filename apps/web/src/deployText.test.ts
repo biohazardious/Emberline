@@ -6,6 +6,7 @@ const deployment = (patch: Partial<Deployment>): Deployment => ({
   id: 1,
   projectId: 'p',
   serverName: 'Home',
+  place: 'Home',
   commit: 'a'.repeat(40),
   subject: 'Add a theme',
   state: 'live',

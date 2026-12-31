@@ -153,6 +153,21 @@ it('ends a removed session whose program ignores the hangup', async () => {
   await expect.poll(alive, { timeout: 9_000, interval: 200 }).toBe(false);
 }, 15_000);
 
+it('a command that leaves a program running is over when it ends itself', async () => {
+  const client = await connect();
+  const started = Date.now();
+  const ran = await client.exec({
+    file: '/bin/sh',
+    args: ['-c', 'sleep 15 & echo done; exit 3'],
+    cwd: dir,
+    env: {},
+    inheritEnv: true,
+    timeoutMs: 10_000,
+  });
+  expect(ran).toMatchObject({ exitCode: 3, stdout: 'done\n', timedOut: false });
+  expect(Date.now() - started).toBeLessThan(6_000);
+}, 15_000);
+
 it('answers with an error where the answer is too large to send', async () => {
   const client = await connect();
   // Each of these bytes takes six in JSON.

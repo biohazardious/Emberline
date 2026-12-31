@@ -34,6 +34,7 @@ import { AttachFiles } from './AttachFiles';
 import { agentName, StartNotice, useStartCheck } from './StartNotice';
 import { OwnTemplates } from './OwnTemplates';
 import { type TaskChoices, TaskOptions } from './TaskOptions';
+import { nextNight, startMoment, StartTimeField } from '../StartTime';
 import { TestAccountField } from './TestAccountField';
 import './composer.css';
 import { Select } from '../ui/Select';
@@ -94,6 +95,8 @@ export function NewTask({
     field?.setSelectionRange(field.value.length, field.value.length);
   }, []);
   const [error, setError] = useState<string>();
+  /** Set once the task is to start at a time instead of now. */
+  const [time, setTime] = useState<string>();
   const [managing, setManaging] = useState(false);
   const templates = useApi<TaskTemplate[]>('/api/factory/templates', 60_000);
   const persona = group || choices.plan ? 'product_owner' : choices.persona;
@@ -169,8 +172,11 @@ export function NewTask({
   const checksApp = !group && !choices.plan && isBrowserCheck({ title: null, prompt: text });
   const testAccount = account?.projectId === project.id ? account.choice : null;
   const empty = !text.trim() && files.length === 0;
+  const startAt = time === undefined || group ? null : startMoment(time);
+  /** A time that is over starts nothing, so the box waits for another one. */
+  const noTime = time !== undefined && !group && !startAt;
   const submit = (start: boolean) => {
-    if (empty) return;
+    if (empty || (start && noTime)) return;
     void post(start ? 'start' : 'save', async () => {
       const { agent, model, permissionMode, plan, autoStart, labels } = choices;
       const url = group ? `/api/project-groups/${group.id}/plans` : `/api/projects/${project.id}/tasks`;
@@ -185,6 +191,7 @@ export function NewTask({
         autoStart,
         ...(group || plan ? {} : { labels }),
         start,
+        ...(start && startAt ? { startAt } : {}),
       });
       if (drafted) saveTaskDraft(place, null);
       if (res.run) onStarted(res.run);
@@ -375,7 +382,22 @@ export function NewTask({
             {error}
           </p>
         )}
+        {time !== undefined && !group && (
+          <StartTimeField id="task-start-at" value={time} onChange={setTime} disabled={Boolean(busy)} />
+        )}
         <div className="composer-actions">
+          {!group && (
+            <button
+              id="task-later"
+              type="button"
+              className="btn btn-ghost composer-time"
+              aria-expanded={time !== undefined}
+              disabled={Boolean(busy)}
+              onClick={() => setTime(time === undefined ? nextNight() : undefined)}
+            >
+              {time === undefined ? t('Start at a time…') : t('Start now instead')}
+            </button>
+          )}
           <button
             id="task-save"
             type="button"
@@ -389,10 +411,16 @@ export function NewTask({
             id="task-start"
             type="submit"
             className="btn btn-primary"
-            disabled={empty || Boolean(busy)}
+            disabled={empty || noTime || Boolean(busy)}
             title="Ctrl+Enter"
           >
-            {busy === 'start' ? t('Starting…') : t('Start')}
+            {busy === 'start'
+              ? startAt
+                ? t('Saving…')
+                : t('Starting…')
+              : time !== undefined && !group
+                ? t('Start at this time')
+                : t('Start')}
           </button>
         </div>
       </form>

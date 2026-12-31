@@ -33,8 +33,9 @@ const READ_TIMEOUT_MS = 30 * 60_000;
 /** A local model reads more slowly, and may have to be loaded first. */
 const LOCAL_TIMEOUT_MS = 55 * 60_000;
 const LOCAL_STEPS = { least: 15, most: 80 };
-const MAX_FOUND = 15;
-const MAX_TOLD = 60;
+/** What one topic may hold. Every other topic's findings fit into MAX_TOLD, so that none is said twice. */
+const MAX_FOUND = 25;
+const MAX_TOLD = 150;
 /** How often one is asked that answers without having looked, or a local model that rambles. */
 const TRIES = 3;
 /** How much of a small project a local model gets with the question, in bytes. */
@@ -186,7 +187,7 @@ export function readPrompt(
     `Read the software project in this folder as a whole and find ${LOOK_FOR[topic]}. Look for nothing else.`,
     READ_ONLY,
     'Work with your tools before you answer: list the files, open what says what the project is for and how it is built, then open the source files one after the other and follow the code that matters most. Skip generated files and packages of others. Read each file whole, once; search only to find files, never in one you have read. Answer as soon as you have read what matters.',
-    `Report only what you saw in the code yourself and would stand by, at most ${MAX_FOUND}, the most important first. Leave the list empty only when you opened the files and they are fine. The same problem in several places is one finding.`,
+    `Report only what you saw in the code yourself and would stand by, at most ${MAX_FOUND}, the most important first. That is a limit and no goal: a short list, or an empty one when you opened the files and they are fine, is a good answer, so never fill it up with things that hardly matter. The same problem in several places is one finding.`,
     ...(others.length > 0
       ? [
           `These stand in the report already, so leave them out, also in other words:\n${others

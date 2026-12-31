@@ -5,7 +5,11 @@ import { TerminalView } from './components/TerminalView';
 import { cleanup, renderDom, waitFor } from './domRender';
 import { setTerminalReader } from './terminalReader';
 
-const term = vi.hoisted(() => ({ type: (_: string): void => undefined, options: {} as object }));
+const term = vi.hoisted(() => ({
+  type: (_: string): void => undefined,
+  options: {} as object,
+  onKey: (_: KeyboardEvent): boolean => true,
+}));
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     cols = 80;
@@ -16,6 +20,9 @@ vi.mock('@xterm/xterm', () => ({
     }
     loadAddon() {}
     open() {}
+    attachCustomKeyEventHandler(handler: (e: KeyboardEvent) => boolean) {
+      term.onKey = handler;
+    }
     focus() {}
     reset() {}
     resize() {}
@@ -103,4 +110,15 @@ it('keeps a text for screen readers where that is on', async () => {
   const { container } = await renderDom(createElement(TerminalView, { terminalId: 't' }));
   expect(term.options).toMatchObject({ screenReaderMode: true });
   expect(container.querySelector('[aria-label="Terminal"]')).not.toBeNull();
+});
+
+it('is left with Ctrl+Shift+Enter, as Tab belongs to the program', async () => {
+  const { container } = await renderDom(createElement(TerminalView, { terminalId: 't' }));
+  const press = (init: KeyboardEventInit) => term.onKey(new KeyboardEvent('keydown', init));
+  expect(press({ key: 'Tab' })).toBe(true);
+  expect(press({ key: 'Enter' })).toBe(true);
+  expect(press({ key: 'Enter', ctrlKey: true, shiftKey: true })).toBe(false);
+  const hint = container.querySelector('p[tabindex="-1"]');
+  expect(document.activeElement).toBe(hint);
+  expect(hint?.textContent).toContain('Ctrl+Shift+Enter');
 });

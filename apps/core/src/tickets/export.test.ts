@@ -14,6 +14,7 @@ function ticket(over: Partial<Ticket> & Pick<Ticket, 'id' | 'key' | 'status'>): 
     priority: 1,
     permissionMode: null,
     testAccount: null,
+    startAt: null,
     labels: [],
     position: 0,
     depth: 0,

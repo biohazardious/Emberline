@@ -117,12 +117,15 @@ describe('glob overlap', () => {
     const stars = `src/${'**a'.repeat(30)}`;
     const ways = `src/${'{a,a}'.repeat(40)}b`;
     const started = performance.now();
-    for (const glob of [stars, ways]) {
+    for (const glob of [stars, ways, `src/${'{'.repeat(60)}`, `src/${'{a,'.repeat(60)}`]) {
       expect(globToRegExp(glob)).toBeNull();
       // Its fixed beginning decides.
       expect(pathsOverlap(glob, `src/${'a'.repeat(200)}`)).toBe(true);
       expect(pathsOverlap(glob, 'docs/a')).toBe(false);
     }
+    // One that is still tried, on the paths that take longest.
+    expect(globToRegExp('src/**a**a**a**b')?.test(`src/${'a'.repeat(110)}`)).toBe(false);
+    expect(pathsOverlap('src/**a**a**a**b', `src/${'a'.repeat(3_000)}`)).toBe(true);
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 

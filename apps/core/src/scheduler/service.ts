@@ -286,8 +286,11 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
   }
 
   /** The first of `chain` a new run could start on now, and when the first one's own limit ends. */
-  startable(chain: readonly Route[]): { open: Route | null; limitedUntil: Date | null | undefined } {
-    const closed = this.openWindows().filter((w) => w.resumeAt.getTime() > Date.now());
+  startable(
+    chain: readonly Route[],
+    projectId?: string,
+  ): { open: Route | null; limitedUntil: Date | null | undefined } {
+    const closed = this.openWindows(projectId).filter((w) => w.resumeAt.getTime() > Date.now());
     const usable = (r: Route) => !this.laneClosed(laneOf(r), closed) && routeUsable(this.db, r);
     const first = chain[0]!;
     const window = closed.find((w) => laneCovers(w, laneOf(first)));
@@ -355,7 +358,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
         "this run's worktree was removed; start a new run instead",
       );
     }
-    this.assertRouteOpen(route);
+    this.assertRouteOpen(route, run.projectId);
     const successor = await this.runs.handOff(runId, route, {
       reason: 'handed off by you',
       source: 'user',
@@ -366,7 +369,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
   }
 
   /** Refuses a route a person's handoff cannot start on: one the agent cannot sign in with, without its API key, or out of quota. */
-  assertRouteOpen(route: Route): void {
+  assertRouteOpen(route: Route, projectId: string): void {
     if (!PROVIDER_RUNTIME[route.agent]?.credentials.includes(route.credential)) {
       throw new HttpError(
         400,
@@ -383,8 +386,8 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
           : `${routeName(route)} needs an API key; none is saved`,
       );
     }
-    refuseAtCostLimit(this.db, route);
-    if (this.laneClosed(laneOf(route), this.openWindows())) {
+    refuseAtCostLimit(this.db, route, projectId);
+    if (this.laneClosed(laneOf(route), this.openWindows(projectId))) {
       throw new HttpError(
         409,
         'lane_exhausted',
@@ -484,11 +487,11 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     let slots = this.maxConcurrentRuns() - this.busyCount();
     for (const candidate of this.candidates()) {
       // Re-read: a limit hit by a run we just started closes its lane synchronously.
-      const closed = this.openWindows();
       const row = this.db.select().from(runs).where(eq(runs.id, candidate.id)).get();
       // A run on an agent that is gone (Gemini CLI) is refused on every resume. The upgrade ended the
       // open ones (retire-gemini); one an older core wrote since is skipped and holds no slot either.
       if (!row || row.handedOffTo || !isKnownAgent(row.agent)) continue;
+      const closed = this.openWindows(row.projectId);
       if (waitsForDisk(this.db, row)) continue;
       let route = currentRoute(row);
       let index = -1;
@@ -617,13 +620,13 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     const ids = new Set(waiting.map((r) => r.id));
     for (const id of this.fallbackChecked.keys()) if (!ids.has(id)) this.fallbackChecked.delete(id);
     if (!fallback) return;
-    const closed = this.openWindows();
     const now = Date.now();
-    const windows = closed
-      .filter((w) => w.resumeAt.getTime() > now)
-      .map((w) => `${w.id}:${w.pool}`)
-      .join(',');
     for (const row of waiting) {
+      const closed = this.openWindows(row.projectId);
+      const windows = closed
+        .filter((w) => w.resumeAt.getTime() > now)
+        .map((w) => `${w.id}:${w.pool}`)
+        .join(',');
       if (
         row.cancelledAt ||
         row.autoRetryAt ||
@@ -652,7 +655,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
         this.handingOff.has(fresh.id)
       )
         continue;
-      const freshClosed = this.openWindows();
+      const freshClosed = this.openWindows(fresh.projectId);
       if (!this.laneClosed(laneOf(currentRoute(fresh)), freshClosed)) continue;
       await this.autoHandOff(fresh, freshClosed, reason);
     }
@@ -680,14 +683,14 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
     return typeof row?.value === 'number' ? row.value : DEFAULT_MAX_CONCURRENCY;
   }
 
-  /** Every closed lane, the soonest-resuming first: usage limits, and the monthly cost limit. */
-  private openWindows(): WindowRow[] {
-    return [...this.storedWindows(), ...this.costWindows()];
+  /** Every lane that is closed for the project, the soonest-resuming first: usage limits, and the monthly cost limits. */
+  private openWindows(projectId?: string): WindowRow[] {
+    return [...this.storedWindows(), ...this.costWindows(projectId)];
   }
 
-  /** The lanes of work that is billed per token, while the monthly cost limit is reached. */
-  private costWindows(): WindowRow[] {
-    const hold = costHold(this.db);
+  /** The lanes of work that is billed per token, while a monthly cost limit is reached. */
+  private costWindows(projectId?: string): WindowRow[] {
+    const hold = costHold(this.db, projectId);
     if (!hold) return [];
     return PAID_AGENTS.map((agent) => ({
       id: `cost-limit:${agent}`,
@@ -856,7 +859,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       !existsSync(row.worktreePath)
     )
       return;
-    const closed = this.openWindows();
+    const closed = this.openWindows(row.projectId);
     const next = runRoutes(row)
       .slice(row.routeIndex + 1)
       .find((r) => this.agentReady(r) && this.routeOpen(row.id, r, closed));
@@ -891,7 +894,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
       this.handingOff.has(row.id)
     )
       return;
-    await this.autoHandOff(row, this.openWindows(), info?.message ?? 'usage limit reached');
+    await this.autoHandOff(row, this.openWindows(row.projectId), info?.message ?? 'usage limit reached');
   }
 
   /**

@@ -1,8 +1,9 @@
 /** API contracts: backups of Emberline's own database. */
 import { z } from 'zod';
+import { DeployFolder } from './deploy.js';
 
-/** `before_restore`: taken by a restore; `before_update`: core's snapshot before a new version's migrations. */
-export const BackupKind = z.enum(['manual', 'scheduled', 'before_restore', 'before_update']);
+/** `before_restore`: taken by a restore; `before_update`: core's snapshot before a new version's migrations; `uploaded`: a person brought it. */
+export const BackupKind = z.enum(['manual', 'scheduled', 'before_restore', 'before_update', 'uploaded']);
 export type BackupKind = z.infer<typeof BackupKind>;
 
 export const Backup = z.object({
@@ -30,6 +31,42 @@ export type BackupSchedule = z.infer<typeof BackupSchedule>;
 export const UpdateBackupScheduleBody = BackupSchedule.partial();
 export type UpdateBackupScheduleBody = z.input<typeof UpdateBackupScheduleBody>;
 
+/** Where every backup goes as well: a folder core can reach, or one on a server of the person. */
+export const BackupPlace = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('folder'),
+      path: z
+        .string()
+        .trim()
+        .max(500)
+        .transform((folder) => folder.replace(/(?<=.)\/+$/, ''))
+        .refine(
+          (folder) => /^\/[^\p{Cc}]+$/u.test(folder) && !/\/\.{1,2}(?:\/|$)/.test(folder),
+          'Write the folder with its full path, such as /backups.',
+        ),
+    })
+    .strict(),
+  z.object({ kind: z.literal('server'), serverId: z.string().min(1), folder: DeployFolder }).strict(),
+]);
+export type BackupPlace = z.infer<typeof BackupPlace>;
+
+export const SetBackupPlaceBody = z.object({ place: BackupPlace.nullable() }).strict();
+export type SetBackupPlaceBody = z.input<typeof SetBackupPlaceBody>;
+
+export const BackupSecondPlace = z.object({
+  place: BackupPlace.nullable(),
+  /** The servers to choose from. */
+  servers: z.array(z.object({ id: z.string(), name: z.string() })),
+  copying: z.boolean(),
+  /** How many backups Emberline put there and has not deleted. */
+  copies: z.number().int().nonnegative(),
+  lastAt: z.string().nullable(),
+  /** Why the latest copy failed; null once one works. */
+  lastError: z.object({ at: z.string(), message: z.string() }).nullable(),
+});
+export type BackupSecondPlace = z.infer<typeof BackupSecondPlace>;
+
 export const BackupsResponse = z.object({
   /** Newest first. */
   backups: z.array(Backup),
@@ -43,6 +80,7 @@ export const BackupsResponse = z.object({
   lastRestore: z.object({ at: z.string(), backupCreatedAt: z.string() }).nullable(),
   /** How many backups made by hand are kept. */
   manualKeep: z.number().int(),
+  second: BackupSecondPlace,
   /** Tasks an agent or a check still works on; a restore waits until there are none. */
   activeRuns: z.number().int().nonnegative(),
 });

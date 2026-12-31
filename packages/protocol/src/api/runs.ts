@@ -439,7 +439,7 @@ export const GarbageCollectRunsResponse = z.object({
    * `teardown_running`: its worktree.yml teardown outlasted the request's time budget; the worktree
    * is pruned and the run removed in the background once it ends.
    * `prune_running`: a prune of its worktree was running; the prune removes the worktree, and the next
-   * clean-up removes the run.
+   * clean-up removes the run. `prune_failed`: its folder could not be deleted; both stay until it can.
    */
   keptWorktrees: z
     .array(
@@ -452,6 +452,7 @@ export const GarbageCollectRunsResponse = z.object({
           'archive_pending',
           'teardown_running',
           'prune_running',
+          'prune_failed',
         ]),
       }),
     )

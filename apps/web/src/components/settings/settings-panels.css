@@ -404,3 +404,20 @@
 .sign-ins {
   margin-top: 20px;
 }
+
+.second-step {
+  margin-top: 20px;
+}
+
+/* The page theme does not reach in: scanners need dark squares on a light ground. */
+.qr-code {
+  width: 200px;
+  height: 200px;
+  border-radius: var(--radius-sm);
+  background: white;
+  fill: black;
+}
+
+.recovery-codes {
+  white-space: pre;
+}

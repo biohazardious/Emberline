@@ -112,6 +112,8 @@ export const Ticket = z.object({
   permissionMode: PermissionMode.nullable().default(null),
   /** The test account its agent signs in to the app with. */
   testAccount: TestAccountChoice.default(null),
+  /** When it starts by itself, once; null: when a person or the board starts it. */
+  startAt: z.string().nullable().default(null),
   /** Sort order inside a column (ascending). */
   position: z.number(),
   /** 0 for tickets people create; agent-created tickets are one deeper than the ticket that spawned them. */
@@ -139,11 +141,16 @@ export const Ticket = z.object({
   waitingOn: TicketOverlapWait.nullable().default(null),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** From the board's list: without its description and what its agent wrote at the end. */
+  brief: z.literal(true).optional(),
 });
 export type Ticket = z.infer<typeof Ticket>;
 
 /** The longest ticket body (its description) a ticket keeps. */
 export const TICKET_BODY_MAX = 20_000;
+
+/** With its zone, so that it means the same moment everywhere. */
+export const StartTime = z.iso.datetime({ offset: true });
 
 export const CreateTicketBody = z.object({
   title: z.string().trim().min(1).max(200),
@@ -153,6 +160,7 @@ export const CreateTicketBody = z.object({
   labels: TicketLabels.default([]),
   permissionMode: PermissionMode.optional(),
   testAccount: TestAccountChoice.default(null),
+  startAt: StartTime.optional(),
   status: TicketStatus.default('backlog'),
 });
 export type CreateTicketBody = z.input<typeof CreateTicketBody>;
@@ -168,6 +176,8 @@ export const UpdateTicketBody = z
     status: TicketStatus,
     position: z.number().finite(),
     testAccount: TestAccountChoice,
+    permissionMode: PermissionMode,
+    startAt: StartTime.nullable(),
     /** Ticket ids or keys. */
     dependsOn: z.array(z.string().trim().min(1).max(60)).max(20),
   })

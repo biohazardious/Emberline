@@ -104,6 +104,46 @@ describe('ticket helpers', () => {
   });
 });
 
+describe('a task with a start time', () => {
+  const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+  it('waits for its time, also when ready tasks start by themselves, and then starts once', async () => {
+    const project = await createProject();
+    const { ticket, run } = (
+      await api('POST', `/api/projects/${project.id}/tasks`, { prompt: 'Tonight', startAt: at(60_000) })
+    ).json();
+    expect(run).toBeNull();
+    expect(ticket).toMatchObject({ status: 'backlog', startAt: expect.any(String) });
+    await api('PATCH', `/api/tickets/${ticket.id}`, { status: 'ready' });
+    await t.tickets.dispatchNextReadyTicket(project.id);
+    await t.tickets.startDue();
+    expect(t.runs.list()).toHaveLength(0);
+
+    await t.tickets.startDue(new Date(Date.now() + 61_000));
+    await expect.poll(() => t.runs.list().length, { timeout: 5_000 }).toBe(1);
+    expect(await getTicket(ticket.id)).toMatchObject({ status: 'in_progress', startAt: null });
+    await t.tickets.startDue(new Date(Date.now() + 61_000));
+    expect(t.runs.list()).toHaveLength(1);
+  });
+
+  it('is changed and taken back, and loses its time once it starts or leaves the list', async () => {
+    const project = await createProject();
+    const ticket = await createTicket(project.id, { title: 'Later', startAt: at(60_000) });
+    const patch = async (body: object) => (await api('PATCH', `/api/tickets/${ticket.id}`, body)).json();
+    const later = at(120_000);
+    expect(await patch({ startAt: later })).toMatchObject({ startAt: later });
+    expect(await patch({ startAt: null })).toMatchObject({ startAt: null });
+    expect(await patch({ startAt: 'tomorrow' })).toMatchObject({ error: expect.any(String) });
+    await patch({ startAt: later });
+    expect(await patch({ status: 'done' })).toMatchObject({ startAt: null });
+    expect(await patch({ startAt: later })).toMatchObject({ startAt: null });
+    await patch({ status: 'ready', startAt: null });
+    await patch({ startAt: later });
+    const started = (await api('POST', `/api/tickets/${ticket.id}/start`, {})).json();
+    expect(started.ticket).toMatchObject({ status: 'in_progress', startAt: null });
+  });
+});
+
 describe('tickets', () => {
   it('creates, lists, updates and moves tickets', async () => {
     const project = await createProject();

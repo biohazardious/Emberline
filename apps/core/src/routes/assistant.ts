@@ -18,7 +18,7 @@ const MessageId = z.coerce.number().int().positive();
 
 /** The built-in assistant: its settings, its chats, and the person's yes to what it proposes. */
 export function registerAssistantRoutes(app: FastifyInstance, assistant: AssistantService): void {
-  type Chat = { Querystring: { projectId?: string; groupId?: string } };
+  type Chat = { Querystring: { projectId?: string; groupId?: string; last?: string } };
   const chatIn = ({ projectId, groupId }: Chat['Querystring']): AssistantChatId =>
     chatOf({ projectId: projectId ?? null, groupId });
   type Message = { Params: { id: string } };
@@ -29,9 +29,12 @@ export function registerAssistantRoutes(app: FastifyInstance, assistant: Assista
     assistant.update(UpdateAssistantSettingsBody.parse(request.body ?? {})),
   );
 
-  /** Without a project or a group: the chat about all projects. */
+  /** Without a project or a group: the chat about all projects. `last`: only that many, the newest. */
   app.get<Chat>('/api/assistant/messages', async (request): Promise<AssistantMessage[]> =>
-    assistant.messages(chatIn(request.query)),
+    assistant.messages(
+      chatIn(request.query),
+      request.query.last === undefined ? undefined : MessageId.parse(request.query.last),
+    ),
   );
 
   app.post(

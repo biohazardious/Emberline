@@ -85,6 +85,13 @@ export function ReviewDiffPane({
         />
       )}
       {fileChips.length > 0 && <div className="diff-comments">{fileChips.map(renderChip)}</div>}
+      {activeFileDiff?.cut && (
+        <p className="banner banner-warn" role="status">
+          {t(
+            'This file is too large to show in full. What you see is only its beginning, so more may have changed.',
+          )}
+        </p>
+      )}
       {editorDiff && (
         <MonacoDiff
           filePath={editorDiff.path}

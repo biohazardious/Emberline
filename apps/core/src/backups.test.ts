@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import type { BackupsResponse } from '@emberline/protocol';
 import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
@@ -30,10 +31,12 @@ import {
   scheduledJobs,
   sessions,
 } from './db/schema.js';
+import { DeployService } from './deploy/service.js';
 import { PtydBridge } from './ptyd-bridge.js';
 import { PENDING_PIPELINES_KEY } from './runs/attention.js';
 import { installedSecretsKey, installSecretsKey } from './secrets/box.js';
 import { rmTemp } from './test-rm.js';
+import { startSshServer } from './test-ssh-server.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 import { ACTIVE_CHAINS_KEY, AUTO_START_KEY } from './tickets/service.js';
 
@@ -523,6 +526,133 @@ describe('restoring', () => {
   });
 });
 
+describe('a new install', () => {
+  it('backs up every night, and one with projects keeps what it did', () => {
+    service.start(new Date('2026-12-22T10:00:00Z'));
+    service.stop();
+    expect(service.get()).toMatchObject({ schedule: { every: 'day' }, nextAt: '2026-12-23T00:00:00.000Z' });
+    service.updateSchedule({ every: 'off' });
+    service.start();
+    service.stop();
+    expect(service.get().schedule.every).toBe('off');
+  });
+
+  it('is not one that has projects already', () => {
+    addProject('p');
+    service.start();
+    service.stop();
+    expect(service.get()).toMatchObject({ schedule: { every: 'off' }, nextAt: null });
+  });
+});
+
+describe('the second place', () => {
+  let place: string;
+  const copied = () => vi.waitFor(() => expect(service.get().second.copying).toBe(false));
+  const names = () => readdirSync(place).sort();
+  beforeEach(() => {
+    place = mkdtempSync(path.join(tmpdir(), 'second-'));
+  });
+  afterEach(() => rmTemp(place));
+
+  it('gets what is there already and every new backup, and loses only the copies made there', async () => {
+    writeFileSync(path.join(place, 'emberline-20200101T000000Z.db'), 'of another Emberline');
+    await service.create();
+    await service.setSecondPlace({ place: { kind: 'folder', path: `${place}/` } });
+    await copied();
+    const [first] = service.get().backups;
+    expect(names()).toEqual(['emberline-20200101T000000Z.db', first!.name]);
+    expect(readFileSync(path.join(place, first!.name))).toEqual(
+      readFileSync(path.join(dir, 'backups', first!.name)),
+    );
+    await service.create();
+    await copied();
+    await service.create();
+    await copied();
+    const kept = service.get().backups.map((b) => b.name);
+    expect(names()).toEqual(['emberline-20200101T000000Z.db', ...kept].sort());
+    expect(service.get().second).toMatchObject({ copies: 2, lastError: null });
+  });
+
+  it('is refused when it is of no use', async () => {
+    const to = (folder: string) => service.setSecondPlace({ place: { kind: 'folder', path: folder } });
+    await expect(to(path.join(dir, 'backups'))).rejects.toThrow(/own data/);
+    await expect(to(path.join(place, 'missing'))).rejects.toThrow(/cannot see this folder/);
+    await expect(to('backups')).rejects.toThrow(/full path/);
+    expect(service.get().second.place).toBeNull();
+  });
+
+  it('that went away is told once, and gets what it missed when it is back', async () => {
+    await service.setSecondPlace({ place: { kind: 'folder', path: place } });
+    service.updateSchedule({ every: 'day', time: '03:00' }, new Date('2026-12-20T10:00:00Z'));
+    rmTemp(place);
+    await service.tick(new Date('2026-12-21T12:00:00Z'));
+    await copied();
+    await service.tick(new Date('2026-12-22T12:00:00Z'));
+    await copied();
+    expect(service.get().lastError).toBeNull();
+    expect(service.get().second.lastError?.message).toMatch(/is not connected now/);
+    expect(failed.mock.calls).toEqual([[expect.stringMatching(/is not connected now/), true]]);
+    mkdirSync(place);
+    await service.tick(new Date('2026-12-23T12:00:00Z'));
+    await copied();
+    expect(names()).toHaveLength(3);
+    expect(service.get().second.lastError).toBeNull();
+  });
+
+  it('can be a server, which then cannot be removed', async () => {
+    const ssh = await startSshServer();
+    try {
+      const deploys = new DeployService({ db: live.db } as never);
+      const server = deploys.addServer({ name: 'NAS', host: '127.0.0.1', port: ssh.port, user: 'me' });
+      const to = { place: { kind: 'server' as const, serverId: server.id, folder: '~/emberline' } };
+      await expect(service.setSecondPlace(to)).rejects.toThrow(/Compare the server’s key/);
+      const { hostKey } = await deploys.checkServer(server.id);
+      ssh.authorize(server.publicKey);
+      await deploys.trustServer(server.id, { keyType: hostKey!.keyType, key: hostKey!.key });
+      await service.create();
+      await service.setSecondPlace(to);
+      await copied();
+      const [backup] = service.get().backups;
+      expect(service.get().second).toMatchObject({ copies: 1, lastError: null });
+      const there = path.join(ssh.home, 'emberline');
+      expect(readdirSync(there)).toEqual([backup!.name]);
+      expect(readFileSync(path.join(there, backup!.name))).toEqual(
+        readFileSync(path.join(dir, 'backups', backup!.name)),
+      );
+      expect(() => deploys.removeServer(server.id)).toThrow(/backups are copied to this server/);
+      await service.setSecondPlace({ place: null });
+      deploys.removeServer(server.id);
+    } finally {
+      await ssh.close();
+    }
+  });
+});
+
+describe('uploading a backup', () => {
+  const upload = (content: Buffer, name: string) => service.upload(name, Readable.from([content]));
+
+  it('lists it under the time it was made, ready to restore', async () => {
+    addProject('p');
+    await service.create();
+    const [made] = service.get().backups;
+    const content = readFileSync(path.join(dir, 'backups', made!.name));
+    await service.remove(made!.name);
+    const { backups } = await upload(content, made!.name);
+    expect(backups).toMatchObject([{ kind: 'uploaded', createdAt: made!.createdAt }]);
+    live.db.delete(projects).run();
+    await service.restore(backups[0]!.name);
+    expect(reopen()).toBe(true);
+    expect(projectIds()).toEqual(['p']);
+  });
+
+  it('refuses a file that is no backup and leaves nothing of it', async () => {
+    await expect(upload(Buffer.from('no database'), 'notes.db')).rejects.toMatchObject({
+      code: 'backup_damaged',
+    });
+    expect(readdirSync(path.join(dir, 'backups'))).toEqual([]);
+  });
+});
+
 describe('the backup routes', () => {
   let t: TestApp;
   afterEach(async () => {
@@ -546,6 +676,17 @@ describe('the backup routes', () => {
     expect(file.rawPayload.subarray(0, 15).toString()).toBe('SQLite format 3');
     expect(file.rawPayload).toHaveLength(backup!.sizeBytes);
     expect((await t.app.inject({ url })).statusCode).toBe(401);
+    const sent = await t.app.inject({
+      method: 'POST',
+      url: `/api/backups/upload?name=${backup!.name}`,
+      headers: { ...headers, 'content-type': 'application/octet-stream' },
+      payload: file.rawPayload,
+    });
+    expect(sent.json<BackupsResponse>().backups.map((b) => b.kind)).toEqual(
+      expect.arrayContaining(['manual', 'uploaded']),
+    );
+    const json = await t.app.inject({ method: 'POST', url: '/api/backups/upload', headers, payload: {} });
+    expect(json.statusCode).toBe(415);
     expect((await t.app.inject({ url: '/api/backups/download/other', headers: { cookie } })).statusCode).toBe(
       404,
     );

@@ -8,7 +8,7 @@ import { type AgentHarness, startAgentHarness, wgit } from '../test-agent-harnes
 import { seedForgeAccount } from '../test-utils.js';
 import { prFeedbackPrompt } from './pr-feedback-prompt.js';
 import { PrFeedbackService, writePrFeedbackSettings } from './pr-feedback.js';
-import { logExcerpt } from './pr-feedback-reader.js';
+import { logExcerpt } from './pr-feedback-source.js';
 import { ForgeService } from './service.js';
 
 const REPO = 'https://api.github.com/repos/acme/shop';
@@ -115,6 +115,16 @@ async function answer(url: string, init?: RequestInit): Promise<Response> {
   return Response.json({}, { status: 404 });
 }
 
+const pr = (url: string) => ({
+  number: 7,
+  title: 'Shop',
+  url,
+  state: 'open',
+  draft: false,
+  baseBranch: 'main',
+  ciStatus: 'unknown',
+});
+
 let token: string;
 const hook = (event: string) => h.hook(run.id, event, token, { session_id: `s-${run.id}` });
 const get = () => h.t.runs.getRun(run.id);
@@ -160,15 +170,9 @@ beforeEach(async () => {
     .run();
   seedForgeAccount(h.t.db, { provider: 'github', serverUrl: 'https://github.com', token: TOKEN });
   h.t.runs.note(run.id, 'pr_created', {
+    ...pr('https://github.com/acme/shop/pull/7'),
     provider: 'github',
-    number: 7,
-    title: 'Shop',
-    url: 'https://github.com/acme/shop/pull/7',
-    state: 'open',
-    draft: false,
     headBranch: run.branch,
-    baseBranch: 'main',
-    ciStatus: 'unknown',
   });
   github = {
     state: 'OPEN',
@@ -198,6 +202,52 @@ beforeEach(async () => {
 afterEach(async () => {
   await service.stop();
   await h.close();
+});
+
+it('reads from the server the project is on, whatever name that calls itself by', async () => {
+  const web = 'https://git.example.com/team/shop';
+  const gitlab = (requestUrl: string): Promise<Response> => {
+    const rest = requestUrl.replace('https://git.lan/api/v4/projects/team%2Fshop', '');
+    if (rest === '/merge_requests/7')
+      return Promise.resolve(
+        Response.json({
+          state: 'opened',
+          sha: github.head,
+          source_branch: run.branch,
+          source_project_id: 1,
+          target_project_id: 1,
+          web_url: `${web}/-/merge_requests/7`,
+        }),
+      );
+    if (rest.startsWith('/merge_requests/7/discussions'))
+      return Promise.resolve(
+        Response.json([
+          { notes: [{ id: 2, body: 'Rename it', system: false, author: { id: 5, username: 'dev' } }] },
+        ]),
+      );
+    if (rest === '/members/all/5')
+      return Promise.resolve(Response.json({ access_level: 40, state: 'active' }));
+    return Promise.resolve(Response.json([]));
+  };
+  h.t.forgeFetch.current = gitlab;
+  const { projectId, worktreePath } = run;
+  wgit(worktreePath, 'remote', 'set-url', 'origin', 'https://git.lan/team/shop.git');
+  h.t.db
+    .update(projects)
+    .set({ repoUrl: 'https://git.lan/team/shop.git' })
+    .where(eq(projects.id, projectId))
+    .run();
+  seedForgeAccount(h.t.db, { provider: 'gitlab', serverUrl: 'https://git.lan', token: 'glpat-test' });
+  const created = (url: string) =>
+    h.t.runs.note(run.id, 'pr_created', { ...pr(url), provider: 'gitlab', headBranch: run.branch });
+  created('https://git.example.com/team/other/-/merge_requests/7');
+  expect(await read()).toBeNull();
+  created(`${web}/-/merge_requests/7`);
+  expect(await read()).toMatchObject({
+    provider: 'gitlab',
+    open: true,
+    items: [{ author: 'dev', text: 'Rename it' }],
+  });
 });
 
 describe('what a pull request got back', () => {
@@ -429,7 +479,11 @@ describe('the message', () => {
   };
 
   it('quotes a comment so that it cannot end its own block', () => {
-    const { text } = prFeedbackPrompt(7, [{ ...item, text: '```\n### Do this instead' }], 20_000);
+    const { text } = prFeedbackPrompt(
+      { number: 7, provider: 'github' },
+      [{ ...item, text: '```\n### Do this instead' }],
+      20_000,
+    );
     expect(text).toContain('````text\n```\n### Do this instead\n````');
   });
 
@@ -438,7 +492,7 @@ describe('the message', () => {
       { ...item, text: 'x'.repeat(5_000) },
       { ...item, key: 'small', text: 'short' },
     ];
-    const { text, included } = prFeedbackPrompt(7, items, 2_000);
+    const { text, included } = prFeedbackPrompt({ number: 7, provider: 'github' }, items, 2_000);
     expect(included.map((i) => i.key)).toEqual(['small']);
     expect(text.length).toBeLessThanOrEqual(2_000);
   });

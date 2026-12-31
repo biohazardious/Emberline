@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decorateWithPersona,
   headlessAskProblem,
+  isGenericLimit,
   lastLimitOnScreen,
   parseDurationMs,
   resolveWallClock,
@@ -98,5 +99,14 @@ describe('stripAnsi', () => {
     expect(stripAnsi('\x1b]0;no end')).toBe('0;no end');
     expect(stripAnsi('\x1b[12')).toBe('[12');
     expect(stripAnsi('end\x1b')).toBe('end');
+  });
+});
+
+describe('a very long text', () => {
+  it('is searched for a limit without delay', () => {
+    const started = performance.now();
+    expect(isGenericLimit(`error${' '.repeat(200_000)}x`)).toBe(false);
+    expect(isGenericLimit('status:  429')).toBe(true);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });

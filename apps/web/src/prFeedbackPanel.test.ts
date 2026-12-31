@@ -14,6 +14,7 @@ vi.mock('./api', async (importOriginal) => ({
 }));
 
 const none: PrFeedback = {
+  provider: 'github',
   number: 7,
   url: 'https://github.com/acme/shop/pull/7',
   open: true,

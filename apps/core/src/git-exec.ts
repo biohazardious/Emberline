@@ -46,6 +46,8 @@ const OVERRIDES: Record<string, string> = {
   'core.pager': 'cat',
   'core.editor': 'true',
   'sequence.editor': 'true',
+  // Names with letters such as ş or ü come as they are, not as "\\305\\237".
+  'core.quotePath': 'false',
   // An empty value resets the helper list.
   'credential.helper': '',
   'commit.gpgSign': 'false',

@@ -1,9 +1,13 @@
-import type { BrowserKeyPress, BrowserPickedElement, BrowserViewportSnapshot } from '@emberline/protocol';
+import type {
+  BrowserDevice,
+  BrowserKeyPress,
+  BrowserPickedElement,
+  BrowserViewportSnapshot,
+} from '@emberline/protocol';
 import { type FormEvent, type KeyboardEvent, type MouseEvent, useState } from 'react';
 import { shownPointer } from '../../containerPreview';
 import { Disclosure } from '../ui/Disclosure';
 import { BrowserKeyboard } from './BrowserKeyboard';
-import type { BrowserDeviceSize } from './LiveBrowserToolbar';
 import { t } from '../../i18n';
 
 export interface LiveBrowserViewportProps {
@@ -12,7 +16,7 @@ export interface LiveBrowserViewportProps {
   selected: BrowserPickedElement['box'] | null;
   loading: boolean;
   acting: boolean;
-  deviceSize: BrowserDeviceSize;
+  deviceSize: BrowserDevice;
   clickMarker: { xPct: number; yPct: number; id: number } | null;
   typeInput: string;
   onTypeInputChange: (next: string) => void;

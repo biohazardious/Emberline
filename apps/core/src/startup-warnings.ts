@@ -37,6 +37,12 @@ export function startupWarnings(
         'TZ: not a time zone name, so its clock may be hours off. Use one like Europe/Berlin or Etc/UTC',
     });
   }
+  if (env.EMBERLINE_TRUST_PROXY?.trim().toLowerCase() === 'true') {
+    out.push({
+      message:
+        "EMBERLINE_TRUST_PROXY=true believes any computer that connects to Emberline about a visitor's address. Give the address of your proxy instead, or make sure that Emberline is reached only through it",
+    });
+  }
   const { invalid: invalidNetworks } = parseCidrList(env.EMBERLINE_CONTAINER_NETWORKS ?? '');
   if (invalidNetworks.length > 0) {
     out.push({

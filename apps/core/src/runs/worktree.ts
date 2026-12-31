@@ -362,7 +362,7 @@ export class KeptWorktrees {
    * only when a check needs it. `cached`: reuse a verdict for up to KEPT_WORKTREE_RECHECK_MS.
    */
   async reason(
-    row: RunRow,
+    row: Pick<RunRow, 'id' | 'ticketId' | 'resolution' | 'worktreePath'>,
     project: Pick<WorktreeProject, 'path' | 'defaultBranch'> | undefined,
     opts: { branch?: () => Promise<string>; cached?: boolean } = {},
   ): Promise<KeptWorktreeReason | null> {

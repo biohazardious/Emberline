@@ -51,7 +51,7 @@ describe('a request the assistant follows', () => {
     (await h.api('GET', `/api/assistant/messages?projectId=${shop.id}`)).json();
   const reports = async () => (await chat()).flatMap((m) => m.report ?? []);
   /** A card with these steps, as an answer leaves it. */
-  const card = (tasks: AssistantTask[]): number =>
+  const card = (tasks: AssistantTask[], more: { place?: string } = {}): number =>
     h.t.db
       .insert(assistantMessages)
       .values({
@@ -59,7 +59,7 @@ describe('a request the assistant follows', () => {
         role: 'assistant',
         state: 'answered',
         text: 'Here is a plan.',
-        proposal: { kind: 'tasks', projectId: shop.id, tasks },
+        proposal: { kind: 'tasks', projectId: shop.id, tasks, ...more },
         decision: 'open',
         createdAt: new Date(),
       })
@@ -117,7 +117,7 @@ describe('a request the assistant follows', () => {
       tickets: h.t.tickets,
       runs: h.t.runs,
       repository: h.t.repository,
-      deploy: { serverName: () => null },
+      deploy: { places: () => [] },
       takingOver: () => false,
       runnerReady: () => true,
       say: () => {
@@ -149,7 +149,7 @@ describe('a request the assistant follows', () => {
         merges: false,
         pushes: false,
         pushTo: { url: `${forge.url}/alice/app.git`, branch: 'main' },
-        deployTo: null,
+        deployTo: [],
       });
       const { tickets: made, request } = await yes(id, { merge: true, push: true });
       expect(request).toMatchObject({ open: true, merge: true, pushTo: { branch: 'main' } });
@@ -238,8 +238,19 @@ describe('a request the assistant follows', () => {
       const { keyType, key } = hostKey;
       await h.api('POST', `/api/deploy/servers/${server.id}/trust`, { keyType, key });
       const folder = '~/shop';
-      const target = { serverId: server.id, folder, command: 'cp theme.txt live.txt', checkUrl: null };
-      await h.api('PUT', `/api/projects/${shop.id}/deploy`, { target });
+      const add = (name: string, there: string) =>
+        h.api('PUT', `/api/projects/${shop.id}/deploy`, {
+          id: null,
+          place: {
+            name,
+            serverId: server.id,
+            folder: there,
+            command: 'cp theme.txt live.txt',
+            checkUrl: null,
+          },
+        });
+      await add('Test', '~/test');
+      await add('Live', folder);
 
       const { tickets: made, request } = await yes(card([step('theme')]), { merge: true, deploy: true });
       expect(request).toMatchObject({ open: true, deploy: true });
@@ -271,9 +282,15 @@ describe('a request the assistant follows', () => {
     }
   }, 60_000);
 
-  it.each(['half_auto', 'full_auto'])(
-    'deploys once the work is merged, in %s',
-    async (mode) => {
+  it.each([
+    { mode: 'half_auto', places: ['Live'], goes: false },
+    { mode: 'full_auto', places: ['Live'], goes: true },
+    { mode: 'full_auto', places: ['Test', 'Live'], said: 'Live', goes: true },
+    // Only the person knows which one.
+    { mode: 'full_auto', places: ['Test', 'Live'], goes: false },
+  ])(
+    'deploys once the work is merged, or asks first: $mode, $places, $said',
+    async ({ mode, places, said, goes }) => {
       const ssh = await startSshServer();
       try {
         const server = (
@@ -289,16 +306,28 @@ describe('a request the assistant follows', () => {
         const { keyType, key } = hostKey;
         await h.api('POST', `/api/deploy/servers/${server.id}/trust`, { keyType, key });
         const folder = '~/shop';
-        const target = { serverId: server.id, folder, command: 'cp theme.txt live.txt', checkUrl: null };
-        await h.api('PUT', `/api/projects/${shop.id}/deploy`, { target });
+        for (const name of places)
+          await h.api('PUT', `/api/projects/${shop.id}/deploy`, {
+            id: null,
+            place: {
+              name,
+              serverId: server.id,
+              folder: name === 'Live' ? folder : '~/test',
+              command: 'cp theme.txt live.txt',
+              checkUrl: null,
+            },
+          });
 
         await h.api('PATCH', '/api/assistant', { mode });
 
-        const { tickets: made } = await yes(card([step('theme')]), { merge: true, deploy: true });
+        const { tickets: made } = await yes(card([step('theme')], said ? { place: said } : {}), {
+          merge: true,
+          deploy: true,
+        });
         await work(made[0]!.id, 'theme.txt');
         await done(made[0]!.id);
         await expect.poll(async () => (await chat()).length, { timeout: TIMEOUT }).toBe(2);
-        if (mode === 'half_auto') {
+        if (!goes) {
           // The live site has a yes of its own.
           await new Promise((resolve) => setTimeout(resolve, 200));
           expect((await chat()).at(-1)).toMatchObject({ decision: 'open', deployment: null });

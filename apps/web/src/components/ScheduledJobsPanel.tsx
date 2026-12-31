@@ -19,6 +19,7 @@ import { HelpHint } from './ui/HelpHint';
 import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
 import { runPath } from '../projectPaths';
+import { personaMeta } from './PersonaBadge';
 import { CRON_MODES, modeLabel } from './PermissionModePicker';
 import { Select } from './ui/Select';
 import { t, tServer } from '../i18n';
@@ -221,6 +222,9 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                 <span className="row-title">{job.name}</span>
                 <span className="badge badge-soft">{projectName(job.projectId)}</span>
                 {job.onSchedule && <span className="badge">{sayCron(job.cronExpr)}</span>}
+                {job.persona !== 'coder' && (
+                  <span className="badge badge-soft">{personaMeta(job.persona).label}</span>
+                )}
                 {job.agent && (
                   <span className="badge badge-soft">
                     {agentName(job.agent)}

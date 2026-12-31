@@ -61,6 +61,29 @@ mkdir -p "$d" && umask 077 && mkdir -p "$j" && cat > "$j/$3"`,
     file,
   );
 
+/**
+ * Stores a backup of Emberline in the folder. A connection that breaks off ends the input early, so it
+ * gets its name only with all its bytes.
+ */
+export const takeBackupCommand = (folder: string, name: string, bytes: number): string =>
+  command(
+    `${PLACE}
+mkdir -p "$d" && umask 077 && cat > "$d/$2.partial" && [ "$(wc -c < "$d/$2.partial")" -eq "$3" ] && mv -f "$d/$2.partial" "$d/$2" && exit 0
+rm -f "$d/$2.partial"
+exit 1`,
+    folder,
+    name,
+    String(bytes),
+  );
+
+export const dropBackupCommand = (folder: string, name: string): string =>
+  command(
+    `${PLACE}
+rm -f "$d/$2"`,
+    folder,
+    name,
+  );
+
 /** Starts the script apart from the connection; \`back\` ends what a restart of the server cut off. */
 export const startCommand = (folder: string, job: string, mode: 'go' | 'back'): string =>
   command(

@@ -60,7 +60,7 @@ describe('database schema and migrations', () => {
       const tables = (
         sqlite
           .prepare(
-            `select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name != '__drizzle_migrations'`,
+            `select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'search\\_%' escape '\\' and name != '__drizzle_migrations'`,
           )
           .all() as { name: string }[]
       )

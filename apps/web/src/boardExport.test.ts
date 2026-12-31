@@ -104,6 +104,7 @@ describe('BoardExportMenu', () => {
         priority: 1,
         permissionMode: null,
         testAccount: null,
+        startAt: null,
         labels: [],
         position: 1024,
         depth: 0,
@@ -122,13 +123,12 @@ describe('BoardExportMenu', () => {
         projectId: 'p1',
         columns: BOARD_COLUMNS,
         tickets,
-        openFormat: 'json',
         onClose,
-        hideTrigger: true,
       }),
     );
 
     expect(container.textContent).toContain('1 tickets');
+    await click(container.querySelector('input[value="json"]')!);
     const checkboxes = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
     expect(checkboxes).toHaveLength(5);
     await click(checkboxes[0]!);

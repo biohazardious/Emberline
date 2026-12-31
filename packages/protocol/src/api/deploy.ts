@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 export const DEPLOY_COMMAND_MAX = 2_000;
 export const DEPLOY_SERVERS_MAX = 50;
+export const DEPLOY_PLACES_MAX = 10;
+export const DEPLOY_PLACE_NAME_MAX = 80;
 
 /**
  * An absolute folder, or one in the login's home (`~/…`). Only characters that no shell reads as
@@ -100,7 +102,7 @@ export type DeployServerCheck = z.infer<typeof DeployServerCheck>;
 export const TrustDeployServerBody = DeployHostKey.pick({ keyType: true, key: true }).strict();
 export type TrustDeployServerBody = z.infer<typeof TrustDeployServerBody>;
 
-/** Where a project runs, and how it starts there. */
+/** A server and folder a project runs in, and how it starts there. */
 export const DeployTarget = z
   .object({
     serverId: z.string(),
@@ -112,13 +114,24 @@ export const DeployTarget = z
   })
   .strict();
 export type DeployTarget = z.infer<typeof DeployTarget>;
-export const SetDeployTargetBody = z.object({ target: DeployTarget.nullable() }).strict();
-export type SetDeployTargetBody = z.input<typeof SetDeployTargetBody>;
+/** One of the places of a project, such as Test and Live. No two of them share a name or a folder. */
+export const DeployPlace = DeployTarget.extend({
+  id: z.string(),
+  name: z.string().trim().min(1).max(DEPLOY_PLACE_NAME_MAX),
+});
+export type DeployPlace = z.infer<typeof DeployPlace>;
+/** `id` null: a new place. `place` null: that one is forgotten; what runs there goes on. */
+export const SetDeployPlaceBody = z
+  .object({ id: z.string().nullable(), place: DeployPlace.omit({ id: true }).nullable() })
+  .strict();
+export type SetDeployPlaceBody = z.input<typeof SetDeployPlaceBody>;
 
 export const Deployment = z.object({
   id: z.number().int(),
   projectId: z.string(),
   serverName: z.string(),
+  /** What the project calls that server and folder now; null when it is none of its places any more. */
+  place: z.string().nullable(),
   commit: z.string(),
   subject: z.string(),
   /** `sending`: nothing has changed on the server yet. */
@@ -136,20 +149,25 @@ export type Deployment = z.infer<typeof Deployment>;
 
 export const DeployView = z.object({
   servers: z.array(DeployServer.pick({ id: true, name: true })),
-  target: DeployTarget.nullable(),
+  places: z.array(
+    DeployPlace.extend({
+      /** The last one that went well there. */
+      live: Deployment.nullable(),
+      /** Newest first. */
+      deployments: z.array(Deployment),
+    }),
+  ),
   /** What the project's files suggest as the command. */
   suggestedCommand: z.string(),
   branch: z.string(),
   /** The newest commit of that branch; null when there is none. */
   next: z.object({ commit: z.string(), subject: z.string() }).nullable(),
-  /** The last one that went well, at the place chosen now. */
-  live: Deployment.nullable(),
-  /** Newest first. */
-  deployments: z.array(Deployment),
+  /** Those at places the project does not have any more, newest first. */
+  elsewhere: z.array(Deployment),
 });
 export type DeployView = z.infer<typeof DeployView>;
 
-/** The person's yes to exactly this: the commit, and the server, folder and command they saw. */
+/** The person's yes to exactly this: the commit, and the place and command they saw. */
 export const DeployBody = z
   .object({
     commit: z.string().regex(/^[0-9a-f]{40,64}$/),

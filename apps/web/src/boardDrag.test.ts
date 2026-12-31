@@ -26,6 +26,7 @@ const task = {
   priority: 1,
   permissionMode: 'plan',
   testAccount: null,
+  startAt: null,
   labels: [],
   position: 1024,
   depth: 0,

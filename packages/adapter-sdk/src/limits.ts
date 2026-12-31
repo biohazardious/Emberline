@@ -40,7 +40,7 @@ export interface LimitOptions {
  * ("expected 429 but got 200"), never a limit.
  */
 export const EXPLICIT_LIMIT_PATTERN =
-  /RESOURCE_EXHAUSTED|\b(?:http|status|code|error|error_code|status_code)\b["']?\s*[:=]?\s*\(?429\b|\(429\)|\b429\s+too many requests/i;
+  /RESOURCE_EXHAUSTED|\b(?:http|status|code|error|error_code|status_code)\b["']?\s{0,20}[:=]?\s{0,20}\(?429\b|\(429\)|\b429\s+too many requests/i;
 
 /** Softer limit wording from any CLI or API: rate limits, exhausted quotas. Checked on failures only. */
 export const GENERIC_LIMIT_PATTERN =

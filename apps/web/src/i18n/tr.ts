@@ -10,6 +10,18 @@ const tr: Catalog = {
   'Page not found.': 'Sayfa bulunamadı.',
   'Go to Home': 'Ana sayfaya git',
   'Saved {key} to the Backlog.': "{key} Backlog'a kaydedildi.",
+  '{key} starts by itself: {time}.': '{key} kendiliğinden başlayacak: {time}.',
+  'Starts by itself: {time}': 'Kendiliğinden başlar: {time}',
+  'Starts by itself: {time}.': 'Kendiliğinden başlar: {time}.',
+  'Do not start it by itself': 'Kendiliğinden başlatma',
+  'Start at': 'Başlama zamanı',
+  'Start at a time…': 'Belli bir saatte başlat…',
+  'Start at this time': 'Bu saatte başlat',
+  'Start now instead': 'Bunun yerine şimdi başlat',
+  'Your local time.': 'Kendi yerel saatiniz.',
+  'Pick a time that is still to come.': 'Henüz gelmemiş bir zaman seçin.',
+  'Coming up': 'Sıradakiler',
+  'Schedule in {project}': 'Zamanlama, {project}',
   'Saved {key}, but it could not start: {problem}': '{key} kaydedildi ama başlatılamadı: {problem}',
   'Gemini CLI (removed)': 'Gemini CLI (kaldırıldı)',
   'This run is not waiting for an answer any more. Your draft is kept.':
@@ -110,6 +122,30 @@ const tr: Catalog = {
   'New password': 'Yeni parola',
   'The new passwords do not match yet.': 'Yeni parolalar henüz eşleşmiyor.',
   'Password changed. Other sessions were signed out.': 'Parola değişti. Diğer oturumlar kapatıldı.',
+  'Second step at sign-in': 'Girişte ikinci adım',
+  'two factor 2fa totp authenticator app code recovery phone security':
+    'iki faktörlü doğrulama 2fa kod uygulama kurtarma telefon güvenlik',
+  'On since {day}, with {count} recovery codes left.':
+    '{day} tarihinden beri açık, {count} kurtarma kodu kaldı.',
+  'Off: the password alone signs in, and an authenticator app can add a code to it.':
+    'Kapalı: yalnızca parolayla girilir; bir doğrulama uygulaması buna bir kod ekleyebilir.',
+  'Scan this with an authenticator app on your phone, for example Google Authenticator, Microsoft Authenticator, Aegis or 2FAS.':
+    'Bunu telefonunuzdaki bir doğrulama uygulamasıyla tarayın; örneğin Google Authenticator, Microsoft Authenticator, Aegis ya da 2FAS.',
+  'QR code for the authenticator app': 'Doğrulama uygulaması için karekod',
+  'On this phone? <link>Open it in the app</link>, or type this key there:':
+    'Bu telefonda mısınız? <link>Uygulamada açın</link> ya da bu anahtarı oraya yazın:',
+  'Copy key': 'Anahtarı kopyala',
+  'Code from the app': 'Uygulamadaki kod',
+  'Code from the app, or a recovery code': 'Uygulamadaki kod ya da bir kurtarma kodu',
+  'Code from your authenticator app, or a recovery code':
+    'Doğrulama uygulamanızdaki kod ya da bir kurtarma kodu',
+  'Keep these recovery codes.': 'Bu kurtarma kodlarını saklayın.',
+  'Each one signs you in once without the phone. They are shown only now. Other browsers were signed out.':
+    'Her biri telefon olmadan bir kez giriş yaptırır. Yalnızca şimdi gösterilirler. Diğer tarayıcıların oturumu kapatıldı.',
+  'Copy codes': 'Kodları kopyala',
+  'I saved them': 'Kaydettim',
+  'Lost your phone, or forgot your password?': 'Telefonunuzu mu kaybettiniz, parolanızı mı unuttunuz?',
+  'This also turns off the second step.': 'Bu, ikinci adımı da kapatır.',
   'Change password': 'Parolayı değiştir',
   'needs you': 'sizi bekliyor',
   'need you': 'sizi bekliyor',
@@ -160,7 +196,6 @@ const tr: Catalog = {
   closed: 'kapalı',
   'Exported {selectedCount} ticket to {fileName}': '{selectedCount} görev {fileName} dosyasına aktarıldı',
   'Exported {selectedCount} tickets to {fileName}': '{selectedCount} görev {fileName} dosyasına aktarıldı',
-  Export: 'Dışa aktar',
   'Export tickets': 'Görevleri dışa aktar',
   'Close export': 'Dışa aktarmayı kapat',
   Format: 'Biçim',
@@ -260,6 +295,7 @@ const tr: Catalog = {
   'Retrying…': 'Yeniden deneniyor…',
   Retry: 'Yeniden dene',
   'Loading…': 'Yükleniyor…',
+  'Show earlier messages': 'Önceki mesajları göster',
   'Account added.': 'Hesap eklendi.',
   '{accountHost}: the new token works.': '{accountHost}: yeni token çalışıyor.',
   'Git accounts': 'Git hesapları',
@@ -565,8 +601,8 @@ const tr: Catalog = {
   'Only through its web address': 'Yalnızca web adresiyle',
   'The job runs on this agent only. No other one takes over.':
     'İş yalnızca bu ajanla çalışır. Başka bir ajan devralmaz.',
-  'Automatic uses the agents of the Coder, from Settings → Agent per persona.':
-    'Otomatik, Ayarlar → Rol başına ajan altındaki Yazılımcı ajanlarını kullanır.',
+  'Automatic uses the agents of this persona ({persona}), from Settings → Agent per persona.':
+    'Otomatik, Ayarlar → Rol başına ajan altında bu rol ({persona}) için seçilen ajanları kullanır.',
   'What the agent should do': 'Ajanın yapacağı iş',
   'What should the agent do each time?': 'Ajan her seferinde ne yapsın?',
   'Saved "{name}".': '"{name}" kaydedildi.',
@@ -798,7 +834,7 @@ const tr: Catalog = {
   'Stop selecting': 'Seçmeyi bırak',
   'Select tasks': 'Görev seç',
   'Move, prioritise or delete several at once': 'Birden fazla görevi birlikte taşı, önceliklendir ya da sil',
-  'Export {format}': '{format} olarak dışa aktar',
+  'Export…': 'Dışa aktar…',
   'Adding…': 'Ekleniyor…',
   'Add starter tasks': 'Başlangıç görevlerini ekle',
   Board: 'Pano',
@@ -833,8 +869,8 @@ const tr: Catalog = {
   '{filteredCount} of {total} tasks': '{total} görevden {filteredCount} tanesi',
   '{total} task': '{total} görev',
   '{total} tasks': '{total} görev',
-  'Automatic starts are off in <link>Settings</link>.':
-    'Otomatik başlatma <link>Ayarlar</link> bölümünde kapalı.',
+  'Automatic starts are paused for all projects in <link>Settings</link>.':
+    'Otomatik başlatma <link>Ayarlar</link> bölümünde tüm projeler için duraklatıldı.',
   'Start ready tasks automatically': 'Hazır görevleri otomatik başlat',
   'No task is in Ready. Move one there from the Backlog, and it starts by itself.':
     "Hazır sütununda görev yok. Backlog'dan birini oraya taşıyın, kendiliğinden başlar.",
@@ -954,7 +990,6 @@ const tr: Catalog = {
   'Loading workspace metadata…': 'Çalışma alanı bilgileri yükleniyor…',
   'Could not load project workspace': 'Projenin çalışma alanı yüklenemedi',
   'Download archive': 'Arşivi indir',
-  'Export workspace as .tar.gz': 'Çalışma alanını .tar.gz olarak dışa aktar',
   'Workspace path: {workspacePath}': 'Çalışma alanı yolu: {workspacePath}',
   'No workspace path available': 'Çalışma alanı yolu yok',
   'Workspace target': 'Çalışma alanı hedefi',
@@ -1496,8 +1531,30 @@ const tr: Catalog = {
   'Run QA check': 'QA kontrolü çalıştır',
   'Start an agent that tests the app, and watch it here':
     'Uygulamayı test eden bir ajan başlatır; burada izlersiniz',
-  'Take screenshot': 'Ekran görüntüsü al',
-  'Refresh viewport frame now': 'Görüntüyü şimdi yenile',
+  'Renew the secret? The old one stops working at once, and every service that uses it must get the new one.':
+    'Gizli anahtar yenilensin mi? Eskisi hemen çalışmaz olur ve onu kullanan her hizmete yenisi verilmelidir.',
+  'Turn off the web address? Services that call it can no longer start this job. Turning it on again makes a new secret.':
+    'Web adresi kapatılsın mı? Onu çağıran hizmetler bu işi artık başlatamaz. Yeniden açmak yeni bir gizli anahtar oluşturur.',
+  'Loading the question…': 'Soru yükleniyor…',
+  'What the agent asks could not be loaded. Its terminal shows it.':
+    'Ajanın sorduğu şey yüklenemedi. Terminalinde görülebilir.',
+  'The files of the version chosen here, as .tar.gz': 'Burada seçili sürümün dosyaları, .tar.gz olarak',
+  'Tab goes to the program. Ctrl+Shift+Enter leaves the terminal.':
+    'Tab tuşu programa gider. Ctrl+Shift+Enter terminalden çıkar.',
+  'Nightly test and lint maintenance': 'Gecelik test ve lint bakımı',
+  'Weekly security and dependency audit': 'Haftalık güvenlik ve bağımlılık denetimi',
+  'Run the test suite and linter. If any tests or lint checks fail, investigate the root cause and commit a minimal fix.':
+    'Testleri ve lint denetimini çalıştır. Başarısız olan varsa asıl nedenini bul ve küçük bir düzeltmeyi commit et.',
+  'Audit project dependencies and recent changes for security vulnerabilities or outdated packages, and summarize findings.':
+    'Projenin bağımlılıklarını ve son değişiklikleri güvenlik açıkları ve eskimiş paketler için incele, bulduklarını özetle.',
+  'Replace the name, time and instructions you typed with this template?':
+    'Yazdığınız ad, saat ve talimatların yerine bu şablon konsun mu?',
+  'in the folder {folder}': '{folder} klasöründe',
+  'Refresh the picture': 'Görüntüyü yenile',
+  'Fix a browser console error': 'Bir tarayıcı konsol hatasını düzelt',
+  'The live browser reported this on {page}:': 'Canlı tarayıcı {page} sayfasında şunu bildirdi:',
+  "Find and fix the cause, then run the project's build.":
+    'Nedenini bulup düzelt, sonra projenin derlemesini çalıştır.',
   'Download screenshot': 'Ekran görüntüsünü indir',
   'Hide console': 'Konsolu gizle',
   'Show console ({consoleCount})': 'Konsolu göster ({consoleCount})',
@@ -1822,6 +1879,8 @@ const tr: Catalog = {
   'Comment on file': 'Dosyaya yorum yap',
   'This is not a text file, so there are no lines to compare.':
     'Bu bir metin dosyası değil, bu yüzden karşılaştırılacak satır yok.',
+  'This file is too large to show in full. What you see is only its beginning, so more may have changed.':
+    'Bu dosya tamamı gösterilemeyecek kadar büyük. Yalnızca başını görüyorsunuz, yani başka değişiklikler de olabilir.',
   "This file's changes could not be loaded.": 'Bu dosyanın değişiklikleri yüklenemedi.',
   '{viewed} of {count} viewed': '{count} dosyadan {viewed} tanesine bakıldı',
   'Expand all': 'Tümünü genişlet',
@@ -1975,11 +2034,35 @@ const tr: Catalog = {
   'You:': 'Siz:',
   'Address, branch, pushing, pull requests': 'Adres, dal, gönderme, çekme istekleri',
   'What must pass before a merge': 'Birleştirmeden önce geçmesi gerekenler',
-  'Summary, token limit, local models': 'Özet, token sınırı, yerel modeller',
+  'Summary, who works, token limit, local models': 'Özet, kim çalışır, token sınırı, yerel modeller',
   'Preview and test accounts': 'Önizleme ve test hesapları',
   'How the app starts, and its logins': 'Uygulamanın nasıl başladığı ve girişleri',
   'Tasks that start by themselves': 'Kendi kendine başlayan görevler',
-  'Tasks and tokens of the last 7 days': "Son 7 günün görevleri ve token'ları",
+  'Tasks, tokens, cost and its limit': "Görevler, token'lar, maliyet ve sınırı",
+  'Cost of this project this month': 'Bu projenin bu ayki maliyeti',
+  'A cost limit is reached. Work on API keys in this project waits until {day}, or until you raise the limit.':
+    'Bir maliyet sınırına ulaşıldı. Bu projede API anahtarıyla yapılan işler {day} tarihine kadar ya da siz sınırı yükseltene kadar bekler.',
+  'Monthly limit of this project in US dollars': 'Bu projenin ABD doları cinsinden aylık sınırı',
+  '0 for no limit of its own, and the limit for all projects counts as well.':
+    'Kendine ait sınır olmasın diye 0 yazın; tüm projelerin sınırı da geçerlidir.',
+  'By project': 'Projeye göre',
+  'Limit of {limit} reached': '{limit} sınırına ulaşıldı',
+  'Limit {limit}': 'Sınır {limit}',
+  'Without a project': 'Projesiz',
+  'Without a project are the assistant, reviews, analyses, and projects that were removed. A project gets a limit of its own in its settings, under Usage.':
+    'Projesiz satırında asistan, incelemeler, analizler ve kaldırılan projeler var. Bir projeye kendi ayarlarında, Kullanım altında ayrı bir sınır verebilirsiniz.',
+  "The project's monthly cost limit is reached": 'Projenin aylık maliyet sınırına ulaşıldı',
+  'This task will wait until {day}: it would run on an API key, and the monthly cost limit of this project is reached.':
+    'Bu görev {day} tarihine kadar bekleyecek: API anahtarıyla çalışacaktı ve bu projenin aylık maliyet sınırına ulaşıldı.',
+  'Agents of this project': 'Bu projenin ajanları',
+  'Agents of this project: {count} of its own': 'Bu projenin ajanları: {count} rolde kendine ait',
+  'Every persona works with the agents from Settings, under Agent per persona. Give one others here, and they are used in this project only. A task that is started already keeps its agent.':
+    'Her rol, Ayarlar altındaki Rol başına ajan bölümünde seçilen ajanlarla çalışır. Burada bir role başka ajanlar verirseniz yalnızca bu projede kullanılır. Başlamış bir görev ajanını korur.',
+  'As in all projects': 'Tüm projelerdeki gibi',
+  'Only for this project': 'Yalnızca bu proje için',
+  'Every project': 'Her proje',
+  'Projects: {projects}': 'Projeler: {projects}',
+  'Projects whose agents get {name}': '{name} aracını alan projeler',
   '{count} on': '{count} açık',
   '{count} run in the last 7 days': 'Son 7 günde {count} çalıştırma',
   '{count} runs in the last 7 days': 'Son 7 günde {count} çalıştırma',
@@ -2048,8 +2131,9 @@ const tr: Catalog = {
   'A ready task waits while a running one changes the files it is about.':
     'Hazır bir görev, çalışan bir görev aynı dosyaları değiştirirken bekler.',
   'Automatic starts': 'Otomatik başlatmalar',
-  'Lets a project start its ready tasks when the switch on its board is on.':
-    'Panosundaki anahtar açıkken bir projenin hazır görevlerini başlatmasına izin verir.',
+  'Pause all automatic starts': 'Tüm otomatik başlatmaları duraklat',
+  'Stops the switch on every board at once; schedules and tasks with a start time go on.':
+    'Bütün panolardaki anahtarı birden durdurur; zamanlamalar ve başlama saati olan görevler devam eder.',
   'Take from the backlog': "Backlog'dan al",
   'When no task is ready, the most urgent one in the backlog is started.':
     "Hazır görev yoksa backlog'daki en acil görev başlatılır.",
@@ -2164,10 +2248,8 @@ const tr: Catalog = {
   'Asking the CLI for its models; this can take up to a minute.':
     "CLI'dan modelleri isteniyor; bu bir dakikayı bulabilir.",
   'When an agent reaches its limit': 'Bir ajan limitine ulaşınca',
-  'Its tasks': 'Görevleri',
-  'Which agent takes over is under Agent per persona.':
-    'Hangi ajanın devralacağı "Rol başına ajan" bölümünde belirlenir.',
-  'Wait until it resets': 'Sıfırlanana kadar bekle',
+  '{now} You change this under <link>Agent per persona</link>.':
+    '{now} Bunu <link>Rol başına ajan</link> altında değiştirebilirsiniz.',
   'Continue on another agent': 'Başka bir ajanla devam et',
   'New tasks switch, running ones wait': 'Yeni görevler geçer, çalışanlar bekler',
   'New tasks wait, running ones switch': 'Yeni görevler bekler, çalışanlar geçer',
@@ -2381,7 +2463,7 @@ const tr: Catalog = {
   'completion signal ticket_complete': 'tamamlanma sinyali ticket_complete',
   'auto resolve additive conflicts': 'eklemeli çakışmaları otomatik çöz',
   'serialize overlapping tickets': 'çakışan görevleri sıraya koy',
-  'auto start pickup queue': 'otomatik başlat alma sıra',
+  'auto start pickup queue ready tasks': 'otomatik başlat alma sıra hazır görevler',
   'pull backlog queue': 'backlog sırasından al',
   'parallel tickets': 'paralel görevler',
   'daily run budget': 'günlük çalıştırma bütçesi',
@@ -2904,6 +2986,8 @@ const tr: Catalog = {
   'a ticket still in review': 'hâlâ incelemede olan bir görev',
   'build outputs not archived in time (run the clean-up again)':
     'zamanında arşivlenmeyen derleme çıktıları (temizliği yeniden çalıştırın)',
+  'a folder that could not be deleted (tried again at the next clean-up)':
+    'silinemeyen bir klasör (bir sonraki temizlikte yeniden denenir)',
   'its worktree.yml teardown still running (pruned when it ends)':
     'worktree.yml kapanış adımları hâlâ çalışıyor (bitince kaldırılır)',
   'Kept {count} worktree so no work is lost: {parts}.':
@@ -3476,11 +3560,41 @@ const tr: Catalog = {
   'Could not load the backups': 'Yedekler yüklenemedi',
   'Loading the backups…': 'Yedekler yükleniyor…',
   'Backup made.': 'Yedek alındı.',
+  Uploaded: 'Yüklenmiş',
+  'Upload a backup': 'Yedek yükle',
+  'From another Emberline, for example after moving to a new server. Its saved tokens and keys need the secrets key of that Emberline.':
+    "Başka bir Emberline'dan, örneğin yeni bir sunucuya taşındıktan sonra. İçindeki kayıtlı token'lar ve anahtarlar için o Emberline'ın gizli anahtarı gerekir.",
+  'Upload…': 'Yükle…',
+  'Backup file': 'Yedek dosyası',
+  'Backup uploaded. It is in the list below, and nothing changes before you restore it.':
+    'Yedek yüklendi. Aşağıdaki listede duruyor ve siz geri yükleyene kadar hiçbir şey değişmez.',
+  'a removed server': 'kaldırılmış bir sunucu',
+  'The place works. The backups you have are copied there now.':
+    'Yer çalışıyor. Var olan yedekler şimdi oraya kopyalanıyor.',
+  'Backups are no longer copied. The copies that are there stay.':
+    'Yedekler artık kopyalanmıyor. Oradaki kopyalar kalır.',
+  'Second place': 'İkinci yer',
+  'A broken disk takes the backups beside the live data with it. Copies in a second place are still there.':
+    'Disk bozulursa canlı verilerin yanındaki yedekler de gider. İkinci yerdeki kopyalar ise durur.',
+  'Copy every backup to': 'Her yedeği şuraya kopyala',
+  'Backups are only on this server.': 'Yedekler yalnızca bu sunucuda.',
+  'Copying to {place}…': 'Kopyalanıyor: {place}…',
+  'Last copied on {time}. Copies there: {count}.': 'Son kopyalama: {time}. Oradaki kopya sayısı: {count}.',
+  'Nothing has been copied yet.': 'Henüz bir şey kopyalanmadı.',
+  'As many are kept there as here, and Emberline deletes only copies it made itself. A network folder has to be added to the core container as a volume first. Whoever can read that place can read your projects and tasks; saved tokens and keys stay encrypted.':
+    "Orada da buradaki kadar yedek saklanır ve Emberline yalnızca kendi yaptığı kopyaları siler. Bir ağ klasörünün önce core container'ına volume olarak eklenmesi gerekir. O yeri okuyabilen herkes projelerinizi ve görevlerinizi okuyabilir; kayıtlı token'lar ve anahtarlar şifreli kalır.",
+  'About the second place': 'İkinci yer hakkında',
+  'Nowhere else': 'Başka yere kopyalama',
+  'A folder': 'Bir klasör',
+  'Folder for the copies': 'Kopyaların klasörü',
+  'Trying…': 'Deneniyor…',
+  'Try and save': 'Dene ve kaydet',
+  'The copy of {time} failed: {error}': '{time} tarihli kopyalama başarısız oldu: {error}',
   'Delete the backup of {time}? It cannot be brought back.':
     '{time} tarihli yedek silinsin mi? Geri getirilemez.',
   'Backup deleted.': 'Yedek silindi.',
-  'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so download one now and then.':
-    'Yedekte projeleriniz, görevleriniz, çalıştırmalarınız, incelemeleriniz ve ayarlarınız bulunur. Kod ve git geçmişi yedeğe girmez. Yedekler canlı verilerin yanında durur; bu yüzden arada bir tanesini indirin.',
+  'A backup holds your projects, tasks, runs, reviews and settings. Code and git history are not in it. Backups are stored beside the live data, so choose a second place for them or download one now and then.':
+    'Yedekte projeleriniz, görevleriniz, çalıştırmalarınız, incelemeleriniz ve ayarlarınız bulunur. Kod ve git geçmişi yedeğe girmez. Yedekler canlı verilerin yanında durur; bu yüzden onlara ikinci bir yer seçin ya da arada bir tanesini indirin.',
   'Back up now': 'Şimdi yedekle',
   'The newest {count} backups you make are kept.': 'Aldığınız en yeni {count} yedek saklanır.',
   'Saved tokens and keys are encrypted in a backup. Restoring them needs the same secrets key, which is not in the backup: keep a copy of /data/secrets.key somewhere else.':
@@ -3931,7 +4045,9 @@ const tr: Catalog = {
   'The fix could not be pushed, so Emberline stopped. {reason}':
     'Düzeltme push edilemedi, bu yüzden Emberline durdu. {reason}',
   'New feedback on pull request #{number}': 'Pull request #{number} için yeni geri bildirim',
-  'Open on GitHub': "GitHub'da aç",
+  'Open on {forge}': '{forge} üzerinde aç',
+  'Some checks could not be read: the token of the Git account may not read them.':
+    "Bazı kontroller okunamadı: Git hesabının token'ının onları okuma izni yok.",
   'Send to {agent}': '{agent} ajanına gönder',
   'Pushed to the pull request.': "Pull request'e push edildi.",
   'Push the changes to the pull request': "Değişiklikleri pull request'e push et",
@@ -3944,15 +4060,15 @@ const tr: Catalog = {
     "Bazı kontroller okunamadı. GitHub token'ının Actions ve Commit statuses okuma iznine ihtiyacı var.",
   'Pull request feedback': 'Pull request geri bildirimi',
   'Pull request feedback: automatic': 'Pull request geri bildirimi: otomatik',
-  'Send GitHub feedback to the agent': 'GitHub geri bildirimini ajana gönder',
-  'Failed checks and review comments on a pull request that was created from a run here.':
-    "Buradaki bir çalıştırmadan açılan pull request'in başarısız kontrolleri ve inceleme yorumları.",
+  'Send the feedback to the agent': 'Geri bildirimi ajana gönder',
+  'Failed checks and review comments on a pull request that was created from a run here, on GitHub, GitLab, Gitea or Forgejo.':
+    "GitHub, GitLab, Gitea ya da Forgejo'da, buradaki bir çalıştırmadan açılan pull request'in başarısız kontrolleri ve inceleme yorumları.",
   'When I press Send': "Gönder'e bastığımda",
   Automatically: 'Otomatik',
-  'Automatically: Emberline asks GitHub every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.':
-    "Otomatik: Emberline her 5 dakikada bir GitHub'a sorar, tüm kontroller bitince yeni olanı gönderir ve düzeltmeyi pull request'e push eder. Art arda {n} turdan sonra durur ve size haber verir.",
-  'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews.':
-    "Yalnızca depoya yazma izni olan kişilerin yorumları gönderilir ve ajan onları bilgi olarak alır. Pull request'in altındaki sohbet okunmaz, yalnızca incelemeleri okunur.",
+  'Automatically: Emberline asks the Git server every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.':
+    "Otomatik: Emberline her 5 dakikada bir Git sunucusuna sorar, tüm kontroller bitince yeni olanı gönderir ve düzeltmeyi pull request'e push eder. Art arda {n} turdan sonra durur ve size haber verir.",
+  'Only comments from people who may write to the repository are sent, and the agent gets them as information. The conversation below a pull request is not read, only its reviews; GitLab does not tell the two apart, so there all open comments count.':
+    "Yalnızca depoya yazma izni olan kişilerin yorumları gönderilir ve ajan onları bilgi olarak alır. Pull request'in altındaki sohbet okunmaz, yalnızca incelemeleri okunur; GitLab bu ikisini ayırmadığı için orada tüm açık yorumlar sayılır.",
   'pull request feedback sent': 'pull request geri bildirimi gönderildi',
   'pushed to the pull request': "pull request'e push edildi",
   'stopped sending pull request feedback': 'pull request geri bildirimi gönderme durduruldu',
@@ -4161,7 +4277,20 @@ const tr: Catalog = {
     'Sunucu bu adresi bir dakikaya kadar dener. Yanıt gelmezse önceki sürüm geri gelir.',
   'Forget this place? What runs on the server goes on.':
     'Bu yer unutulsun mu? Sunucuda çalışan şey çalışmaya devam eder.',
-  'Do not deploy this project': 'Bu projeyi yayınlama',
+  'Remove this place': 'Bu yeri kaldır',
+  'Name of the place': 'Yerin adı',
+  'Such as Test or Live. A project can have several places.':
+    'Örneğin Test ya da Canlı. Bir projenin birden çok yeri olabilir.',
+  'Deploy the newest version': 'En yeni sürümü yayınla',
+  'Deploy the version from {place}': '{place} yerindeki sürümü yayınla',
+  'Add another place': 'Başka bir yer ekle',
+  'Deploys to places that were removed': 'Kaldırılan yerlere yapılan yayınlar',
+  'Where to': 'Nereye',
+  Live: 'Canlı',
+  Test: 'Test',
+  'Choose a place': 'Bir yer seçin',
+  'Then ask me to deploy it': 'Sonra yayınlamayı bana sor',
+  'Then ask me to deploy {project}': 'Sonra {project} projesini yayınlamayı bana sor',
   'Go back to this version on {server}?': '{server} sunucusunda bu sürüme dönülsün mü?',
   'Deploy to {server}?': '{server} sunucusunda yayınlansın mı?',
   'Into {folder}.': '{folder} klasörüne.',
@@ -4206,7 +4335,6 @@ const tr: Catalog = {
   'These projects are deployed there: {projects}': 'Şu projeler orada yayınlanıyor: {projects}',
   'Remove {name}? What runs on it goes on.':
     '{name} kaldırılsın mı? Üzerinde çalışan şey çalışmaya devam eder.',
-  'Projects: {projects}': 'Projeler: {projects}',
   Key: 'Anahtar',
   'Add this line to ~/.ssh/authorized_keys of {user} on the server (on TrueNAS: Credentials, Users, Authorized Keys). Then press Check.':
     "Bu satırı sunucuda {user} kullanıcısının ~/.ssh/authorized_keys dosyasına ekleyin (TrueNAS'ta: Credentials, Users, Authorized Keys). Sonra Kontrol et'e basın.",

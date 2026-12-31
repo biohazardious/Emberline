@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { quotaWindows, runs } from '../db/schema.js';
-import { costHold } from '../usage/cost-hold.js';
+import { costHoldEnds } from '../usage/cost-hold.js';
 
 /** setTimeout's ceiling (about 24.8 days); a later wake re-arms when this one fires. */
 export const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -22,8 +22,6 @@ export function nextWakeAt(db: Db, now: Date): number | undefined {
     .from(runs)
     .where(and(eq(runs.state, 'rate_limited'), isNull(runs.handedOffTo), gt(runs.autoRetryAt, now)))
     .get()?.at;
-  const times = [window, retry, costHold(db)?.until.getTime()].filter(
-    (at): at is number => typeof at === 'number',
-  );
+  const times = [window, retry, costHoldEnds(db)].filter((at): at is number => typeof at === 'number');
   return times.length > 0 ? Math.min(...times) : undefined;
 }

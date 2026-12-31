@@ -13,16 +13,19 @@ import {
   setModelCatalog,
 } from '@emberline/protocol';
 import { RUNNER_BIN } from './command-exec.js';
-import { settings } from './db/schema.js';
+import { projects, settings } from './db/schema.js';
 import { resetOldAgyKeyRoutes } from './factory/agy-key-routes.js';
 import {
   getFactorySettings,
   getProviderEnvFromSettings,
   getQuotaPolicy,
   personaModelFor,
+  readProjectRoutes,
+  resolveMcpServersForPersona,
   resolveRunRoutes,
   routeUsable,
   updateFactorySettings,
+  writeProjectRoutes,
 } from './factory/settings.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 import { rmTemp } from './test-rm.js';
@@ -128,6 +131,41 @@ describe('persona routes', () => {
       { agent: 'antigravity', model: 'argon', credential: 'credits' },
       { agent: 'claude', model: 'opus', credential: 'api_key' },
     ]);
+  });
+
+  it('puts the agents of a project before the general ones, while they are turned on', () => {
+    t.db
+      .insert(projects)
+      .values({ id: 'p1', name: 'P', slug: 'p', path: `${t.dir}/p`, createdAt: new Date() })
+      .run();
+    updateFactorySettings(t.db, {
+      enabledProviders: ['claude', 'codex'],
+      personaRoutes: { coder: [{ agent: 'claude', model: 'opus', credential: 'login' }] },
+    });
+    const agents = (projectId?: string) =>
+      resolveRunRoutes(t.db, 'coder', undefined, projectId).map((route) => route.agent);
+    expect(agents('p1')).toEqual(['claude']);
+    writeProjectRoutes(t.db, 'p1', {
+      routes: { coder: [{ agent: 'codex', model: 'auto', credential: 'login' }] },
+    });
+    expect(agents('p1')).toEqual(['codex']);
+    expect(agents()).toEqual(['claude']);
+    expect(resolveRunRoutes(t.db, 'qa', undefined, 'p1')[0]?.agent).toBe('claude');
+    updateFactorySettings(t.db, { enabledProviders: ['claude'] });
+    expect(agents('p1')).toEqual(['claude']);
+    expect(() => writeProjectRoutes(t.db, 'p1', { routes: { coder: [] } })).toThrow();
+    writeProjectRoutes(t.db, 'p1', { routes: {} });
+    expect(readProjectRoutes(t.db, 'p1')).toEqual({});
+  });
+
+  it('gives an MCP server only to the projects chosen for it', () => {
+    const [first, ...others] = getFactorySettings(t.db).mcpServers;
+    updateFactorySettings(t.db, {
+      mcpServers: [{ ...first!, enabled: true, personas: [], projects: ['p1'] }, ...others],
+    });
+    const given = (projectId: string) =>
+      JSON.stringify(resolveMcpServersForPersona(t.db, 'coder', projectId));
+    expect(given('p1')).not.toEqual(given('p2'));
   });
 
   it('builds a run chain from a ticket tag followed by the persona chain', () => {

@@ -9,6 +9,13 @@ describe('startupWarnings', () => {
     expect(warningsFor({})).toEqual([]);
   });
 
+  it('advises an address for the proxy instead of believing whoever connects', () => {
+    expect(warningsFor({ EMBERLINE_TRUST_PROXY: '10.0.0.2' })).toEqual([]);
+    expect(warningsFor({ EMBERLINE_TRUST_PROXY: 'true' })).toEqual([
+      { message: expect.stringContaining('the address of your proxy') },
+    ]);
+  });
+
   it('names allowed hosts that are not host names', () => {
     expect(warningsFor({ EMBERLINE_ALLOWED_HOSTS: 'good.example, not a host!' })).toEqual([
       {

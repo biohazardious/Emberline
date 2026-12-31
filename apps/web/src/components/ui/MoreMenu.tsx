@@ -17,6 +17,8 @@ export interface MoreMenuItem {
   icon?: ReactNode;
   onSelect?: () => void;
   href?: string;
+  /** With `href`: saves it as a file of this name. */
+  download?: string;
   target?: string;
   rel?: string;
   danger?: boolean;
@@ -198,6 +200,7 @@ export function MoreMenu({
                   key={item.id ?? index}
                   role="menuitem"
                   href={item.href}
+                  download={item.download}
                   target={item.target}
                   rel={item.rel}
                   tabIndex={activeIndex === index ? 0 : -1}

@@ -35,6 +35,7 @@ const JOB: ScheduledJob = {
   timeZone: 'UTC',
   overlapPolicy: 'skip',
   agent: null,
+  persona: 'coder',
   model: 'auto',
   onSchedule: true,
   hookEnabled: false,
@@ -142,6 +143,16 @@ describe('Project settings → Schedules', () => {
     expect(page.querySelector('.scheduled-job-row')!.textContent).toContain('Codex');
   });
 
+  it('gives a job a persona, and the weekly audit the one for security', async () => {
+    const page = await open();
+    await click(getButton('Add schedule', page));
+    await settle();
+    await click(getButton('Use weekly audit', page));
+    expect(page.textContent).toContain('the agents of this persona (Security');
+    await click(getButton('Create job', page));
+    await waitFor(() => expect(sent).toMatchObject([{ route: 'create', body: { persona: 'security' } }]));
+  });
+
   it('sets the time without a cron expression, and still takes one', async () => {
     const page = await open();
     expect(page.querySelector('.scheduled-job-row')!.textContent).toContain('Every day, 02:00');
@@ -174,11 +185,38 @@ describe('Project settings → Schedules', () => {
 
     await click(getButton('Web address', page));
     expect(dialog()!.textContent).not.toContain(SECRET);
+    // Each cuts off the services that use it, so each asks first.
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await click(getButton('Renew secret', dialog()!));
+    await click(getButton('Turn off', dialog()!));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(sent).toHaveLength(1);
+    confirm.mockReturnValue(true);
     await click(getButton('Renew secret', dialog()!));
     await waitFor(() => expect(dialog()!.textContent).toContain(SECRET));
     await click(getButton('Turn off', dialog()!));
     await waitFor(() => expect(getButton('Turn on', dialog()!)).toBeTruthy());
     expect(sent.map((s) => s.route)).toEqual(['secret', 'secret', 'off']);
+    confirm.mockRestore();
+  });
+
+  it('a template replaces what a person typed only after a yes, and another template at once', async () => {
+    const page = await open();
+    await click(getButton('Add schedule', page));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const prompt = () => page.querySelector('textarea')!.value;
+    await click(getButton('Use nightly check', page));
+    await click(getButton('Use weekly audit', page));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(prompt()).toContain('Audit');
+    await typeInto(page.querySelector('textarea')!, 'My own words.');
+    await click(getButton('Use nightly check', page));
+    expect(prompt()).toBe('My own words.');
+    confirm.mockReturnValue(true);
+    await click(getButton('Use nightly check', page));
+    expect(prompt()).toContain('Run the test suite');
+    confirm.mockRestore();
+    await click(getButton('Cancel', page));
   });
 
   it('adds a job without a schedule and leads to its web address', async () => {

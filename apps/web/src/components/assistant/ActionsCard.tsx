@@ -14,7 +14,7 @@ import { Link } from 'wouter';
 import { TOPIC_TEXT } from '../../analysisText';
 import { api, errorMessage } from '../../api';
 import { openAssistantChat } from '../../assistantChat';
-import { assistantChatUrl } from '../../hooks/liveData';
+import { refreshChat } from '../../hooks/liveData';
 import { dateLocale, t, tServer } from '../../i18n';
 import { projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
@@ -243,8 +243,7 @@ export function ActionsCard({
     }
     setBusy(false);
   };
-  const onFixing = () =>
-    void client.invalidateQueries({ queryKey: ['api', assistantChatUrl(chatOf(message))] });
+  const onFixing = () => refreshChat(client, chatOf(message));
 
   /** "Done" would be wrong over an app that still starts, or could not. */
   const onlyApp = actions.length === 1 && RUNS_APP.has(actions[0]!.id);

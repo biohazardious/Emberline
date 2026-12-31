@@ -46,6 +46,10 @@ const Chain = z.array(Route).min(1).max(MAX_ROUTES);
 export const PersonaRouteMap = z.record(AgentPersona, Chain);
 export type PersonaRouteMap = z.infer<typeof PersonaRouteMap>;
 
+/** The agents a project has of its own (`/api/projects/:id/persona-routes`); a persona left out follows the general ones. */
+export const ProjectRoutesBody = z.object({ routes: PersonaRouteMap }).strict();
+export type ProjectRoutesBody = z.infer<typeof ProjectRoutesBody>;
+
 export type ResumeMode = 'session' | 'continue_latest' | 'fresh';
 
 /** Facts about each CLI that routing needs (which credentials it can use, how it continues). */

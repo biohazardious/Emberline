@@ -65,6 +65,11 @@ const tr: Catalog = {
     'çok fazla başarısız deneme, {minutes} dakika sonra yeniden deneyin',
   'too many failed attempts, try again in {minutes} minutes':
     'çok fazla başarısız deneme, {minutes} dakika sonra yeniden deneyin',
+  'enter the code from your authenticator app': 'doğrulama uygulamanızdaki kodu girin',
+  'this code is not right: check that the clocks of your phone and of the server agree, and take the newest code':
+    'bu kod doğru değil: telefonunuzun ve sunucunun saatlerinin aynı olduğuna bakın ve en yeni kodu girin',
+  'the second step is on already': 'ikinci adım zaten açık',
+  'this took too long: start again': 'bu çok uzun sürdü: yeniden başlayın',
   'run first-time setup first': 'önce ilk kurulumu yapın',
   'invalid password': 'parola yanlış',
   'current password is incorrect': 'şu anki parola yanlış',
@@ -999,6 +1004,9 @@ const tr: Catalog = {
   'Fable now runs as Fable': 'Fable artık Fable olarak çalışıyor',
   'Routes on Fable ran on Opus until now; they run on Fable from now on: {routes}.':
     "Fable'a yönlendirilenler şimdiye kadar Opus'ta çalışıyordu; bundan sonra Fable'da çalışacaklar: {routes}.",
+  'Emberline does not know the web server in front of it': 'Emberline, önündeki web sunucusunu tanımıyor',
+  'Every visitor who comes through it looks like the same computer ({address}), so five wrong passwords from anyone close the sign-in for all of them for 15 minutes. Set EMBERLINE_TRUST_PROXY to the address of that web server, and have it overwrite X-Forwarded-For.':
+    'Oradan gelen her ziyaretçi aynı bilgisayar ({address}) gibi görünüyor. Bu yüzden birinin beş yanlış parolası girişi herkese 15 dakika kapatır. EMBERLINE_TRUST_PROXY ayarına o web sunucusunun adresini yazın ve sunucunun X-Forwarded-For başlığının üzerine yazmasını sağlayın.',
   'Gemini CLI was removed': 'Gemini CLI kaldırıldı',
   'Emberline no longer runs Gemini CLI; Antigravity stays.{note} Gemini steps were dropped, not moved; Antigravity can be added to a route by hand in Settings. Old Gemini runs stay in the list, and any still open were ended; hand them off to another agent to carry on. Antigravity now needs its own Google sign-in; a Gemini API key no longer runs it. The Gemini API key stays for Aider.':
     "Emberline artık Gemini CLI çalıştırmıyor; Antigravity kalıyor.{note} Gemini adımları taşınmadı, kaldırıldı; Antigravity Ayarlar'dan bir yönlendirmeye elle eklenebilir. Eski Gemini çalıştırmaları listede kalır, açık olanlar sonlandırıldı; devam etmek için başka bir ajana devredin. Antigravity artık kendi Google oturumunu istiyor; Gemini API anahtarı onu çalıştırmıyor. Gemini API anahtarı Aider için kalıyor.",
@@ -1275,6 +1283,9 @@ const tr: Catalog = {
   'no preview is running and there is no demo build yet: run Build & Verify':
     "çalışan önizleme yok ve henüz demo derlemesi de yok: Derle ve doğrula'yı çalıştırın",
   'the preview failed': 'önizleme başarısız oldu',
+  "The project's build and test commands could not be checked: {message}":
+    'Projenin derleme ve test komutları denetlenemedi: {message}',
+  'The file could not be deleted: {message}': 'Dosya silinemedi: {message}',
   '.emberline/worktree.yml could not be checked: {message}':
     '.emberline/worktree.yml kontrol edilemedi: {message}',
   'the build gate is off': 'derleme kapısı kapalı',
@@ -2770,6 +2781,24 @@ const tr: Catalog = {
   'A backup is being made or restored. Try again in a moment.':
     'Şu anda bir yedek alınıyor ya da geri yükleniyor. Birazdan yeniden deneyin.',
   'Could not make the backup: {error}': 'Yedek alınamadı: {error}',
+  'The backup was not copied to its second place': 'Yedek ikinci yerine kopyalanamadı',
+  'The backup could not be copied to {folder}: {error}': 'Yedek {folder} klasörüne kopyalanamadı: {error}',
+  'There is no space left in the second place.': 'İkinci yerde boş alan kalmadı.',
+  'The backup could not be written to the server. Check that this login may write to the folder, and that there is space.':
+    'Yedek sunucuya yazılamadı. Bu kullanıcının klasöre yazabildiğini ve yer olduğunu kontrol edin.',
+  'This folder is in Emberline’s own data. Choose one on another disk.':
+    "Bu klasör Emberline'ın kendi verilerinin içinde. Başka bir diskte bir klasör seçin.",
+  'Emberline cannot see this folder. In Docker, add it to the core service as a volume first.':
+    "Emberline bu klasörü göremiyor. Docker'da önce core servisine volume olarak ekleyin.",
+  'Emberline cannot write to this folder: {error}': 'Emberline bu klasöre yazamıyor: {error}',
+  'This login may not write to that folder on the server.': 'Bu kullanıcı sunucudaki o klasöre yazamıyor.',
+  '{folder} is not connected now, so the backup was not copied there.':
+    '{folder} şu anda bağlı değil, bu yüzden yedek oraya kopyalanmadı.',
+  'The server has too little free space for this backup.': 'Sunucuda bu yedek için yeterli boş alan yok.',
+  'Send the backup file.': 'Yedek dosyasını gönderin.',
+  'Write the folder with its full path, such as /backups.': 'Klasörü tam yoluyla yazın, örneğin /backups.',
+  'Emberline’s backups are copied to this server. Choose another place in Settings, under Backups, first.':
+    "Emberline'ın yedekleri bu sunucuya kopyalanıyor. Önce Ayarlar'da, Yedekler altında başka bir yer seçin.",
   '{count} task is still running. Wait for it or stop it, then restore the backup.':
     '{count} görev hâlâ çalışıyor. Bitmesini bekleyin ya da durdurun, sonra yedeği geri yükleyin.',
   '{count} tasks are still running. Wait for them or stop them, then restore the backup.':
@@ -2857,14 +2886,15 @@ const tr: Catalog = {
   'the result of this run was not kept': 'bu çalıştırmanın sonucu tutulmadı',
 
   // Pull request feedback (forge/pr-feedback.ts)
-  'This feedback was sent already, or changed on GitHub. Look at it again.':
-    "Bu geri bildirim zaten gönderildi ya da GitHub'da değişti. Yeniden bakın.",
+  'This feedback was sent already, or changed since. Look at it again.':
+    'Bu geri bildirim zaten gönderildi ya da o zamandan beri değişti. Yeniden bakın.',
   'The pull request is not open any more.': 'Pull request artık açık değil.',
   'The feedback is too long to send.': 'Geri bildirim gönderilemeyecek kadar uzun.',
   'The agent is still at work. Push once it is finished.': 'Ajan hâlâ çalışıyor. Bitince push yapın.',
-  'This run has no pull request on GitHub.': "Bu çalıştırmanın GitHub'da pull request'i yok.",
-  'GitHub did not return the pull request: {why}': "GitHub pull request'i döndürmedi: {why}",
-  'GitHub did not return the pull request ({status})': "GitHub pull request'i döndürmedi ({status})",
+  'This run has no pull request whose feedback can be read.':
+    "Bu çalıştırmanın geri bildirimi okunabilecek bir pull request'i yok.",
+  '{server} did not return the pull request: {why}': "{server} pull request'i döndürmedi: {why}",
+  '{server} did not return the pull request ({why})': "{server} pull request'i döndürmedi ({why})",
   'Pull request #{number} needs you': 'Pull request #{number} sizi bekliyor',
   'The agent got {rounds} rounds of feedback in a row, and there is more. Emberline stopped sending it.':
     'Ajan art arda {rounds} tur geri bildirim aldı ve dahası var. Emberline göndermeyi durdurdu.',
@@ -2966,6 +2996,12 @@ const tr: Catalog = {
   'Emberline restarted before everything was sent.': 'Her şey gönderilmeden Emberline yeniden başladı.',
   'Wait until the deploy to this server is over.': 'Bu sunucudaki yayın bitene kadar bekleyin.',
   'This folder belongs to another project: {project}': 'Bu klasör başka bir projeye ait: {project}',
+  'A project has at most {count} places.': 'Bir projenin en çok {count} yeri olabilir.',
+  'Another place of this project has this name already.':
+    'Bu projenin başka bir yeri bu adı zaten kullanıyor.',
+  'Another place of this project uses this folder already.':
+    'Bu projenin başka bir yeri bu klasörü zaten kullanıyor.',
+  'It named a place that the project does not have.': 'Projede olmayan bir yer adı verdi.',
   'This project is being deployed already.': 'Bu proje zaten yayınlanıyor.',
   'Choose a server for this project first.': 'Önce bu proje için bir sunucu seçin.',
   'The place has changed since you looked. Look at it again.':
@@ -3324,6 +3360,12 @@ const tr: Catalog = {
     'Bu ay API anahtarıyla yapılan işler yaklaşık {cost} tuttu, sınırınız {limit}. Bu işler gelecek aya ya da siz sınırı yükseltene kadar bekler. Diğer her şey devam eder.',
   "This month's work on API keys cost about {cost} so far, and your limit is {limit}.":
     'Bu ay API anahtarıyla yapılan işler şimdiye kadar yaklaşık {cost} tuttu, sınırınız {limit}.',
+  "This month's work of {project} on API keys cost about {cost}, and your limit is {limit}. That work waits until next month, or until you raise the limit. Everything else goes on.":
+    'Bu ay {project} projesinde API anahtarıyla yapılan işler yaklaşık {cost} tuttu, sınırınız {limit}. Bu işler gelecek aya ya da siz sınırı yükseltene kadar bekler. Diğer her şey devam eder.',
+  "This month's work of {project} on API keys cost about {cost} so far, and your limit is {limit}.":
+    'Bu ay {project} projesinde API anahtarıyla yapılan işler şimdiye kadar yaklaşık {cost} tuttu, sınırınız {limit}.',
+  'The monthly cost limit of this project is reached, so nothing in it works on an API key now. Raise the limit in the project settings, under Usage, or continue with another agent.':
+    'Bu projenin aylık maliyet sınırına ulaşıldı, bu yüzden projede şu an API anahtarıyla hiçbir şey çalışmıyor. Sınırı proje ayarlarında, Kullanım altında yükseltin ya da başka bir ajanla devam edin.',
   'The monthly cost limit is reached, so nothing works on an API key now. Raise the limit in Settings, under Usage limits, or continue with another agent.':
     "Aylık maliyet sınırına ulaşıldı, bu yüzden şu an API anahtarıyla hiçbir şey çalışmıyor. Sınırı Ayarlar'da, Kullanım limitleri altında yükseltin ya da başka bir ajanla devam edin.",
 };

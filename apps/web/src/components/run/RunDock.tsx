@@ -1,4 +1,4 @@
-import type { Run } from '@emberline/protocol';
+import { PROJECT_COST_LIMIT, type Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useState } from 'react';
 import { Link } from 'wouter';
@@ -8,6 +8,7 @@ import { recoveryApplies } from '../../holdRecovery';
 import { asksYou, canResumeNow, canStartWork } from '../../homeGroups';
 import { liveKeys, useRuns } from '../../hooks/liveData';
 import { runPath } from '../../projectPaths';
+import { projectSettingsPath } from '../../projectSettingsSections';
 import { statusLine } from '../../runStatus';
 import { useNow } from '../../time';
 import { useRunRecovery } from '../HoldRecovery';
@@ -50,7 +51,14 @@ function WaitRow({ run }: { run: Run }) {
         </Link>
       )}
       {run.status.reason === 'cost_limit' && (
-        <Link href={settingsPath('quota')} className="btn btn-sm">
+        <Link
+          href={
+            run.status.detail === PROJECT_COST_LIMIT
+              ? projectSettingsPath(run.projectId, 'usage')
+              : settingsPath('quota')
+          }
+          className="btn btn-sm"
+        >
           {t('Change the limit')}
         </Link>
       )}
