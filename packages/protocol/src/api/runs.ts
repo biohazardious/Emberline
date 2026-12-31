@@ -436,6 +436,7 @@ export const GarbageCollectRunsResponse = z.object({
   /**
    * Finished runs whose worktree (and run row) were kept because removing it could lose work.
    * `archive_pending`: its build outputs could not be archived within the request's time budget.
+   * `archive_failed`: some of them could not be copied; it is tried for a day.
    * `teardown_running`: its worktree.yml teardown outlasted the request's time budget; the worktree
    * is pruned and the run removed in the background once it ends.
    * `prune_running`: a prune of its worktree was running; the prune removes the worktree, and the next
@@ -450,6 +451,7 @@ export const GarbageCollectRunsResponse = z.object({
           'unmerged_commits',
           'in_review',
           'archive_pending',
+          'archive_failed',
           'teardown_running',
           'prune_running',
           'prune_failed',

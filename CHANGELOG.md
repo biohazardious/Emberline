@@ -4,6 +4,12 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent that two devices continue at the same moment is started once. Two could start in the same folder.
+- A clean-up looks again, right before it removes a run or its folder, whether the run was continued meanwhile, and nothing can be continued while it is being removed.
+- The clean-up you start by hand keeps a run whose build outputs could not be saved, as the automatic one does, and says so.
+
 ## [0.25.0] - 2026-12-31
 
 ### Added

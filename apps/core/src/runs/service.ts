@@ -578,6 +578,8 @@ export const MANUAL_GC_ARCHIVE_BUDGET_MS = 60_000;
 
 /** 409 `session_closing`: a one-shot CLI is in its turn or exiting after it; a prompt respawns it once gone. */
 const SESSION_CLOSING = 'The agent is finishing its turn; try again in a moment.';
+/** 409 `already_continuing`: another request, such as one from a second device, came first. */
+const ALREADY_CONTINUING = 'The agent is being continued already.';
 /** 409 `agent_removed`: the run's agent is gone from Emberline; only a handoff carries its work on. */
 export const AGENT_REMOVED = 'Gemini CLI is no longer supported. Hand this run off to another agent.';
 const MAX_EVENTS_IN_DETAIL = 200;
@@ -848,6 +850,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   readonly points: RunPoints;
   /** Per run: typing a prompt into its session (and recording it) and closing the session never interleave. */
   private readonly sessionLock = new KeyedMutex();
+  /** Runs that are being continued: a second request must not start a second agent in the same folder. */
+  private readonly resuming = new Set<string>();
+  /** Finished runs a clean-up removes right now, with their folder: nothing continues them any more. */
+  private readonly clearing = new Set<string>();
   private readonly demoTokens: DemoTokens;
   /** Archived build outputs; passes run when a run ends a turn or fails, and before any worktree prune. */
   readonly outputs: BuildOutputArchive;
@@ -2086,6 +2092,42 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * gone. The run counts as `starting` until the agent's next hook arrives.
    */
   async resume(id: string, text: string = CONTINUE_PROMPT): Promise<Run> {
+    this.refuseWhileCleared(this.row(id));
+    if (this.resuming.has(id)) throw conflict(ALREADY_CONTINUING, 'already_continuing');
+    this.resuming.add(id);
+    try {
+      return await this.resumeOnce(id, text);
+    } finally {
+      this.resuming.delete(id);
+    }
+  }
+
+  /** A clean-up checked that nobody works in the run's folder, and removes both. */
+  private refuseWhileCleared(row: Pick<RunRow, 'id' | 'worktreePath'>): void {
+    if (this.clearing.has(row.id) || this.teardowns.removing(row.id, row.worktreePath))
+      throw conflict('the clean-up is removing this run; start a new run', 'run_removing');
+  }
+
+  /**
+   * `work` removes a finished run or its folder. Null, with nothing done, when the run was continued
+   * since the clean-up listed it; and once `work` has begun, it cannot be continued.
+   */
+  private async clearIfFinished<T>(id: string, work: () => Promise<T>): Promise<T | null> {
+    if (!this.stillFinished(id)) return null;
+    return this.whileClearing(id, work);
+  }
+
+  private async whileClearing<T>(id: string, work: () => Promise<T>): Promise<T> {
+    if (this.clearing.has(id)) return work();
+    this.clearing.add(id);
+    try {
+      return await work();
+    } finally {
+      this.clearing.delete(id);
+    }
+  }
+
+  private async resumeOnce(id: string, text: string): Promise<Run> {
     let row = this.row(id);
     if (row.cancelledAt) throw conflict('this run was stopped; start a new run');
     const cutOff = !row.ptydSessionId && waitsAfterCutOff(this.db, id);
@@ -2201,6 +2243,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const row = this.row(id);
     const blocked = handoffBlocker(row, continuesHeld());
     if (blocked) throw conflict(blocked);
+    this.refuseWhileCleared(row);
     // Gemini CLI is gone: a successor cannot run there (it would wait in the queue for ever), and a
     // step on it in the predecessor's chain is not carried over.
     refuseRemovedAgent(route);
@@ -2462,6 +2505,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       });
     }
     this.ptyd.assertCanStart(); // fail fast (503: unreachable or outdated) before the run is marked
+    // `row` was read before the handover text was put together: the run may have moved on since.
+    const now = this.row(row.id);
+    if (now.cancelledAt && !row.cancelledAt) throw conflict('this run was stopped; start a new run');
+    if (now.handedOffTo && !row.handedOffTo) throw conflict('this run was handed off; continue that one');
+    if (now.state === 'starting' && row.state !== 'starting')
+      throw conflict(ALREADY_CONTINUING, 'already_continuing');
+    this.refuseWhileCleared(now);
     const hookToken = randomBytes(32).toString('base64url');
     // Mark as starting first so concurrent ticks never launch the same run twice.
     const starting = this.record(row.id, {
@@ -5295,9 +5345,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * `composeDone`: the caller took the run's compose projects down already, or its teardown still
    * running does (teardownProjectWorktrees), so only the names in `failedDowns` are tried again.
    */
-  async remove(
+  async remove(id: string, options: RemoveRunOptions = {}): Promise<void> {
+    await this.whileClearing(id, () => this.removeNow(id, options));
+  }
+
+  private async removeNow(
     id: string,
-    { composeDone = false, failedDowns = new Set<string>(), automatic = false }: RemoveRunOptions = {},
+    { composeDone = false, failedDowns = new Set<string>(), automatic = false }: RemoveRunOptions,
   ): Promise<void> {
     const row = this.row(id);
     this.agentPreviewStarts.delete(id);
@@ -5453,8 +5507,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
 
     const removeRun = (id: string) =>
-      this.remove(id).then(
-        () => true,
+      this.clearIfFinished(id, () => this.remove(id)).then(
+        (done) => done !== null,
         (error: unknown) => {
           this.log?.warn({ runId: id, err: error }, 'the clean-up could not remove a run');
           return false;
@@ -5495,7 +5549,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                 ? await this.outputs.archiveBeforePrune(row.id, budgetLeft, { keepOnTimeout: true })
                 : 'timeout';
             if (archived === 'timeout') return 'archive_pending' as const;
+            if (archived === 'failed' && this.archiveMayStillWork(row.id)) return 'archive_failed' as const;
             if (!body.pruneWorktrees || worktreeSharedWith(this.db, row)) return 'remove' as const;
+            if (!this.stillFinished(row.id)) return 'continued' as const;
             if (this.needsTeardown(proj.id, worktreePath)) {
               // Wrapped: the lock is held until the job has started, not until it ends.
               const job = this.teardowns.teardownThenPrune(row, proj, async (r) => {
@@ -5505,13 +5561,23 @@ export class RunService extends EventEmitter<RunServiceEvents> {
               });
               return { job };
             }
-            removedWt = await this.pruneRunWorktree(proj.path, worktreePath).catch(() => false);
+            const pruned = await this.clearIfFinished(row.id, () =>
+              this.pruneRunWorktree(proj.path, worktreePath).catch(() => false),
+            );
+            if (pruned === null) return 'continued' as const;
+            removedWt = pruned;
             // The entry is what leads to the folder: it stays while the folder does.
             return existsSync(worktreePath) ? ('prune_failed' as const) : ('remove' as const);
           });
           // `null`: a prune of this worktree is archiving it or starting its teardown; the run is left for
           // the next clean-up, which finds the worktree pruned or tearing down.
-          if (step === null || step === 'archive_pending' || step === 'prune_failed') {
+          if (step === 'continued') continue;
+          if (
+            step === null ||
+            step === 'archive_pending' ||
+            step === 'archive_failed' ||
+            step === 'prune_failed'
+          ) {
             const reason = step ?? 'prune_running';
             if (!reportedPaths.has(worktreePath)) keptWorktrees.push({ runId: row.id, reason });
             reportedPaths.add(worktreePath);
@@ -5849,24 +5915,34 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           continue;
         }
         if (step.kind === 'waiting_timeout') {
-          // Nobody will answer this prompt: free the slot instead of holding it forever.
-          await this.saveLastScreen(row.id, sessionId);
-          await this.ptyd
-            .get()
-            .remove(sessionId)
-            .catch(() => undefined);
-          byId.delete(sessionId);
-          this.record(row.id, {
-            source: 'system',
-            type: 'waiting_input_timeout',
-            state: 'failed',
-            payload: {
-              message:
-                step.reason === 'stall_detected'
-                  ? `An unattended run stalled and nobody looked at it for ${minutesOf(WAITING_INPUT_TIMEOUT_MS)} minutes; it was stopped`
-                  : `An unattended run waited on a permission prompt for ${minutesOf(WAITING_INPUT_TIMEOUT_MS)} minutes and was stopped`,
-            },
-            patch: { endedAt: new Date(), ptydSessionId: null, autoRetryAt: null },
+          // Nobody will answer this prompt: free the slot instead of holding it forever. Under the session
+          // lock and looked at again, because an answer may have come in while this waited for it.
+          const reason = step.reason;
+          await this.sessionLock.run(row.id, async () => {
+            const waits = () => {
+              const now = unchanged(row);
+              return now?.state === 'waiting_input' && +now.stateChangedAt === +row.stateChangedAt;
+            };
+            if (!waits()) return;
+            await this.saveLastScreen(row.id, sessionId);
+            if (!waits()) return;
+            await this.ptyd
+              .get()
+              .remove(sessionId)
+              .catch(() => undefined);
+            byId.delete(sessionId);
+            this.record(row.id, {
+              source: 'system',
+              type: 'waiting_input_timeout',
+              state: 'failed',
+              payload: {
+                message:
+                  reason === 'stall_detected'
+                    ? `An unattended run stalled and nobody looked at it for ${minutesOf(WAITING_INPUT_TIMEOUT_MS)} minutes; it was stopped`
+                    : `An unattended run waited on a permission prompt for ${minutesOf(WAITING_INPUT_TIMEOUT_MS)} minutes and was stopped`,
+              },
+              patch: { endedAt: new Date(), ptydSessionId: null, autoRetryAt: null },
+            });
           });
           continue;
         }
@@ -5984,11 +6060,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                   keepOnTimeout: true,
                 });
                 if (archived === 'timeout') return false;
-                if (archived === 'failed') {
-                  const firstFailure = this.outputs.firstFailureAt(stale.id);
-                  if (firstFailure && Date.now() - firstFailure.getTime() < AUTO_GC_ARCHIVE_RETRY_MS)
-                    return false;
-                }
+                if (archived === 'failed' && this.archiveMayStillWork(stale.id)) return false;
+                // Archiving takes a while: it may have been continued, or handed to another run, since.
+                if (!this.stillFinished(stale.id) || worktreeSharedWith(this.db, stale)) return false;
                 if (this.needsTeardown(proj.id, worktreePath)) {
                   // Teardown commands (and compose downs) may take minutes: they run beside reconcile, and this worktree is
                   // pruned (and its run removed) only once they finished. The guard keeps a later
@@ -5998,9 +6072,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
                   );
                   return false;
                 }
-                await this.pruneRunWorktree(proj.path, worktreePath).catch((error: unknown) => {
-                  this.log?.warn({ runId: stale.id, err: error }, 'auto-GC could not remove a worktree');
-                });
+                await this.clearIfFinished(stale.id, () =>
+                  this.pruneRunWorktree(proj.path, worktreePath).catch((error: unknown) => {
+                    this.log?.warn({ runId: stale.id, err: error }, 'auto-GC could not remove a worktree');
+                  }),
+                );
                 // The run is what leads to the folder: both stay for the next pass.
                 return !existsSync(worktreePath);
               });
@@ -6008,7 +6084,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
               // next pass finds it pruned or tearing down.
               if (pruned !== true) continue;
             }
-            await this.remove(stale.id, { automatic: true }).catch(() => undefined);
+            await this.clearIfFinished(stale.id, () => this.remove(stale.id, { automatic: true })).catch(
+              () => undefined,
+            );
           }
         }
         if (runsLeft > 0) {
@@ -6025,6 +6103,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       this.reconcilePass = null;
       done();
     }
+  }
+
+  /** Whether nobody continued the run since a clean-up listed it as finished. */
+  private stillFinished(id: string): boolean {
+    const now = this.db.select({ endedAt: runs.endedAt }).from(runs).where(eq(runs.id, id)).get();
+    return Boolean(now?.endedAt) && !this.resuming.has(id);
+  }
+
+  /** A copy that keeps failing (a worktree reached through a link, unreadable files) holds a run for 24 h at most. */
+  private archiveMayStillWork(id: string): boolean {
+    const firstFailure = this.outputs.firstFailureAt(id);
+    return Boolean(firstFailure && Date.now() - firstFailure.getTime() < AUTO_GC_ARCHIVE_RETRY_MS);
   }
 
   /** Forgets the closed session of an ended run, while it is still that one. */

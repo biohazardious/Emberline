@@ -2134,6 +2134,33 @@ describe('runs', () => {
       expect(await screen(run)).not.toContain('too early');
     });
 
+    it('continues a finished run once when two devices ask at the same time', async () => {
+      const project = await createProject('Twice', true);
+      const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
+      const token = await tokenFor(run.id);
+      await hook(run.id, 'SessionStart', token, { session_id: 's-twice' });
+      await hook(run.id, 'UserPromptSubmit', token, { prompt: 'go' });
+      await hook(run.id, 'Stop', token);
+      await t.ptyd.get().write(run.terminalId ?? '', 'bye\r');
+      await expect
+        .poll(async () => {
+          await t.runs.reconcile();
+          return t.runs.getRun(run.id).endedAt;
+        })
+        .not.toBeNull();
+
+      const answers = await Promise.all([
+        api('POST', `/api/runs/${run.id}/resume`, { text: 'one' }),
+        api('POST', `/api/runs/${run.id}/resume`, { text: 'two' }),
+      ]);
+      expect(answers.map((a) => a.statusCode).sort()).toEqual([200, 409]);
+      expect(t.runs.get(run.id).events.filter((e) => e.type === 'respawning')).toHaveLength(1);
+      const { sessions } = await t.ptyd.get().list();
+      expect(sessions.filter((s) => s.meta.runId === run.id && s.status === 'running')).toHaveLength(1);
+      // One that comes a moment later finds the agent starting.
+      expect((await api('POST', `/api/runs/${run.id}/resume`, { text: 'three' })).statusCode).toBe(409);
+    });
+
     it('does not type CONTINUE into a working agent, but lets a user prompt through', async () => {
       const project = await createProject('Working resume', false);
       const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
@@ -2325,6 +2352,60 @@ describe('build output archive', () => {
     expect(t.runs.list().map((r) => r.id)).not.toContain(stale.id);
     expect(existsSync(stale.worktreePath)).toBe(false);
     await expectArchivedApk(project.id, stale.id, 2048);
+  });
+
+  it('manual GC keeps a run whose build outputs could not be saved, and says so', async () => {
+    const { project, stale, failureNote, kept } = await staleRunForAutoGc('Archive manual GC failed');
+    const spy = vi.spyOn(t.runs.outputs, 'archiveBeforePrune').mockImplementation(async (id) => {
+      if (id !== stale.id) return 'archived';
+      failureNote(new Date());
+      return 'failed';
+    });
+    try {
+      const res = await t.runs.garbageCollect({ projectId: project.id, keepRecent: 0, pruneWorktrees: true });
+      expect(res.keptWorktrees).toContainEqual({ runId: stale.id, reason: 'archive_failed' });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(kept()).toBe(true);
+  });
+
+  it.each(['auto', 'manual'] as const)(
+    '%s GC leaves a run that was continued while it archived',
+    async (how) => {
+      const { project, stale, autoGc, kept } = await staleRunForAutoGc(`Archive continued ${how}`);
+      const spy = vi.spyOn(t.runs.outputs, 'archiveBeforePrune').mockImplementation(async (id) => {
+        if (id === stale.id)
+          t.db.update(runs).set({ endedAt: null, state: 'starting' }).where(eq(runs.id, id)).run();
+        return 'archived';
+      });
+      try {
+        if (how === 'auto') await autoGc();
+        else await t.runs.garbageCollect({ projectId: project.id, keepRecent: 0, pruneWorktrees: true });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(kept()).toBe(true);
+    },
+  );
+
+  it('a run cannot be continued while a clean-up removes its folder', async () => {
+    const { project, stale } = await staleRunForAutoGc('Archive no resume');
+    let during: number | undefined;
+    const target = t.runs as unknown as { pruneRunWorktree: (...args: string[]) => Promise<boolean> };
+    const prune = target.pruneRunWorktree.bind(t.runs);
+    const spy = vi.spyOn(target, 'pruneRunWorktree').mockImplementation(async (...args) => {
+      if (args[1] === stale.worktreePath)
+        during = (await api('POST', `/api/runs/${stale.id}/resume`, { text: 'more' })).statusCode;
+      return prune(...args);
+    });
+    try {
+      await t.runs.garbageCollect({ projectId: project.id, keepRecent: 0, pruneWorktrees: true });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(during).toBe(409);
+    expect(t.runs.list().map((r) => r.id)).not.toContain(stale.id);
   });
 
   it('auto-GC prunes as before once archiving has failed for 24 h', async () => {

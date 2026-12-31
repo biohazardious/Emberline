@@ -2986,6 +2986,8 @@ const tr: Catalog = {
   'a ticket still in review': 'hâlâ incelemede olan bir görev',
   'build outputs not archived in time (run the clean-up again)':
     'zamanında arşivlenmeyen derleme çıktıları (temizliği yeniden çalıştırın)',
+  'build outputs that could not be saved first (tried again for a day)':
+    'önce kaydedilemeyen derleme çıktıları (bir gün boyunca yeniden denenir)',
   'a folder that could not be deleted (tried again at the next clean-up)':
     'silinemeyen bir klasör (bir sonraki temizlikte yeniden denenir)',
   'its worktree.yml teardown still running (pruned when it ends)':

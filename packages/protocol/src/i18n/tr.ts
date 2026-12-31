@@ -1572,6 +1572,10 @@ const tr: Catalog = {
   'run not found': 'çalıştırma bulunamadı',
   'the run has ended': 'çalıştırma sona erdi',
   'the agent session has ended; start a new run': 'ajan oturumu sona erdi; yeni bir çalıştırma başlatın',
+  'The agent is being continued already.': 'Ajan zaten devam ettiriliyor.',
+  'the clean-up is removing this run; start a new run':
+    'temizlik bu çalıştırmayı kaldırıyor; yeni bir çalıştırma başlatın',
+  'this run was handed off; continue that one': 'bu çalıştırma devredildi; devralanla devam edin',
   'the agent is still starting; send your prompt once it is ready':
     'ajan hâlâ başlıyor; hazır olunca isteminizi gönderin',
   'the agent is {state}; not interrupting it': 'ajan şu durumda: {state}; kesilmiyor',
