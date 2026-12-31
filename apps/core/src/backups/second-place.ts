@@ -3,11 +3,13 @@
  * folder on one of the person's servers. Emberline deletes there only what it put there itself.
  */
 import { createReadStream } from 'node:fs';
-import { chmod, copyFile, open, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, open, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { Transform, type Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { BackupPlace, BackupSecondPlace } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { takeBackupCommand, dropBackupCommand } from '../deploy/script.js';
+import { dropBackupCommand, giveBackupCommand, listCodeCommand, takeBackupCommand } from '../deploy/script.js';
 import { accessOf, serverRow, serverRows } from '../deploy/servers.js';
 import { ServerConnection, SshError } from '../deploy/ssh.js';
 import { isDiskFull } from '../disk.js';
@@ -45,6 +47,14 @@ export function keepsBackups(db: Db, serverId: string): boolean {
 }
 
 export const secondPlaceFails = (db: Db): boolean => Boolean(stored(db)?.lastError);
+
+const CODE_FILE = /^emberline-code-[^/'\\!\p{Cc}]+\.bundle$/u;
+/** A project's code in the second place, whichever Emberline put it there. */
+export interface StoredBundle {
+  name: string;
+  sizeBytes: number;
+  at: string | null;
+}
 
 const failure = (why: string) => new HttpError(409, 'backup_second_place', why);
 
@@ -301,6 +311,82 @@ export class SecondPlace {
       }
     }
     return { copied, failed };
+  }
+
+  /** The code copies that are there now, the newest first. */
+  async bundles(): Promise<StoredBundle[]> {
+    const now = stored(this.db);
+    if (!now) return [];
+    const found: StoredBundle[] = [];
+    if (now.place.kind === 'folder') {
+      const folder = now.place.path;
+      const names = await readdir(folder).catch(() => {
+        throw failure(`${folder} is not connected now.`);
+      });
+      for (const name of names.filter((n) => CODE_FILE.test(n))) {
+        const at = await stat(path.join(folder, name)).catch(() => null);
+        if (at?.isFile()) found.push({ name, sizeBytes: at.size, at: at.mtime.toISOString() });
+      }
+    } else {
+      const { folder } = now.place;
+      const { out } = await this.onServer(now.place, (c) => c.run(listCodeCommand(folder)));
+      const listed = /emberline:code\n([^]*)emberline:end/.exec(out)?.[1];
+      if (listed === undefined)
+        throw failure('The folder for the copies cannot be read on the server.');
+      for (const line of listed.split('\n')) {
+        const [, size, time, name] = /^\s*(\d+) (\d+) (.+)$/.exec(line) ?? [];
+        if (!name || !CODE_FILE.test(name)) continue;
+        const at = Number(time) > 0 ? new Date(Number(time) * 1000).toISOString() : null;
+        found.push({ name, sizeBytes: Number(size), at });
+      }
+    }
+    return found.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+  }
+
+  /** Writes a copy to `output`, whole or not at all. */
+  async read({ name, sizeBytes }: StoredBundle, output: Writable): Promise<void> {
+    const place = stored(this.db)?.place;
+    if (!place || !CODE_FILE.test(name)) throw failure('This copy is not in the second place any more.');
+    let bytes = 0;
+    const counted = new Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        bytes += chunk.length;
+        done(null, chunk);
+      },
+    });
+    const { signal } = this.stopping;
+    if (place.kind === 'folder')
+      await pipeline(createReadStream(path.join(place.path, name)), counted, output, { signal });
+    else
+      await Promise.all([
+        pipeline(counted, output, { signal }),
+        this.onServer(place, (c) =>
+          c.run(giveBackupCommand(place.folder, name), { output: counted, timeoutMs: SEND_SILENCE_MS }),
+        ).catch((error: Error) => {
+          counted.destroy(error);
+          throw error;
+        }),
+      ]);
+    if (bytes !== sizeBytes) throw failure('The copy did not arrive whole. Try again.');
+  }
+
+  private async onServer<T>(
+    place: Extract<BackupPlace, { kind: 'server' }>,
+    use: (connection: ServerConnection) => Promise<T>,
+  ): Promise<T> {
+    let connection: ServerConnection | null = null;
+    try {
+      connection = await ServerConnection.open(
+        accessOf(serverRow(this.db, place.serverId)),
+        this.stopping.signal,
+      );
+      return await use(connection);
+    } catch (error) {
+      if (error instanceof SshError) throw failure(error.message);
+      throw error;
+    } finally {
+      connection?.close();
+    }
   }
 
   /** The person may have chosen another place meanwhile, whose record is not touched. */

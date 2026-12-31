@@ -432,3 +432,38 @@ li > .upload-needed {
 .cost-now .quota-gauge-bar rect {
   rx: 0;
 }
+
+.code-copies {
+  display: grid;
+  gap: 8px;
+}
+
+.code-copies ul {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.code-copies li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.code-copies li > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.code-copies form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

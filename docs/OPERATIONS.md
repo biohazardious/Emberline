@@ -66,7 +66,7 @@ services:
 
 The folder must be writable for core's user. While the share is not connected, nothing is copied and the page says so.
 
-With **Copy the code too**, on for a place you choose now and off for one chosen before 0.26.0, each project's branches and tags go there as one file, `emberline-code-<project>-<id>.bundle`, renewed whenever one of them changed. Work that is not committed is not in it. To get a project back, clone the file and add the folder as a project, or push it to a Git server:
+With **Copy the code too**, on for a place you choose now and off for one chosen before 0.26.0, each project's branches and tags go there as one file, `emberline-code-<project>-<id>.bundle`, renewed whenever one of them changed. Work that is not committed is not in it. **Get code back** on the same page lists these files. **Bring back** puts the code into a project that lost its folder, for example after its backup was restored on a new server, and makes a new project where there is none any more. The file opens without Emberline too:
 
 ```bash
 git clone emberline-code-shop-1a2b3c4d.bundle shop

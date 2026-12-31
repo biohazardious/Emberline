@@ -38,6 +38,7 @@ import {
   pruneBackups,
 } from './files.js';
 import { assertRestorable, prepareRestore } from './restore.js';
+import { CodeBack } from './code-back.js';
 import { SecondPlace } from './second-place.js';
 
 const SCHEDULE_KEY = 'backups.schedule';
@@ -79,6 +80,8 @@ export class BackupService {
   private readonly links = new Map<string, { name: string; until: number }>();
   private readonly manualKeep: number;
   private readonly second: SecondPlace;
+  /** Projects' code from the second place. */
+  readonly code: CodeBack;
 
   constructor(
     private readonly db: Db,
@@ -87,6 +90,7 @@ export class BackupService {
   ) {
     this.manualKeep = options.manualKeep ?? DEFAULT_MANUAL_KEEP;
     this.second = new SecondPlace(db, options.dataDir, options.workspacesDir);
+    this.code = new CodeBack(db, this.second, options.workspacesDir);
   }
 
   start(now = new Date()): void {

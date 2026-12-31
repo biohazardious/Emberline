@@ -2628,6 +2628,22 @@ const tr: Catalog = {
     'Yerinde kaydedilir: hiçbir şey kopyalanmaz ya da taşınmaz.',
   'Git repository with a remote': 'Uzak deposu olan git deposu',
   'Local git repository': 'Yerel git deposu',
+  'Get code back': 'Kodu geri getir',
+  'From its copy in the second place, for a project that lost its folder or was deleted.':
+    'Klasörü kaybolan ya da silinen bir proje için, ikinci yerdeki kopyasından.',
+  'Show the copies': 'Kopyaları göster',
+  'Hide the copies': 'Kopyaları gizle',
+  'The project is here with its folder': 'Proje klasörüyle birlikte burada',
+  'No project here': 'Burada projesi yok',
+  'There is no code in the second place.': 'İkinci yerde kod yok.',
+  'Bring back': 'Geri getir',
+  'Bring back {project}': '{project} projesini geri getir',
+  'Bringing it back…': 'Geri getiriliyor…',
+  'Name of the new project': 'Yeni projenin adı',
+  'Make it a project': 'Proje yap',
+  '{project} could not be brought back: {error}': '{project} geri getirilemedi: {error}',
+  '<link>{project}</link> is back, with every branch and tag of the copy.':
+    '<link>{project}</link>, kopyadaki bütün dal ve etiketlerle geri geldi.',
   'No version history yet': 'Henüz sürüm geçmişi yok',
   'This folder has no version history (Git) yet. Emberline needs one, so that every change can be looked at and undone. Your files stay as they are.':
     "Bu klasörün henüz sürüm geçmişi (Git) yok. Emberline'ın buna ihtiyacı var; her değişiklik böyle incelenip geri alınabiliyor. Dosyalarınız olduğu gibi kalır.",
@@ -4622,8 +4638,8 @@ const tr: Catalog = {
   'files are made once the disk has room': 'dosyalar diskte yer açılınca oluşturulacak',
   'files made': 'dosyalar oluşturuldu',
   "The project's folder is gone": 'Projenin klasörü yok',
-  'This project has no Git address, so Emberline cannot get its files back. If you have a copy, put it at <code>{path}</code> on the server, and the project works again. Otherwise you can only remove the project.':
-    'Bu projenin Git adresi yok, bu yüzden Emberline dosyalarını geri getiremez. Bir kopyası varsa sunucuda <code>{path}</code> konumuna koyun, proje yeniden çalışır. Yoksa projeyi kaldırmaktan başka yol yok.',
+  'This project has no Git address, so Emberline cannot clone it again. When its code was copied to the second place, <link>get it back in Settings → Backups</link>. If you have a copy of your own, put it at <code>{path}</code> on the server, and the project works again.':
+    "Bu projenin Git adresi yok, bu yüzden Emberline onu yeniden klonlayamaz. Kodu ikinci yere kopyalandıysa <link>Ayarlar → Yedekler'den geri getirin</link>. Kendinizde bir kopya varsa onu sunucuda <code>{path}</code> konumuna koyun, proje yeniden çalışır.",
   'Emberline can clone it again from <code>{url}</code>.':
     'Emberline onu <code>{url}</code> adresinden yeniden klonlayabilir.',
   'What was pushed comes back. The tasks, their chats and the settings are still here.':

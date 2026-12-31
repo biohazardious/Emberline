@@ -7,6 +7,7 @@ import { Select } from '../../ui/Select';
 import { SettingRow } from '../../ui/SettingRow';
 import { SettingsGroup, SwitchRow } from '../fields';
 import { useAct } from '../notifications/useAct';
+import { CodeCopies } from './CodeCopies';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(dateLocale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -146,6 +147,7 @@ export function SecondPlaceGroup({
           onChange={(code) => void saveCode(code)}
         />
       )}
+      {place && <CodeCopies key={JSON.stringify(place)} />}
       {second.onlyHere.length > 0 && (
         <p className="muted small backup-only-here">
           {t(

@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -560,7 +561,7 @@ describe('a new install', () => {
 
 describe('the second place', () => {
   let place: string;
-  const copied = () => vi.waitFor(() => expect(service.get().second.copying).toBe(false));
+  const copied = () => vi.waitFor(() => expect(service.get().second.copying).toBe(false), 10_000);
   const names = () => readdirSync(place).sort();
   beforeEach(() => {
     place = mkdtempSync(path.join(tmpdir(), 'second-'));
@@ -674,6 +675,67 @@ describe('the second place', () => {
     );
   });
 
+  const bring = async (name: string, as?: string) => {
+    await service.code.start(name, as ? { name: as, slug: as.toLowerCase() } : null);
+    await vi.waitFor(async () => expect((await service.code.list()).working).toBeNull(), 10_000);
+    return (await service.code.list()).last;
+  };
+  /** A project with two branches, copied to the second place. */
+  const withCopy = async (repo = path.join(dir, 'shop')) => {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args], {
+        cwd: repo,
+        encoding: 'utf8',
+      }).trim();
+    mkdirSync(repo);
+    git('init', '-q', '-b', 'trunk');
+    writeFileSync(path.join(repo, 'a.txt'), 'one');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'one');
+    git('branch', 'work');
+    git('tag', 'v1');
+    addProject('shop', { path: repo, defaultBranch: 'trunk' });
+    return { repo, git };
+  };
+
+  it('gives a project that lost its folder its code back, and makes one of a deleted project’s', async () => {
+    const { repo, git } = await withCopy();
+    const head = git('rev-parse', 'HEAD');
+    await service.setSecondPlace({ place: { kind: 'folder', path: place } });
+    await copied();
+    const [copy] = (await service.code.list()).copies;
+    expect(copy).toMatchObject({ project: 'shop', state: 'here' });
+    await expect(service.code.start(copy!.name, null)).rejects.toThrow(/has its folder/);
+
+    rmSync(repo, { recursive: true });
+    expect((await service.code.list()).copies[0]!.state).toBe('missing');
+    expect(await bring(copy!.name)).toMatchObject({ project: 'shop', error: null });
+    expect(git('rev-parse', 'HEAD')).toBe(head);
+    expect(git('status', '--porcelain', '-b')).toBe('## trunk');
+    expect(git('for-each-ref', '--format=%(refname)').split('\n')).toEqual([
+      'refs/heads/trunk',
+      'refs/heads/work',
+      'refs/tags/v1',
+    ]);
+    expect(readdirSync(dir).filter((name) => name.startsWith('.code-back'))).toEqual([]);
+
+    live.db.delete(projects).run();
+    expect((await service.code.list()).copies[0]).toMatchObject({ project: 'shop', state: 'deleted' });
+    await expect(service.code.start(copy!.name, null)).rejects.toThrow(/a name/);
+    await expect(service.code.start(copy!.name, { name: 'Shop', slug: 'shop' })).rejects.toThrow(/already/);
+    expect(await bring(copy!.name, 'Again')).toMatchObject({ project: 'Again', error: null });
+    expect(live.db.select().from(projects).all()).toMatchObject([
+      { name: 'Again', path: path.join(dir, 'again'), defaultBranch: 'trunk' },
+    ]);
+    expect(readFileSync(path.join(dir, 'again', 'a.txt'), 'utf8')).toBe('one');
+
+    const file = path.join(place, copy!.name);
+    writeFileSync(file, readFileSync(file).subarray(0, -20));
+    expect((await bring(copy!.name, 'Broken'))!.error).toBeTruthy();
+    expect(existsSync(path.join(dir, 'broken'))).toBe(false);
+    expect(live.db.select().from(projects).all()).toHaveLength(1);
+  });
+
   it('chosen before code could go there gets none until that is switched on', async () => {
     setSetting(live.db, 'backups.second', {
       place: { kind: 'folder', path: place },
@@ -716,6 +778,17 @@ describe('the second place', () => {
       expect(readFileSync(path.join(there, backup!.name))).toEqual(
         readFileSync(path.join(dir, 'backups', backup!.name)),
       );
+      const { repo, git } = await withCopy();
+      writeFileSync(path.join(repo, 'big.bin'), randomBytes(3_000_000));
+      git('add', '-A');
+      git('commit', '-q', '-m', 'two');
+      await service.create();
+      await copied();
+      rmSync(repo, { recursive: true });
+      const [copy] = (await service.code.list()).copies;
+      expect(copy).toMatchObject({ project: 'shop', state: 'missing', at: expect.any(String) as string });
+      expect(await bring(copy!.name)).toMatchObject({ error: null });
+      expect(git('log', '--format=%s')).toBe('two\none');
       expect(() => deploys.removeServer(server.id)).toThrow(/backups are copied to this server/);
       await service.setSecondPlace({ place: null });
       deploys.removeServer(server.id);

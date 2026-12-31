@@ -123,6 +123,7 @@ import {
   writeProjectBlueprint,
 } from '../factory/service.js';
 import { foldersBeingCreated, writeBlankFolder } from '../factory/blank-project.js';
+import { addFolderProject } from '../factory/folder-project.js';
 import {
   importStatus,
   inspectImportFolder,
@@ -549,28 +550,13 @@ export function registerProjectRoutes(
     if (db.select().from(projects).where(eq(projects.slug, slug)).get()) {
       throw conflict(`a project with slug "${slug}" already exists`, PROJECT_CONFLICT.nameTaken);
     }
-    const row: ProjectRow = {
-      id: randomUUID(),
+    const row = addFolderProject(db, {
       name: body.name,
       slug,
-      repoUrl: null,
-      // Runs are merged into the branch the folder has checked out.
-      defaultBranch: branch ?? body.defaultBranch ?? 'main',
       path: projectPath,
+      branch: branch ?? body.defaultBranch ?? 'main',
       appType: body.appType,
       description: (body.vision ?? body.description).trim(),
-      techStack: null,
-      createdAt: new Date(),
-      sshKeyChoice: 'shared',
-      archivedAt: null,
-    };
-    db.transaction((tx) => {
-      tx.insert(projects).values(row).run();
-      tellChanged('projects');
-      // The folder is the user's own repository: removing the project keeps it (see the delete route).
-      tx.insert(projectSettings)
-        .values({ projectId: row.id, settings: { importSource: 'folder' } })
-        .run();
     });
     const project: Project = { ...projectResponse(row), importSource: 'folder' };
     saveActiveProjectId(project.id);

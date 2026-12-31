@@ -2800,6 +2800,23 @@ const tr: Catalog = {
     "Emberline bu klasörü göremiyor. Docker'da önce core servisine volume olarak ekleyin.",
   'Emberline cannot write to this folder: {error}': 'Emberline bu klasöre yazamıyor: {error}',
   'This login may not write to that folder on the server.': 'Bu kullanıcı sunucudaki o klasöre yazamıyor.',
+  '{folder} is not connected now.': '{folder} şu anda bağlı değil.',
+  'The folder for the copies cannot be read on the server.': 'Sunucudaki kopya klasörü okunamıyor.',
+  'This copy is not in the second place any more.': 'Bu kopya artık ikinci yerde değil.',
+  'The copy did not arrive whole. Try again.': 'Kopya eksiksiz ulaşmadı. Yeniden deneyin.',
+  'The copy holds no branch.': 'Kopyada hiç dal yok.',
+  'Another copy is being brought back. Wait until it is done.':
+    'Başka bir kopya geri getiriliyor. Bitmesini bekleyin.',
+  'This project has its folder. Its copy is not needed.': 'Bu projenin klasörü yerinde. Kopyasına gerek yok.',
+  'Give the new project a name.': 'Yeni projeye bir ad verin.',
+  'Another project has this name.': 'Bu adda başka bir proje var.',
+  'There is a folder {name} already.': '{name} adında bir klasör zaten var.',
+  'Another project took this name meanwhile. The code is in the folder {slug}.':
+    'Bu adı bu arada başka bir proje aldı. Kod {slug} klasöründe.',
+  'The server has too little free space for it.': 'Sunucuda bunun için yeterli boş yer yok.',
+  'This folder has a version history already.': 'Bu klasörün zaten bir sürüm geçmişi var.',
+  'The files in this folder have changed since. Look at the list again.':
+    'Bu klasördeki dosyalar bu arada değişti. Listeye yeniden bakın.',
   '{folder} is not connected now, so the backup was not copied there.':
     '{folder} şu anda bağlı değil, bu yüzden yedek oraya kopyalanmadı.',
   'The server has too little free space for this backup.': 'Sunucuda bu yedek için yeterli boş alan yok.',

@@ -1,9 +1,16 @@
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
-import type { BackupDownloadResponse, BackupsResponse, RestoreBackupResponse } from '@emberline/protocol';
+import {
+  type BackupDownloadResponse,
+  type BackupsResponse,
+  BringCodeBackBody,
+  type CodeCopies,
+  type RestoreBackupResponse,
+} from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { BackupService } from '../backups/service.js';
 import { badRequest } from '../errors.js';
+import { slugify } from './projects.js';
 
 type Named = { Params: { name: string } };
 
@@ -19,6 +26,16 @@ export function registerBackupRoutes(app: FastifyInstance, backups: BackupServic
   app.put('/api/backups/second-place', async (request): Promise<BackupsResponse> =>
     backups.setSecondPlace(request.body),
   );
+
+  app.get('/api/backups/code', async (): Promise<CodeCopies> => backups.code.list());
+
+  app.post('/api/backups/code/bring-back', async (request): Promise<CodeCopies> => {
+    const { name, projectName } = BringCodeBackBody.parse(request.body);
+    const slug = projectName && slugify(projectName);
+    if (slug === '') throw badRequest('name must contain at least one letter or digit');
+    await backups.code.start(name, projectName && slug ? { name: projectName, slug } : null);
+    return backups.code.list();
+  });
 
   // In a scope of its own: only here a body is taken as it comes, whatever its size.
   void app.register(async (scope) => {

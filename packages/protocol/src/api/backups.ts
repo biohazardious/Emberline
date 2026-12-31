@@ -79,6 +79,36 @@ export const BackupSecondPlace = z.object({
 });
 export type BackupSecondPlace = z.infer<typeof BackupSecondPlace>;
 
+/** The code and Git history of a project in the second place. */
+export const CodeCopy = z.object({
+  /** Its file there. */
+  name: z.string(),
+  sizeBytes: z.number(),
+  at: z.string().nullable(),
+  /** The project's name, or what the file says of a deleted one. */
+  project: z.string(),
+  /** `missing`: the project has lost its folder here. `deleted`: there is no such project any more. */
+  state: z.enum(['here', 'missing', 'deleted']),
+});
+export type CodeCopy = z.infer<typeof CodeCopy>;
+
+export const CodeCopies = z.object({
+  copies: z.array(CodeCopy),
+  /** The file that is being brought back now. */
+  working: z.string().nullable(),
+  /** How the latest one ended since core started. */
+  last: z
+    .object({ projectId: z.string().nullable(), project: z.string(), error: z.string().nullable() })
+    .nullable(),
+});
+export type CodeCopies = z.infer<typeof CodeCopies>;
+
+export const BringCodeBackBody = z.object({
+  name: z.string().max(300),
+  /** What the project is called, where a new one is made. */
+  projectName: z.string().trim().min(1).max(100).optional(),
+});
+
 export const BackupsResponse = z.object({
   /** Newest first. */
   backups: z.array(Backup),

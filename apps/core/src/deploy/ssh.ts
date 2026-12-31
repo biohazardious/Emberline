@@ -3,7 +3,7 @@
  * runner nor an agent ever sees it, the address or the login. Before anything is sent the server
  * must show the key the person trusted.
  */
-import type { Readable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Client, type ClientChannel, type ServerHostKeyAlgorithm } from 'ssh2';
 import type { DeployHostKey } from '@emberline/protocol';
@@ -130,10 +130,14 @@ export class ServerConnection {
     this.conn.end();
   }
 
-  /** Runs one command with this input and reads what it prints. */
+  /** Runs one command with this input and reads what it prints, or hands that to `output` as it comes. */
   async run(
     command: string,
-    { input, timeoutMs = 60_000 }: { input?: string | Readable; timeoutMs?: number } = {},
+    {
+      input,
+      output,
+      timeoutMs = 60_000,
+    }: { input?: string | Readable; output?: Writable; timeoutMs?: number } = {},
   ): Promise<{ code: number | null; out: string }> {
     const dropped = () => new SshError('unreachable', `The connection to ${this.where} broke off.`);
     if (this.closed) throw dropped();
@@ -163,8 +167,15 @@ export class ServerConnection {
       channel.on('error', () => undefined);
       channel.on('data', (data: Buffer) => {
         touch();
-        if (out.length < OUTPUT_BYTES) out = Buffer.concat([out, data]);
+        if (!output && out.length < OUTPUT_BYTES) out = Buffer.concat([out, data]);
       });
+      let lost: unknown = null;
+      const written = output
+        ? pipeline(channel, output, { end: true }).catch((error: unknown) => {
+            lost = error;
+            channel.destroy();
+          })
+        : null;
       // Read, so that the server never waits for it.
       channel.stderr.on('data', touch);
       const done = new Promise<void>((resolve) => channel.once('close', () => resolve()));
@@ -175,6 +186,8 @@ export class ServerConnection {
         void pipeline(input, channel).catch((error: unknown) => (unsent = error));
       } else channel.end(input ?? '');
       await done;
+      await written;
+      if (lost) throw lost as Error;
       if (unsent && !code) throw unsent as Error;
       return { code, out: out.toString('utf8') };
     };

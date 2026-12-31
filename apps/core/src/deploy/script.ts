@@ -76,6 +76,30 @@ exit 1`,
     String(bytes),
   );
 
+/** The code copies in the folder: size, time and name of each. */
+export const listCodeCommand = (folder: string): string =>
+  command(
+    `${PLACE}
+cd "$d" || exit 1
+echo emberline:code
+for f in emberline-code-*.bundle; do
+  [ -f "$f" ] || continue
+  t=$(date -r "$f" +%s 2>/dev/null) || t=0
+  echo $(wc -c < "$f") $t "$f"
+done
+echo emberline:end`,
+    folder,
+  );
+
+/** Prints a stored file. */
+export const giveBackupCommand = (folder: string, name: string): string =>
+  command(
+    `${PLACE}
+exec cat "$d/$2"`,
+    folder,
+    name,
+  );
+
 export const dropBackupCommand = (folder: string, name: string): string =>
   command(
     `${PLACE}

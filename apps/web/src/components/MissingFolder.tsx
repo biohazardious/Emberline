@@ -61,8 +61,8 @@ export function MissingFolder({ project }: { project: Project }) {
       {!project.repoUrl ? (
         <p className="small">
           {tx(
-            'This project has no Git address, so Emberline cannot get its files back. If you have a copy, put it at <code>{path}</code> on the server, and the project works again. Otherwise you can only remove the project.',
-            { path: project.path, code: <code /> },
+            'This project has no Git address, so Emberline cannot clone it again. When its code was copied to the second place, <link>get it back in Settings → Backups</link>. If you have a copy of your own, put it at <code>{path}</code> on the server, and the project works again.',
+            { path: project.path, code: <code />, link: <Link href="/settings?tab=backups" /> },
           )}
         </p>
       ) : cloning ? (

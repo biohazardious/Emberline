@@ -31,7 +31,7 @@ it('shows what goes in and what does not, and saves exactly that', async () => {
     apiRoutes({ [`GET ${url}`]: () => view, [`POST ${url}`]: (body?: unknown) => sent.push(body) }),
   );
   const onSaved = vi.fn();
-  const page = await renderDom(createElement(FirstVersion, { folder: 'my notes', onSaved }));
+  const { container: page } = await renderDom(createElement(FirstVersion, { folder: 'my notes', onSaved }));
   await waitFor(() => expect(page.textContent).toContain('700 files go in'));
   expect(page.textContent).toContain('1 stays out');
   expect(page.textContent).toContain('looks like a key or a password');
