@@ -4,6 +4,42 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Code back from the second place**: under **Settings → Backups**, a project that lost its folder gets its code and Git history back from its copy, and one that was deleted comes back as a new project.
+- The secrets key of the backups can be downloaded there too, after your password and, where it is on, the second step.
+- **Version history for a folder without one**: adding a folder as a project can save its first version. You see before which files go in, and which stay out because they are for keys and passwords.
+- Failed checks and review comments on pull requests of Azure DevOps reach the agent, as those of the other Git servers do.
+- A notification when a new version of Emberline is out, once for each version. It can be switched off.
+- A deploy names the files that will be missing on the server because Git holds only a reference to them, as with Git LFS and submodules.
+- The regular analysis has its own choice of topics.
+- The live browser takes typing, pasting and scrolling on the page itself, and says when its picture stands still.
+- Files go with any message to an agent, also without a word. Files dropped on a folder under **Code** go into that folder.
+- An idea shows the full instructions an agent would get, before you start it.
+
+### Changed
+
+- How a deploy ended is told wherever it was started, not only from the assistant.
+- Each chat with the assistant keeps its own unsent text and files.
+- The live browser's picture is sent only when it changed, and is much smaller.
+- The skill for strict TypeScript goes only to projects that use TypeScript.
+- The ready-made MCP server for PostgreSQL is no longer offered. Whoever turned it on keeps it.
+
+### Fixed
+
+- An analysis by Gemini reads the project and answers. When another agent has to stand in for the one you chose, the report says who and why.
+- A container preview starts exactly the configuration that was checked, and a compose file that has Docker Compose start a program outside a container is refused.
+- The Git commands Emberline runs itself start no programs that a repository names.
+- What waits for a merged pull request starts only once the merged work is in the project here, and you are told when it cannot be pulled.
+- Copies to the second place of the backups go on after an unexpected error.
+- A clean-up keeps a run's folder when there was no room to save its build outputs, and while another agent takes the run over.
+- A task that was postponed, moved or deleted while the one before it started is not started any more, and one with a start time keeps it while its project is archived.
+- **Start now** on an idea starts that idea alone.
+- An agent's question is answered by itself only in work the factory started.
+- An open file is read again when the agent goes on, so it no longer shows old changes.
+- Lists, chats and files that could not be loaded say so and can be tried again.
+- What you typed and attached is saved before a task moves to Done or starts an agent.
+
 ## [0.26.0] - 2026-12-31
 
 ### Added
