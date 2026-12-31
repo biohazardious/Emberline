@@ -2035,11 +2035,11 @@ const tr: Catalog = {
   'You:': 'Siz:',
   'Address, branch, pushing, pull requests': 'Adres, dal, gönderme, çekme istekleri',
   'What must pass before a merge': 'Birleştirmeden önce geçmesi gerekenler',
-  'Summary, who works, token limit, local models': 'Özet, kim çalışır, token sınırı, yerel modeller',
+  'Summary, who works, local models': 'Özet, kim çalışır, yerel modeller',
   'Preview and test accounts': 'Önizleme ve test hesapları',
   'How the app starts, and its logins': 'Uygulamanın nasıl başladığı ve girişleri',
   'Tasks that start by themselves': 'Kendi kendine başlayan görevler',
-  'Tasks, tokens, cost and its limit': "Görevler, token'lar, maliyet ve sınırı",
+  'Tasks, tokens, cost and the limits': "Görevler, token'lar, maliyet ve sınırlar",
   'Cost of this project this month': 'Bu projenin bu ayki maliyeti',
   'A cost limit is reached. Work on API keys in this project waits until {day}, or until you raise the limit.':
     'Bir maliyet sınırına ulaşıldı. Bu projede API anahtarıyla yapılan işler {day} tarihine kadar ya da siz sınırı yükseltene kadar bekler.',

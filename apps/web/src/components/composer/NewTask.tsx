@@ -5,6 +5,7 @@ import {
   type Project,
   type Run,
   type TaskTemplate,
+  uniqueLabels,
   type TestAccountChoice,
   type Ticket,
 } from '@emberline/protocol';
@@ -324,7 +325,19 @@ export function NewTask({
                       : template.promptTemplate;
                     const { persona, permissionMode } = template;
                     setTextState(next);
-                    setChoices((c) => ({ ...c, persona, permissionMode }));
+                    setChoices((c) => ({
+                      ...c,
+                      persona,
+                      permissionMode,
+                      // One of the person's own brings all it was saved with.
+                      ...(template.own
+                        ? {
+                            agent: template.agent,
+                            model: template.model ?? 'auto',
+                            labels: uniqueLabels([...c.labels, ...(template.labels ?? [])]),
+                          }
+                        : {}),
+                    }));
                     if (drafted) saveTaskDraft(place, { text: next, permissionMode });
                   },
                 })),
@@ -345,6 +358,8 @@ export function NewTask({
               promptTemplate: text,
               persona: choices.persona,
               permissionMode: choices.permissionMode,
+              ...(choices.agent ? { agent: choices.agent, model: choices.model } : {}),
+              labels: choices.labels,
             }}
             onChanged={templates.setData}
             onClose={() => setManaging(false)}

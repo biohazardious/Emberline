@@ -471,27 +471,3 @@ export type ActiveProjectPreference = z.infer<typeof ActiveProjectPreference>;
  */
 export const PermissionMode = z.enum(['default', 'acceptEdits', 'auto', 'plan', 'bypassPermissions']);
 export type PermissionMode = z.infer<typeof PermissionMode>;
-
-export const TaskTemplate = z.object({
-  id: z.string(),
-  label: z.string(),
-  category: z.string(),
-  persona: AgentPersona,
-  permissionMode: PermissionMode,
-  titlePlaceholder: z.string(),
-  promptTemplate: z.string(),
-  /** Saved by a person, who can change and delete it. */
-  own: z.boolean().optional(),
-});
-export type TaskTemplate = z.infer<typeof TaskTemplate>;
-
-/** A person's own template: what New task holds, under a name. */
-export const SaveTaskTemplateBody = z.object({
-  label: z.string().trim().min(1).max(80),
-  promptTemplate: z.string().trim().min(1).max(40_000),
-  persona: AgentPersona,
-  permissionMode: PermissionMode,
-});
-export type SaveTaskTemplateBody = z.infer<typeof SaveTaskTemplateBody>;
-
-export const MAX_OWN_TEMPLATES = 100;

@@ -102,7 +102,6 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
     <>
       <ProjectSummarySection project={project} />
       <ProjectAgentsSection project={project} />
-      <TokenLimitSection project={project} />
       <LocalOnlySection project={project} />
       <MuteSection project={project} />
     </>
@@ -118,6 +117,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
   usage: (project) => (
     <>
       <BudgetPanel project={project} />
+      <TokenLimitSection project={project} />
       <ProjectCostSection project={project} />
     </>
   ),

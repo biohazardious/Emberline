@@ -2055,7 +2055,6 @@ const tr: Catalog = {
     'ptyd, {timeoutMs} ms içinde {method} isteğine yanıt vermedi',
   'ptyd connection closed': 'ptyd bağlantısı kapandı',
   'Context7 Live Library Docs': 'Context7 canlı kütüphane belgeleri',
-  'MCP Workspace & Reference Inspector': 'MCP çalışma alanı ve başvuru inceleyicisi',
   'PostgreSQL Schema & Query Inspector': 'PostgreSQL şema ve sorgu inceleyicisi',
   'GitHub Repository & PR MCP': "GitHub depo ve PR MCP'si",
   'High-Craft UI & Design Systems Skill': 'Özenli UI ve tasarım sistemleri becerisi',

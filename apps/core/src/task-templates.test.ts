@@ -27,6 +27,11 @@ it("saves, changes and deletes a person's own templates, before the ready-made o
   expect(first).toMatchObject({ ...BODY, own: true });
   expect(second!.own).toBeUndefined();
 
+  const chosen = { ...BODY, label: 'Zzz', agent: 'codex', model: 'terra', labels: ['release'] };
+  const withAgent = (await call('POST', '', chosen)).json<TaskTemplate[]>().filter((x) => x.own);
+  expect(withAgent[1]).toMatchObject(chosen);
+  await call('DELETE', withAgent[1]!.id);
+
   expect((await call('POST', '', { ...BODY, label: 'release' })).json()).toMatchObject({
     error: 'template_exists',
   });

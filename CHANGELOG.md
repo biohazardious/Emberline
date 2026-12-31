@@ -8,7 +8,13 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - MCP servers and skills now reach Codex, Copilot, Antigravity and OpenCode too, not only Claude. Aider cannot use MCP servers, and a run that only plans gets them with Claude alone. The settings page says so.
 - An MCP server at an address (`sse` or `http`) takes headers, for example a key. They are stored encrypted and never shown again. Its variables, which did nothing, are no longer asked for.
+- Your own task templates also keep the agent, the model and the labels.
 - Skills can be limited to projects, as MCP servers already could.
+
+### Changed
+
+- The token limit per task moved from **Agents** to **Usage** in a project's settings, beside the cost limit.
+- The file inspector is no longer among the ready-made MCP servers: every agent reads files itself. Whoever turned it on keeps it.
 
 ### Fixed
 

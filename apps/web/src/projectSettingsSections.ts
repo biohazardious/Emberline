@@ -7,14 +7,14 @@ import { TEST_ACCOUNTS_VIEW } from './testAccounts';
 export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'repository', label: t('Repository'), hint: t('Address, branch, pushing, pull requests') },
   { id: 'checks', label: t('Checks'), hint: t('What must pass before a merge') },
-  { id: 'agents', label: t('Agents'), hint: t('Summary, who works, token limit, local models') },
+  { id: 'agents', label: t('Agents'), hint: t('Summary, who works, local models') },
   {
     id: 'preview',
     label: t('Preview and test accounts'),
     hint: t('How the app starts, and its logins'),
   },
   { id: 'schedules', label: t('Schedules'), hint: t('Tasks that start by themselves') },
-  { id: 'usage', label: t('Usage'), hint: t('Tasks, tokens, cost and its limit') },
+  { id: 'usage', label: t('Usage'), hint: t('Tasks, tokens, cost and the limits') },
   { id: 'remove', label: t('Archive or remove'), hint: t('Put it away, or delete it') },
 ] as const;
 export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_SECTIONS)[number]['id'];

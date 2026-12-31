@@ -7,7 +7,7 @@ import { SettingRow } from '../ui/SettingRow';
 const TEMPLATES = '/api/factory/templates';
 const NAME_MAX = 80;
 
-type Current = Pick<SaveTaskTemplateBody, 'promptTemplate' | 'persona' | 'permissionMode'>;
+type Current = Omit<SaveTaskTemplateBody, 'label'>;
 
 /** Saves what New task holds as a template of the person's own, and renames, renews and deletes those. */
 export function OwnTemplates({
@@ -50,11 +50,12 @@ export function OwnTemplates({
       return;
     if (await send(same ? 'PUT' : 'POST', same ? `${TEMPLATES}/${same.id}` : TEMPLATES, body)) onClose();
   };
-  const rename = async ({ id, promptTemplate, persona, permissionMode }: TaskTemplate) => {
+  const rename = async (template: TaskTemplate) => {
+    const { id, promptTemplate, persona, permissionMode, agent, model, labels } = template;
     const name = renaming?.label.trim();
     if (!name || busy) return;
-    if (await send('PUT', `${TEMPLATES}/${id}`, { label: name, promptTemplate, persona, permissionMode }))
-      setRenaming(undefined);
+    const body = { label: name, promptTemplate, persona, permissionMode, agent, model, labels };
+    if (await send('PUT', `${TEMPLATES}/${id}`, body)) setRenaming(undefined);
   };
   const remove = (template: TaskTemplate) => {
     if (!window.confirm(t('Delete the template "{name}"?', { name: template.label }))) return;

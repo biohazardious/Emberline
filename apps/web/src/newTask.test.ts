@@ -273,7 +273,8 @@ describe('New task', () => {
 
   it("saves the task as a template of the person's own, and deletes one", async () => {
     const own = { id: 'own-1', label: 'Mine', category: '', titlePlaceholder: '', own: true };
-    const template = { ...own, persona: 'qa', permissionMode: 'auto', promptTemplate: 'My text' };
+    const kept = { agent: 'codex', model: 'auto', labels: ['release'] };
+    const template = { ...own, ...kept, persona: 'qa', permissionMode: 'auto', promptTemplate: 'My text' };
     const routes = vi.mocked(api).getMockImplementation()!;
     vi.mocked(api).mockImplementation(((url: string, method?: string, body?: unknown) => {
       if (!url.startsWith('/api/factory/templates') || !method || method === 'GET')
@@ -304,6 +305,11 @@ describe('New task', () => {
         },
       },
     ]);
+    // It brings the agent and the labels it was saved with.
+    await menu('Mine');
+    await click(getButton('Save for later'));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({ to: 'p1', body: { persona: 'qa', agent: 'codex', labels: ['release'] } });
     await menu('My templates');
     await click(document.querySelector('[aria-label="Delete Mine"]')!);
     await waitFor(() => expect(document.querySelector('[aria-label="Delete Mine"]')).toBeNull());

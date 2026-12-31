@@ -18,7 +18,7 @@ type OwnTemplate = SaveTaskTemplateBody & { id: string };
 export function registerTaskTemplateRoutes(app: FastifyInstance, db: Db): void {
   const load = () => getSetting<OwnTemplate[]>(db, TEMPLATES_KEY) ?? [];
   const all = (own = load()): TaskTemplate[] => [
-    ...own.map(({ id, label, promptTemplate, persona, permissionMode }) => ({
+    ...own.map(({ id, label, promptTemplate, persona, permissionMode, agent, model, labels }) => ({
       id,
       label,
       category: '',
@@ -27,6 +27,9 @@ export function registerTaskTemplateRoutes(app: FastifyInstance, db: Db): void {
       permissionMode,
       titlePlaceholder: '',
       promptTemplate,
+      agent,
+      model,
+      labels,
       own: true,
     })),
     ...TASK_TEMPLATES,
