@@ -8,6 +8,7 @@ import { appPageUrl, type BrowserUrlResponse, type RunPreviewStatus } from '@emb
 import { eq } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
 import type { Db } from '../db/index.js';
+import { appPort } from '../previews/password.js';
 import { projects } from '../db/schema.js';
 import { DemoTokens } from '../demo-token.js';
 import { engineHostName } from '../docker/compose.js';
@@ -19,7 +20,7 @@ import type { MainPreviews } from './main-preview.js';
 /** The app runs, but a browser that opens it shows an error. */
 const NO_ROOT_PAGE = 'the app runs, but nothing answers at its root address: open one of its endpoints';
 
-/** Where the runner reaches a running preview: a compose one on the engine's name, a command one on its own localhost. */
+/** Where the runner reaches a running preview by the port its app listens on (`appPort`): a compose one on the engine's name, a command one on its own localhost. */
 export function runnerPreviewUrl(
   kind: 'compose' | 'command',
   port: number,
@@ -42,14 +43,17 @@ export interface BrowserUrlDeps {
 
 /** The runner-side URL of the target's preview while it runs; null when none does. */
 export async function runningPreviewUrl(
-  deps: Pick<BrowserUrlDeps, 'config' | 'runPreviewStatus' | 'mainPreviews'>,
+  deps: Pick<BrowserUrlDeps, 'db' | 'config' | 'runPreviewStatus' | 'mainPreviews'>,
   projectId: string,
   target: string,
 ): Promise<string | null> {
   const preview =
     target === 'main' ? await deps.mainPreviews.status(projectId) : await deps.runPreviewStatus(target);
   return preview.status === 'running' && preview.port
-    ? appPageUrl(runnerPreviewUrl(preview.kind, preview.port, deps.config.dockerHost), preview.pages?.path)
+    ? appPageUrl(
+        runnerPreviewUrl(preview.kind, appPort(deps.db, preview.port), deps.config.dockerHost),
+        preview.pages?.path,
+      )
     : null;
 }
 
@@ -74,7 +78,7 @@ export async function resolveBrowserUrl(
     target === 'main' ? await deps.mainPreviews.status(project.id) : await deps.runPreviewStatus(target);
 
   if (preview.status === 'running' && preview.port) {
-    const root = runnerPreviewUrl(preview.kind, preview.port, deps.config.dockerHost);
+    const root = runnerPreviewUrl(preview.kind, appPort(deps.db, preview.port), deps.config.dockerHost);
     const { pages } = preview;
     return {
       url: appPageUrl(root, pages?.path),

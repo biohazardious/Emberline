@@ -39,7 +39,10 @@ export interface MainCommandTarget {
   app: AppStart | null;
   /** A person opens it by its address: one that answers only inside the runner is no use to them. */
   open: boolean;
+  /** That of its address. */
   port: number;
+  /** The one it has to listen on. */
+  appPort: number;
   /** The Docker engine's variables for the setup commands, as in a run's worktree. */
   setupEnv: Record<string, string>;
   /** The addresses of the projects it uses. */
@@ -155,7 +158,7 @@ export async function runMainCommand(
   timing: ComposePreviewTiming,
   control: { execId: string; cancelled: () => boolean; started: (terminalId: string) => void },
 ): Promise<ComposePreviewOutcome> {
-  const { command, port, project } = target;
+  const { command, port, appPort, project } = target;
   let dir: string;
   try {
     dir = await checkout(target);
@@ -176,7 +179,7 @@ export async function runMainCommand(
     file: 'sh',
     args: ['-c', command],
     cwd: dir,
-    env: { ...target.urls, PORT: String(port), HOST: '0.0.0.0' },
+    env: { ...target.urls, PORT: String(appPort), HOST: '0.0.0.0' },
     meta: {
       kind: 'shell',
       projectId: project.id,
@@ -198,8 +201,8 @@ export async function runMainCommand(
     }
     if ((await terminalRuns(ptyd, session.id)) === false)
       return failed(`the command ${inlineCode(command)} stopped`);
-    if ((await asks(port)) === 'answers') {
-      if (target.open && (await asks(port, RUNNER_HOST)) === 'refused')
+    if ((await asks(appPort)) === 'answers') {
+      if (target.open && appPort === port && (await asks(appPort, RUNNER_HOST)) === 'refused')
         return failed(
           'the app answers only on the server itself, so no other device can open it; it has to listen on 0.0.0.0',
         );
@@ -207,7 +210,7 @@ export async function runMainCommand(
     }
     if (Date.now() >= deadline)
       return failed(
-        `the command ${inlineCode(command)} did not answer HTTP on port ${port} within ${Math.round(timing.readyTimeoutMs / 1000)} s; it has to listen on the port in $PORT`,
+        `the command ${inlineCode(command)} did not answer HTTP on port ${appPort} within ${Math.round(timing.readyTimeoutMs / 1000)} s; it has to listen on the port in $PORT`,
       );
     await new Promise((resolve) => setTimeout(resolve, timing.pollMs));
   }

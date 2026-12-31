@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { MainPreviews } from './main-preview.js';
 import { runningPreviewUrl } from './browser-url.js';
+import { openDb } from '../db/index.js';
+
+const { db } = openDb(':memory:');
 
 const at = (path: string | null) =>
   runningPreviewUrl(
     {
+      db,
       config: { hookUrl: 'http://core:7420', dockerHost: 'tcp://docker:2375' },
       runPreviewStatus: () => Promise.reject(new Error('not a run')),
       mainPreviews: {

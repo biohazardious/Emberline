@@ -53,6 +53,7 @@ import { KeyedMutex } from '../keyed-mutex.js';
 import { realGit } from '../repository/git.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { approvedPreviewService, loadApprovedWorktreeConfig } from '../worktree-config/load.js';
+import { appPort, assertPreviewsGuarded } from '../previews/password.js';
 import { runnerPreviewUrl } from './browser-url.js';
 import { closeTerminal, outputTail, runMainCommand, terminalRuns } from './main-command.js';
 import { type AppStart, detectAppStart } from './app-start.js';
@@ -316,7 +317,7 @@ export class MainPreviews {
       const seen = await this.deps.framing.look(
         `main:${projectId}`,
         startKeyOf(state),
-        runnerPreviewUrl('compose', port, this.deps.config.dockerHost),
+        runnerPreviewUrl('compose', appPort(this.deps.db, port), this.deps.config.dockerHost),
         { dir: this.project(projectId).path, chosen: chosenPage(this.deps.db, projectId) },
       );
       return { ...base, status: 'running', ...seen };
@@ -387,7 +388,7 @@ export class MainPreviews {
     const seen = await this.deps.framing.look(
       `main:${projectId}`,
       startKeyOf(state),
-      runnerPreviewUrl('command', port, this.deps.config.dockerHost),
+      runnerPreviewUrl('command', appPort(this.deps.db, port), this.deps.config.dockerHost),
       { dir: this.project(projectId).path, chosen: chosenPage(this.deps.db, projectId) },
     );
     return { ...base, status: 'running', ...seen };
@@ -641,6 +642,7 @@ export class MainPreviews {
     await this.stopHeld(projectId);
     const env = await this.deps.envForMain(projectId);
     const { linking, fresh, urls, usedBy, linked, app } = opts;
+    assertPreviewsGuarded(this.deps.db, this.deps.ptyd);
     const port = await this.deps.withPorts(async () => {
       const port = await this.deps.allocatePort(projectId, target.kind, new Set(), portBefore);
       this.write(projectId, {
@@ -761,6 +763,17 @@ export class MainPreviews {
     });
   }
 
+  /** Stops the previews of every project; answers how many could not be stopped. */
+  async stopAll(): Promise<number> {
+    const rows = this.deps.db.select({ id: projects.id }).from(projects).all();
+    const stopped = await Promise.allSettled(
+      rows
+        .filter(({ id }) => this.jobs.has(id) || (this.read(id)?.status ?? 'stopped') !== 'stopped')
+        .map(({ id }) => this.lock.run(id, () => this.stopHeld(id))),
+    );
+    return stopped.filter(({ status }) => status === 'rejected').length;
+  }
+
   /** Before a project is deleted: ends a start still going and takes the preview down with its volumes and images. */
   async removeForProject(projectId: string): Promise<void> {
     // Kept for good once the project is gone (ids are never reused), or until a failed delete calls
@@ -807,7 +820,7 @@ export class MainPreviews {
     projectId: string,
     main: { id: string; path: string; slug: string },
     what: Target,
-    hostPort: number,
+    firstPort: number,
     {
       env,
       urls,
@@ -834,19 +847,23 @@ export class MainPreviews {
       done: Promise.resolve(),
       linking,
     };
-    const target = { hostPort };
+    /** That of its address; the engine may already use the one it was given. */
+    let port = firstPort;
+    const target = { hostPort: appPort(this.deps.db, port) };
     let commit: Promise<string | undefined> | undefined;
     const current = () => !job.cancelled && this.jobs.get(projectId) === job && this.hasProject(projectId);
     const patch = (fields: Partial<MainPreviewState>) => {
       const state = this.read(projectId);
       if (state) this.write(projectId, { ...state, ...fields });
     };
-    const reallocate = (taken: ReadonlySet<number>) =>
+    const taken = new Set<number>();
+    const reallocate = () =>
       this.deps.withPorts(async () => {
         if (!current()) throw new Error('the preview was stopped');
-        const port = await this.deps.allocatePort(projectId, 'compose', taken);
+        taken.add(port);
+        port = await this.deps.allocatePort(projectId, 'compose', taken);
         patch({ port });
-        return port;
+        return appPort(this.deps.db, port);
       });
     const run = async (): Promise<ComposePreviewOutcome> => {
       let addresses = urls;
@@ -870,7 +887,8 @@ export class MainPreviews {
             command: what.command,
             app: what.app,
             open: !this.deps.links().linked(projectId),
-            port: hostPort,
+            port,
+            appPort: appPort(this.deps.db, port),
             setupEnv: env,
             urls: addresses,
           },
@@ -882,14 +900,14 @@ export class MainPreviews {
             started: (terminalId) => patch({ terminalId }),
           },
         );
-      const { file, service, port, memory } = what.service.compose;
+      const { file, service, port: containerPort, memory } = what.service.compose;
       return runComposePreview(
         Object.assign(target, {
           worktreePath: main.path,
           project,
           file,
           service,
-          containerPort: port,
+          containerPort,
           engineHost: engineHostName(this.deps.config.dockerHost ?? ''),
           limits: this.deps.config.previewLimits,
           memory,
@@ -920,7 +938,7 @@ export class MainPreviews {
           this.write(projectId, {
             ...rest,
             status: 'running',
-            port: target.hostPort,
+            port,
             ...(built ? { commit: built } : {}),
             ...(refresh ? { refreshedAt: new Date().toISOString() } : {}),
           });

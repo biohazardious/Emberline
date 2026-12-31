@@ -177,6 +177,13 @@ By default Emberline runs a Docker engine of its own (the `docker` service; `EMB
 
 By default 4300-4349 are published on `EMBERLINE_BIND`. The runner publishes the command-preview range `EMBERLINE_PREVIEW_PORTS_RUNNER` (default 4300-4324) on every install, and the Docker engine publishes the compose-preview range `EMBERLINE_PREVIEW_PORTS_DOCKER` (default 4325-4349) unless `EMBERLINE_DOCKER_ENGINE=0` turns it off. With the default `127.0.0.1` only the Docker host reaches them. With `EMBERLINE_BIND=0.0.0.0`, every dev server or compose service a preview starts is reachable from your network without logging in to Emberline, so use a private interface, a firewall or a VPN, and don't preview anything you would not show to the network.
 
+**A password for previews** (off by default, under Settings → General) puts a sign-in in front of them. The runner's `ptyd` then holds every port of the runner range and passes a request on only with a cookie from its password page or from an address where someone used Emberline signed in within the last hour or so. The apps listen 10000 ports higher, which nothing publishes, and compose previews move to the runner range. The app never gets the cookies of Emberline. The password is stored only as a scrypt hash with its salt, and wrong ones are checked one at a time with a pause between them. What it does not cover:
+
+- Everyone behind an address that is let in is let in, for example other people on that computer. Emberline does not let in loopback, its own addresses, the network's gateway or forwarded requests, and on Kubernetes it lets in no address at all.
+- It is no protection from the agents. They share the runner's container with the previews and reach every app there directly. What an agent publishes itself from the Docker engine, on 4325-4349, has no password.
+- A port that another program in the runner held first has none either. Settings names those ports, and no preview is started on them.
+- Over plain HTTP the password and the cookie cross the network unencrypted. Choose another one than for Emberline.
+
 ### Preview ports and the session cookie
 
 Browsers scope cookies by host name, not by port. On a plain-HTTP install, your browser therefore sends Emberline's session cookie (`emberline_session`, with a suffix when `EMBERLINE_INSTANCE_NAME` is set) to every preview on the same host name, for example `http://127.0.0.1:4325/` next to `http://127.0.0.1:7420/`. A preview runs code an agent wrote, so it can read the cookie and try to use it against Emberline. Over HTTPS the cookie is `Secure` and is never sent to a plain-HTTP preview.

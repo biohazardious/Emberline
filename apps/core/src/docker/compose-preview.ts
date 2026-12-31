@@ -109,8 +109,8 @@ export async function runComposePreview(
 interface ComposePreviewControl {
   execId: string;
   cancelled: () => boolean;
-  /** Another free port for the preview (never `taken`), recorded as the preview's port. */
-  reallocate: (taken: ReadonlySet<number>) => Promise<number>;
+  /** Another free port to publish on, never one it had before, recorded as the preview's. */
+  reallocate: () => Promise<number>;
 }
 
 async function startComposeStack(
@@ -168,7 +168,6 @@ async function startComposeStack(
   }
 
   const shell = composeShell(composeUpArgs(project, file, service));
-  const tried = new Set<number>();
   for (let attempt = 1; ; attempt++) {
     const override = composeOverrideYaml({
       service,
@@ -193,9 +192,8 @@ async function startComposeStack(
     if (up.ok) break;
     // Something else in the engine (an agent's container) holds the port: take the next free one.
     if (attempt < COMPOSE_UP_ATTEMPTS && isPortConflict(up.output)) {
-      tried.add(target.hostPort);
       try {
-        target.hostPort = await control.reallocate(tried);
+        target.hostPort = await control.reallocate();
       } catch {
         return {
           ok: false,

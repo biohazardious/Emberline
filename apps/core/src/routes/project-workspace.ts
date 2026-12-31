@@ -80,7 +80,7 @@ export function registerProjectWorkspaceRoutes(
       defaultUrl,
       previewUrl: () =>
         runningPreviewUrl(
-          { config, runPreviewStatus: (id) => runs.previewStatus(id), mainPreviews: runs.mainPreviews },
+          { db, config, runPreviewStatus: (id) => runs.previewStatus(id), mainPreviews: runs.mainPreviews },
           projectId,
           targetId,
         ),

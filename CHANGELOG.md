@@ -14,6 +14,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - **An analysis by itself**: a project can be analyzed regularly, on the days and at the time you choose, under Analysis in its settings. It is off until you turn it on. You get a message only when something new is found, and no agent starts on it. The next one is listed under Coming up on Home.
 - How many new findings an agent may write for each topic of an analysis is a setting of the project, from 1 to 50. It stays at 25 until you change it. The Analysis page and each report say which limit holds, and that it is a limit and no goal.
 - Skills can be limited to projects, as MCP servers already could.
+- **A password for previews**: one password for the running apps of all projects, under **Settings → General**. It is off until you set it. Where you are signed in to Emberline, previews open without it. Turning it on or off stops the previews that run. It needs the runner of this version too.
 
 ### Changed
 

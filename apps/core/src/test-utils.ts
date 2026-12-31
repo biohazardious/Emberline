@@ -15,6 +15,7 @@ import {
   DEFAULT_PREVIEW_LIMITS,
   DEFAULT_PREVIEW_PORTS,
 } from './config.js';
+import { previewGateSettings } from './previews/password.js';
 import { certificatesPem } from './certificates/service.js';
 import { customSdkEnv } from './toolchain/custom-sdks.js';
 import { sdkVersionEnv } from './toolchain/sdk-versions.js';
@@ -134,6 +135,7 @@ export async function createTestApp(
     ops,
     confineFor: confineForProjects(opened.db, config.workspacesDir),
     certificates,
+    previewGate: () => previewGateSettings(opened.db, config),
     sdkEnv: (cwd) => ({ ...customSdkEnv(opened.db), ...sdkVersionEnv(opened.db, config.workspacesDir, cwd) }),
   });
   const runs = new RunService(opened.db, config, ptyd);

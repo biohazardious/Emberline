@@ -46,6 +46,8 @@ export const SECRET_SETTINGS: Record<string, (v: unknown, f: Fn) => unknown> = {
   'demo.tokenSecret': (v, f) => (typeof v === 'string' && v ? f(v) : v),
   'factory.settings': mcpEnv,
   'auth.secondStep': fields('secret'),
+  // Signs the cookies of those who typed it.
+  preview_password: fields('key'),
 };
 
 export const sealSetting = (key: string, v: unknown): unknown =>

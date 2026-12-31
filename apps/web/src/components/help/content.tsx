@@ -825,7 +825,9 @@ export const HELP: Readonly<Record<HelpTopicId, HelpContent>> = {
           t(
             "Agents share one work area and can see each other's projects. Don't add a project you don't trust beside your own.",
           ),
-          t('Previews have no password. Anyone in your network can open them while they run.'),
+          t(
+            'Previews have no password at first. Anyone in your network can open them while they run. You can set one under Settings, General.',
+          ),
         ],
       },
       {

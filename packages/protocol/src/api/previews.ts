@@ -251,6 +251,23 @@ export const ComposePreviewEnvironment = z.object({
 });
 export type ComposePreviewEnvironment = z.infer<typeof ComposePreviewEnvironment>;
 
+/** `/api/preview-password`: one password for the previews of all projects. Off until it is set. */
+export const PreviewPasswordStatus = z.object({
+  on: z.boolean(),
+  /** The runner asks for it; false while it cannot, and then no preview starts. */
+  guarded: z.boolean(),
+  /** Preview ports that another program in the runner holds: whatever answers there has no password. */
+  openPorts: z.array(z.number().int()),
+});
+export type PreviewPasswordStatus = z.infer<typeof PreviewPasswordStatus>;
+
+export const MIN_PREVIEW_PASSWORD_LENGTH = 8;
+/** Null turns it off. Turning it on or off stops the previews that run. */
+export const SetPreviewPasswordBody = z.object({
+  password: z.string().min(MIN_PREVIEW_PASSWORD_LENGTH).max(200).nullable(),
+});
+export type SetPreviewPasswordBody = z.infer<typeof SetPreviewPasswordBody>;
+
 /** `GET /api/projects/:id/container-preview/environments`: every compose stack of the project's worktrees. */
 export const ComposePreviewEnvironmentsResponse = z.object({
   ports: z.object({ first: z.number().int(), last: z.number().int() }),

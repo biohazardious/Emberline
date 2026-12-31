@@ -525,6 +525,52 @@ describe('start, status and stop', () => {
   });
 });
 
+describe('with a password for previews', () => {
+  const ports = {
+    previewPorts: { runner: { first: 24_320, last: 24_322 }, docker: { first: 24_325, last: 24_326 } },
+  };
+  const set = (password: string | null) =>
+    t.app.inject({
+      method: 'PUT',
+      url: '/api/preview-password',
+      payload: { password },
+      headers: authHeaders(cookie),
+    });
+
+  it('a container preview gets a port that the runner guards, and the engine publishes another one', async () => {
+    await start('tcp://docker:2376', ports);
+    const p = await createProject();
+    await runningMain(p.id);
+    const run = await t.runs.enqueue({ projectId: p.id, prompt: 'a' });
+    await runningRunPreview(run);
+    expect((await set('only for friends')).json()).toEqual({ on: true, guarded: true, openPorts: [] });
+    expect((await mainPreview(p.id)).status).toBe('stopped');
+    expect((await runPreview(run)).status).toBe('stopped');
+
+    const mainPort = (await runningMain(p.id)).port!;
+    const runPort = (await runningRunPreview(run)).port!;
+    expect(mainPort).not.toBe(runPort);
+    for (const port of [mainPort, runPort]) expect([24_320, 24_321, 24_322]).toContain(port);
+    const published = engine.composeCalls('up').map((c) => c.stdin ?? '');
+    expect(published.at(-2)).toContain(`"${mainPort + 10_000}:80"`);
+    expect(published.at(-1)).toContain(`"${runPort + 10_000}:80"`);
+    expect((await browserUrl(p.id, 'main')).url).toBe(`http://docker:${mainPort + 10_000}/`);
+  });
+
+  it('starts none while the runner cannot ask for it', async () => {
+    await start('tcp://docker:2376', ports);
+    const p = await createProject();
+    await set('only for friends');
+    vi.spyOn(t.ptyd, 'openPreviewPorts', 'get').mockReturnValue(null);
+    const refused = await startMain(p.id);
+    expect(refused.statusCode).toBe(503);
+    expect(refused.json().error).toBe('previews_not_guarded');
+    const run = await t.runs.enqueue({ projectId: p.id, prompt: 'a' });
+    expect((await api('POST', `/api/runs/${run.id}/preview/start`)).statusCode).toBe(503);
+    expect(engine.composeCalls('up')).toEqual([]);
+  });
+});
+
 describe('ports: main and run previews never collide (Review Focus 2)', () => {
   const twoPorts = {
     previewPorts: { runner: { first: 4300, last: 4324 }, docker: { first: 4325, last: 4326 } },

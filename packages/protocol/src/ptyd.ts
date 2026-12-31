@@ -50,9 +50,9 @@ export type ScreenSnapshot = z.infer<typeof ScreenSnapshot>;
  * 1: sessions only · 2: `exec` + `hello` · 3: `exec` with `execId` + `execCancel` · 4: `inheritEnv`
  * on `spawn` and `exec`, and `hello` reports `ptraceScope` · 5: `hello` reports `mode` and `secured`
  * instead of `lock`, `runAs` on `spawn` and `exec` · 6: `confine` on `spawn` and `exec`, and `hello`
- * reports `confines` · 7: `closed` in `confine` · 8: `setCertificates`.
+ * reports `confines` · 7: `closed` in `confine` · 8: `setCertificates` · 9: `setPreviewGate` and `allowPreviews`.
  */
-export const PTYD_PROTOCOL_VERSION = 8;
+export const PTYD_PROTOCOL_VERSION = 9;
 /**
  * The oldest runner protocol core works with. A runner below it is refused, fail closed: core starts
  * no agent and runs no command in it, only reads `hello` and what already runs. Runners before 5 run
@@ -93,6 +93,29 @@ export type Confine = z.infer<typeof Confine>;
 export const MAX_EXEC_OUTPUT_BYTES = 8 * 1024 * 1024;
 
 const Empty = z.object({});
+
+export const PreviewGateSettings = z.object({
+  first: z.number().int().min(1).max(65_535),
+  last: z.number().int().min(1).max(65_535),
+  offset: z.number().int().positive(),
+  /** Where the ports of container previews are, on the compose network; null without an engine. */
+  engineHost: z.string().nullable(),
+  /** What scrypt made of the password with this salt, both in base64. */
+  salt: z.string().min(1),
+  key: z.string().min(1),
+  /** The page that asks for the password, in the person's language. */
+  language: z.string(),
+  texts: z.object({
+    title: z.string(),
+    ask: z.string(),
+    open: z.string(),
+    wrong: z.string(),
+    busy: z.string(),
+    framed: z.string(),
+    nothing: z.string(),
+  }),
+});
+export type PreviewGateSettings = z.infer<typeof PreviewGateSettings>;
 const BySession = z.object({ sessionId: SessionId });
 
 export const ptydMethods = {
@@ -217,6 +240,17 @@ export const ptydMethods = {
    * every connection.
    */
   setCertificates: { params: z.object({ pem: z.string() }), result: Empty },
+  /**
+   * The password in front of the previews; null: none. ptyd then holds the ports from `first` to `last`
+   * and passes on to the app, `offset` ports higher. `open`: ports another program holds. Runner mode
+   * only, and kept until ptyd ends, so core sends it on every connection.
+   */
+  setPreviewGate: {
+    params: z.object({ gate: PreviewGateSettings.nullable() }),
+    result: z.object({ open: z.array(z.number().int()) }),
+  },
+  /** Someone at this address is signed in to Emberline: no password there for an hour. */
+  allowPreviews: { params: z.object({ address: z.string().max(64) }), result: Empty },
 } as const;
 
 export type PtydMethod = keyof typeof ptydMethods;

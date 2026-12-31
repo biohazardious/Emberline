@@ -5,6 +5,7 @@ import { ThemePicker } from './ThemePicker';
 import { toastError } from '../../toast';
 import { AccountPanel } from '../AccountPanel';
 import { LanguageChoice } from '../LanguageChoice';
+import { PreviewPassword } from '../PreviewPassword';
 import { SettingRow } from '../ui/SettingRow';
 import { SettingsGroup } from './fields';
 import { UpdatesSection } from './UpdatesSection';
@@ -69,6 +70,9 @@ export function GeneralSection({
         <TerminalReaderRow />
       </SettingsGroup>
       <AccountPanel />
+      <SettingsGroup title={t('Previews')}>
+        <PreviewPassword />
+      </SettingsGroup>
       <UpdatesSection />
     </>
   );

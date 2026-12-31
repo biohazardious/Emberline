@@ -1,5 +1,10 @@
 import { EventEmitter } from 'node:events';
-import { type Confine, PTYD_MIN_PROTOCOL_VERSION, type PtydMode } from '@emberline/protocol';
+import {
+  type Confine,
+  type PreviewGateSettings,
+  PTYD_MIN_PROTOCOL_VERSION,
+  type PtydMode,
+} from '@emberline/protocol';
 import { PtydClient } from '@emberline/ptyd/client';
 import {
   type HttpError,
@@ -127,6 +132,8 @@ export interface PtydBridgeOptions {
   confineFor?: ConfineFor;
   /** The certificates a person added, as PEM: ptyd gets them before it is used, on every connection. */
   certificates?: () => string;
+  /** The runner's bridge: the password in front of the previews; null: none. */
+  previewGate?: () => PreviewGateSettings | null;
   /** The runner's bridge: the SDKs' variables, for what agents and checks start in a folder. */
   sdkEnv?: (cwd: string) => Record<string, string>;
 }
@@ -156,6 +163,8 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
   private readonly sdkEnv: (cwd: string) => Record<string, string>;
   /** The connected ptyd has the latest {@link PtydBridgeOptions.certificates}. */
   private _hasCertificates = false;
+  private readonly previewGate: (() => PreviewGateSettings | null) | undefined;
+  private _openPreviewPorts: number[] | null = null;
   private _confines: boolean | undefined;
   /** What the connected ptyd's `hello` says of itself (`secured`); undefined before it has said. */
   private _reportsSecured: boolean | undefined;
@@ -172,6 +181,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
       ops = null,
       confineFor,
       certificates,
+      previewGate,
       sdkEnv = () => ({}),
     }: PtydBridgeOptions = {},
   ) {
@@ -181,6 +191,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
     this.ops = ops;
     this.confineFor = confineFor;
     this.certificates = certificates;
+    this.previewGate = previewGate;
     this.sdkEnv = sdkEnv;
   }
 
@@ -224,6 +235,32 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
       () => true,
       () => false,
     );
+  }
+
+  /**
+   * The preview ports that have no password though one is set, because another program holds them.
+   * Null: the connected runner does not have the latest {@link PtydBridgeOptions.previewGate}.
+   */
+  get openPreviewPorts(): readonly number[] | null {
+    return this.client ? this._openPreviewPorts : null;
+  }
+
+  /** Tells the connected runner of the previews' password; without one, the next connection does. */
+  async sendPreviewGate(): Promise<void> {
+    if (this.client) await this.givePreviewGate(this.client);
+  }
+
+  private async givePreviewGate(client: PtydClient): Promise<void> {
+    if (!this.previewGate) return;
+    this._openPreviewPorts = await client.setPreviewGate(this.previewGate()).then(
+      ({ open }) => open,
+      () => null,
+    );
+  }
+
+  /** Someone at this address is signed in: the previews ask for no password there. */
+  allowPreviews(address: string): void {
+    void this.client?.allowPreviews(address).catch(() => undefined);
   }
 
   /**
@@ -421,6 +458,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
         this._reportsSecured = hello?.secured;
         this._confines = hello?.confines;
         await this.giveCertificates(client);
+        await this.givePreviewGate(client);
         if (client.isClosed) throw new Error('ptyd went away while the connection was set up');
         this.client = this.confineFor
           ? confining(client, this.confineFor, () => this._confines === true, this.sdkEnv)

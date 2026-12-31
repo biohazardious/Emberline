@@ -63,6 +63,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
         label: t('Second step at sign-in'),
         also: t('two factor 2fa totp authenticator app code recovery phone security'),
       },
+      { label: t('Password for previews'), also: t('preview port network security running app') },
       { label: t('Updates'), also: t('version release upgrade github token') },
     ],
   },

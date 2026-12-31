@@ -19,6 +19,7 @@ import {
 } from '@emberline/protocol';
 import { z } from 'zod';
 import { CertificateStore } from './certificates.js';
+import { PreviewGate } from './preview-gate.js';
 import { confineOptions, probeConfine } from './confine.js';
 import { cwdProblem, droppableFile, lookupUid, wrapForUser } from './drop.js';
 import { encodeFrame, FrameDecoder } from './framing.js';
@@ -123,6 +124,7 @@ export class PtydServer {
   /** Read once at start: a kernel setting of the host, the same for the container's life. */
   private readonly ptraceScope: number | null;
   private readonly mode: PtydMode;
+  private readonly previewGate: PreviewGate;
   private readonly serviceUsers: ReadonlySet<string>;
   /** Whom sessions and commands run as unless they name a service user: runner mode only. */
   private readonly dropTo: string | undefined;
@@ -134,6 +136,7 @@ export class PtydServer {
   constructor(private readonly options: PtydServerOptions) {
     this.ptraceScope = readPtraceScope(options.ptraceScopeFile);
     this.mode = options.mode ?? 'runner';
+    this.previewGate = new PreviewGate(options.log);
     this.serviceUsers = new Set(options.serviceUsers ?? []);
     this.dropTo = this.mode === 'runner' ? options.dropTo : undefined;
     this.certificates = new CertificateStore(
@@ -247,6 +250,7 @@ export class PtydServer {
   async close({ keepSessions = false } = {}): Promise<void> {
     for (const conn of this.connections) conn.socket.destroy();
     this.connections.clear();
+    await this.previewGate.close();
     if (!keepSessions) {
       for (const cancel of this.execs.values()) cancel();
       for (const session of this.sessions.values()) session.dispose();
@@ -373,6 +377,14 @@ export class PtydServer {
     },
     setCertificates: (_conn, { pem }) => {
       this.certificates.set(pem);
+      return {};
+    },
+    setPreviewGate: async (_conn, { gate }) => {
+      if (this.mode === 'ops') throw new PtydError('bad_request', 'previews are for the runner only');
+      return { open: await this.previewGate.set(gate) };
+    },
+    allowPreviews: (_conn, { address }) => {
+      this.previewGate.allow(address);
       return {};
     },
     detach: (conn, { sessionId }) => {

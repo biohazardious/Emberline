@@ -128,7 +128,7 @@ Emberline gives AI agents a shell, your Git access and your sign-ins. **Protect 
 - **Keep it private.** Reach it through a VPN such as Tailscale or WireGuard, or a reverse proxy with HTTPS. Over plain HTTP, your password crosses the network unencrypted.
 - **Agents share one container.** They can read each other's projects and the agents' sign-ins there. Don't run projects you don't trust beside ones you do.
 - **The Docker engine for agents is privileged.** It runs without root and never gets the host's own Docker socket. Turn it off if you don't need it.
-- **Previews have no password.** Whoever can reach their ports (4300 to 4349) can open them.
+- **Previews have no password at first.** Whoever can reach their ports (4300 to 4349) can open them. You can set one under **Settings → General**.
 - **What is protected:** Emberline's own database and its Git and Docker commands run apart from the agents, and stored keys are encrypted.
 
 [SECURITY.md](SECURITY.md) has the whole picture, how to verify the images, and how to report a vulnerability.

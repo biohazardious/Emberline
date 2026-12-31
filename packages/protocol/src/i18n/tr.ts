@@ -3237,6 +3237,21 @@ const tr: Catalog = {
   'The analysis of {project} did not work': '{project} analizi olmadı',
   'The analysis of {project} could not start by itself': '{project} analizi kendiliğinden başlayamadı',
   'It found 1 new thing.': 'Yeni 1 şey buldu.',
+  'Password for previews': 'Önizlemeler için parola',
+  Open: 'Aç',
+  Preview: 'Önizleme',
+  'This password is not right.': 'Bu parola doğru değil.',
+  'Too many tries at once. Wait a moment and try again.':
+    'Aynı anda çok fazla deneme yapıldı. Biraz bekleyip yeniden deneyin.',
+  'This preview asks for the password. Open it in a tab of its own.':
+    'Bu önizleme parola istiyor. Onu ayrı bir sekmede açın.',
+  'No preview runs here.': 'Burada çalışan bir önizleme yok.',
+  'The runner does not ask for the password for previews yet, so no preview starts. Try again in a moment, and update the runner if this stays.':
+    "Runner henüz önizlemelerin parolasını sormuyor, bu yüzden hiçbir önizleme başlamaz. Biraz sonra yeniden deneyin; böyle kalırsa runner'ı güncelleyin.",
+  'This is saved, but not every preview could be stopped, and one that still runs has no password. Stop it on the Docker page.':
+    'Bu kaydedildi, ama bütün önizlemeler durdurulamadı ve hâlâ çalışan bir önizlemenin parolası yok. Onu Docker sayfasında durdurun.',
+  'The preview ports are too high for a password. Choose a range below 55536.':
+    "Önizleme portları parola için fazla yüksek. 55536'nın altında bir aralık seçin.",
   'It found {n} new things.': 'Yeni {n} şey buldu.',
   'An analysis can start by itself once an hour at most.':
     'Bir analiz kendiliğinden en fazla saatte bir başlayabilir.',

@@ -15,6 +15,7 @@ import { HttpError } from '../errors.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { groupOf } from '../project-groups/store.js';
 import type { BringOutcome, MainPreviews, PreviewLinks } from './main-preview.js';
+import { appPort } from '../previews/password.js';
 import { previewUrl } from './preview-url.js';
 
 type Kind = 'compose' | 'command';
@@ -172,8 +173,8 @@ export class LinkedPreviews implements PreviewLinks {
 
   /** Where a preview of `kind` reaches one of `up`: both run in the runner, or in containers of the engine. */
   private address(kind: Kind, up: { kind: Kind; port: number }): string {
-    if (up.kind === 'compose') return `http://${this.deps.engineHost()}:${up.port}`;
-    return `http://${kind === 'command' ? 'localhost' : RUNNER_HOST}:${up.port}`;
+    if (up.kind === 'compose') return `http://${this.deps.engineHost()}:${appPort(this.deps.db, up.port)}`;
+    return `http://${kind === 'command' ? 'localhost' : RUNNER_HOST}:${appPort(this.deps.db, up.port)}`;
   }
 
   /**

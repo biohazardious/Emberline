@@ -255,6 +255,14 @@ import {
 import { DemoTokens } from '../demo-token.js';
 import { agentDemoUrl } from '../factory/demo-target.js';
 import { AGENT_PREVIEW_COOLDOWN_MS, AGENT_PREVIEW_WAIT_MS, agentPreview } from './agent-preview.js';
+import {
+  appPort,
+  assertPreviewsGuarded,
+  openPort,
+  previewRange,
+  previewsHavePassword,
+  unguardedPorts,
+} from '../previews/password.js';
 import { resolveBrowserUrl, runnerPreviewUrl } from './browser-url.js';
 import { askUserQuestionOf, openPicker, openPlan } from './question.js';
 import { PreviewFramingCache } from './preview-framing.js';
@@ -911,7 +919,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     parallel: Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))),
     memory: serverMemory,
     short: async (kind, starting, keep) => {
-      const { first, last } = this.config.previewPorts[kind === 'compose' ? 'docker' : 'runner'];
+      const { first, last } = previewRange(this.db, this.config.previewPorts, kind);
       const taken = await this.portsTakenAroundMain(null, kind);
       let free = 0;
       for (let port = first; port <= last; port++) if (!taken.has(port)) free++;
@@ -4368,12 +4376,14 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // Read after the listing, like the sweep: a listed project belongs to a run that existed before it.
     // Only the compose preview range is published on the host (by the engine's container); any
     // other port a project publishes stays inside the engine.
-    const { first, last } = this.config.previewPorts.docker;
     const listed = buildDockerProjects({
       ls: inventory.ls,
       ps: inventory.ps,
       facts: this.dockerOwnershipFacts(),
-      portUrl: (port) => (port >= first && port <= last ? previewUrl(port, requestHost) : null),
+      portUrl: (listens) => {
+        const port = openPort(this.db, this.config.previewPorts, listens);
+        return port === null ? null : previewUrl(port, requestHost);
+      },
     });
     return {
       engine: this.docker.status,
@@ -4625,8 +4635,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const taken = this.activeComposePreviewPorts(runId);
     // Main previews hold ports too.
     for (const port of this.mainPreviews.reservedPorts()) taken.add(port);
-    for (const port of exclude) taken.add(port);
-    if (kind === 'command') {
+    for (const port of [...exclude, ...unguardedPorts(this.db, this.ptyd)]) taken.add(port);
+    // With a password both kinds share one range.
+    if (kind === 'command' || previewsHavePassword(this.db)) {
       const { sessions } = await this.ptyd.get().list();
       for (const s of sessions) {
         if (s.status === 'running' && s.meta.previewPort && s.meta.runId !== runId)
@@ -4652,7 +4663,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   private async portsTakenAroundMain(projectId: string | null, kind: PreviewKind): Promise<Set<number>> {
     const taken = this.activeComposePreviewPorts(null);
     for (const port of this.mainPreviews.reservedPorts(projectId ?? undefined)) taken.add(port);
-    if (kind === 'command') {
+    for (const port of unguardedPorts(this.db, this.ptyd)) taken.add(port);
+    if (kind === 'command' || previewsHavePassword(this.db)) {
       const { sessions } = await this.ptyd.get().list();
       for (const s of sessions)
         if (s.status === 'running' && s.meta.previewPort) taken.add(Number(s.meta.previewPort));
@@ -4671,7 +4683,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     for (let i = 0; i < key.length; i++) {
       hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
     }
-    const { first, last } = this.config.previewPorts[kind === 'compose' ? 'docker' : 'runner'];
+    const { first, last } = previewRange(this.db, this.config.previewPorts, kind);
     if (prefer && prefer >= first && prefer <= last && !taken.has(prefer)) return prefer;
     const size = last - first + 1;
     for (let i = 0; i < size; i++) {
@@ -4852,7 +4864,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return this.framing.look(
       `run:${row.id}`,
       String(startEventId),
-      runnerPreviewUrl(kind, port, this.config.dockerHost),
+      runnerPreviewUrl(kind, appPort(this.db, port), this.config.dockerHost),
       { dir: row.worktreePath, chosen: chosenPage(this.db, row.projectId) },
     );
   }
@@ -4986,18 +4998,21 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     urls: Record<string, string>,
   ): Promise<RunPreviewStatus> {
     const { id } = row;
+    assertPreviewsGuarded(this.db, this.ptyd);
     if (what.kind === 'compose')
       return this.startComposePreview(row, what.service, generation, requestHost, source, urls);
     const { command, note } = what;
     const { session, port } = await this.previewPortLock.run('ports', async () => {
-      const port = body.port ?? (await this.allocatePreviewPort(id, 'command'));
+      // A port of one's own would have no password.
+      const own = previewsHavePassword(this.db) ? undefined : body.port;
+      const port = own ?? (await this.allocatePreviewPort(id, 'command'));
       const session = await this.ptyd.get().spawn({
         file: 'sh',
         args: ['-c', command],
         cwd: row.worktreePath,
         env: {
           ...urls,
-          PORT: String(port),
+          PORT: String(appPort(this.db, port)),
           HOST: '0.0.0.0',
         },
         meta: {
@@ -5069,7 +5084,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           containerPort: service.compose.port,
         } satisfies PreviewPayload,
       });
-    const hostPort = await this.previewPortLock.run('ports', async () => {
+    let hostPort = await this.previewPortLock.run('ports', async () => {
       const port = await this.allocatePreviewPort(row.id, 'compose');
       recordStart(port);
       return port;
@@ -5089,7 +5104,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       file: service.compose.file,
       service: service.compose.service,
       containerPort: service.compose.port,
-      hostPort,
+      hostPort: appPort(this.db, hostPort),
       engineHost: engineHostName(this.config.dockerHost ?? ''),
       env,
       urls,
@@ -5098,12 +5113,14 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       memory: service.compose.memory,
     };
     const current = () => !job.cancelled && this.composeJobs.get(row.id) === job && this.hasRun(row.id);
-    const reallocate = (taken: ReadonlySet<number>) =>
+    const taken = new Set<number>();
+    const reallocate = () =>
       this.previewPortLock.run('ports', async () => {
         if (!current()) throw new Error('the preview was stopped');
-        const port = await this.allocatePreviewPort(row.id, 'compose', taken);
-        recordStart(port);
-        return port;
+        taken.add(hostPort);
+        hostPort = await this.allocatePreviewPort(row.id, 'compose', taken);
+        recordStart(hostPort);
+        return appPort(this.db, hostPort);
       });
     job.done = runComposePreview(target, this.composePreviewTiming, {
       execId: job.execId,
@@ -5116,7 +5133,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           this.record(row.id, {
             source: 'system',
             type: 'preview_ready',
-            payload: { port: target.hostPort },
+            payload: { port: hostPort },
           });
           return;
         }
@@ -5166,6 +5183,34 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       error: null,
       logs: null,
     };
+  }
+
+  /** Stops the previews of every run and of every project's main; answers how many could not be stopped. */
+  async stopAllPreviews(): Promise<number> {
+    const ids = new Set([...this.composeJobs.keys(), ...this.linkJobs.keys()]);
+    const started = this.db
+      .selectDistinct({ id: runEvents.runId })
+      .from(runEvents)
+      .where(eq(runEvents.type, 'preview_started'))
+      .all();
+    for (const { id } of started) {
+      const last = this.previewEvents(id).find(
+        (e) => e.type === 'preview_started' || e.type === 'preview_stopped',
+      );
+      if (last?.type === 'preview_started') ids.add(id);
+    }
+    const [failedMains, ...stopped] = await Promise.all([
+      this.mainPreviews.stopAll(),
+      ...[...ids]
+        .filter((id) => this.hasRun(id))
+        .map((id) =>
+          this.stopPreview(id).then(
+            () => 0,
+            () => 1,
+          ),
+        ),
+    ]);
+    return stopped.reduce<number>((sum, failed) => sum + failed, failedMains);
   }
 
   /** Stops the previews that ran only for others which have ended; resolves when that is done. */
@@ -5343,7 +5388,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       );
     }
     return {
-      ports: this.config.previewPorts.docker,
+      ports: previewRange(this.db, this.config.previewPorts, 'compose'),
       limits: this.config.previewLimits,
       environments,
     };

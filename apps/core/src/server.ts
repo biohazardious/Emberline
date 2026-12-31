@@ -8,6 +8,7 @@ import {
   PTYD_PROTOCOL_VERSION,
   type SystemStatus,
   WS_PROTOCOL,
+  type PreviewPasswordStatus,
 } from '@emberline/protocol';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
@@ -16,6 +17,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerO
 import { z } from 'zod';
 import { normalizeIp } from './auth/sessions.js';
 import { callInside } from './auth/inside.js';
+import { PreviewPassword } from './previews/password.js';
 import { registerAuth } from './auth/plugin.js';
 import { compressAnswers } from './compress.js';
 import type { CoreConfig } from './config.js';
@@ -489,7 +491,18 @@ export async function buildServer(
     ...runnerProblemFields(deps.ptyd.startProblem),
   }));
 
-  registerAuth(app, deps);
+  const previewPassword = new PreviewPassword({
+    db: deps.db,
+    config: deps.config,
+    ptyd: deps.ptyd,
+    stopPreviews: () => deps.runs.stopAllPreviews(),
+  });
+  app.addHook('onClose', () => previewPassword.close());
+  registerAuth(app, { ...deps, onSignedIn: (request) => previewPassword.welcome(request) });
+  app.get('/api/preview-password', async (): Promise<PreviewPasswordStatus> => previewPassword.status());
+  app.put('/api/preview-password', async (request): Promise<PreviewPasswordStatus> =>
+    previewPassword.set(request.body ?? {}),
+  );
   registerOpsRoutes(app, deps, startedAt);
 
   /** Only on signed-in requests: anyone can send such a header. */

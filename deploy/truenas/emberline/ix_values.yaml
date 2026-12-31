@@ -47,5 +47,6 @@ consts:
 
     - Emberline gives AI agents a shell, your Git access and your sign-ins.
       Keep it inside your network or behind a VPN.
-    - Previews have no password. Whoever reaches their ports can open them.
+    - Previews have no password at first. Whoever reaches their ports can open them.
+      Set one under Settings > General.
     - If you open Emberline by a host name, add that name to Allowed Hosts.

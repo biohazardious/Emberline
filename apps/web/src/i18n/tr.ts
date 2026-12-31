@@ -4919,8 +4919,23 @@ const tr: Catalog = {
     'Kendi ağınızda ya da bir VPN arkasında tutun ve güçlü bir parola seçin.',
   "Agents share one work area and can see each other's projects. Don't add a project you don't trust beside your own.":
     'Ajanlar ortak bir çalışma alanını paylaşır ve birbirlerinin projelerini görebilir. Güvenmediğiniz bir projeyi kendinizinkilerin yanına eklemeyin.',
-  'Previews have no password. Anyone in your network can open them while they run.':
-    'Önizlemelerin parolası yoktur. Çalıştıkları sürece ağınızdaki herkes açabilir.',
+  'Previews have no password at first. Anyone in your network can open them while they run. You can set one under Settings, General.':
+    'Önizlemelerin başta parolası yoktur. Çalıştıkları sürece ağınızdaki herkes açabilir. Ayarlar, Genel altında bir parola koyabilirsiniz.',
+  'Password for previews': 'Önizlemeler için parola',
+  'preview port network security running app': 'önizleme port ağ güvenlik çalışan uygulama şifre',
+  'On: the running apps of your projects ask for it. Where you are signed in here, they do not ask.':
+    "Açık: projelerinizin çalışan uygulamaları parola sorar. Emberline'da oturumunuzun açık olduğu cihazlarda sormaz.",
+  'Off: whoever reaches a preview port in your network can open the app that runs there.':
+    'Kapalı: ağınızda bir önizleme portuna ulaşabilen herkes orada çalışan uygulamayı açabilir.',
+  'The runner does not ask for it yet, so no preview starts. Update the runner if this stays.':
+    "Runner henüz parolayı sormuyor, bu yüzden hiçbir önizleme başlamaz. Böyle kalırsa runner'ı güncelleyin.",
+  'Another program in the runner uses these ports, and they have no password: {ports}':
+    "Runner'daki başka bir program bu portları kullanıyor, bu portlarda parola yok: {ports}",
+  'New password for previews': 'Önizlemeler için yeni parola',
+  'Previews that run now are stopped. Start them again after that.':
+    'Şu anda çalışan önizlemeler durdurulur. Sonra yeniden başlatın.',
+  'At least {n} characters. Choose another one than for Emberline, so that you can give it to someone who should only see an app.':
+    "En az {n} karakter. Emberline'ın parolasından farklı bir parola seçin, böylece onu yalnızca bir uygulamayı görmesi gereken birine verebilirsiniz.",
   'Turn on <b>Back up automatically</b>. It keeps tasks, runs and settings.':
     '<b>Otomatik yedekle</b> ayarını açın. Görevleri, çalıştırmaları ve ayarları saklar.',
   'Your code is not in it. Push it to a Git server, or choose a second place, which gets the code too.':

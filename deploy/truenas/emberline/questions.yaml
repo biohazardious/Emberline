@@ -144,7 +144,7 @@ questions:
         - variable: preview_ports
           label: Preview Ports
           description: |
-            Apps the agents build open on these ports. They have no password.</br>
+            Apps the agents build open on these ports. They have no password until you set one in Emberline.</br>
             Two ranges are used, one after the other: for apps started directly and for apps started in Docker.
           schema:
             type: dict

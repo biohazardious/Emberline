@@ -144,7 +144,18 @@ const presentedKey = (r: FastifyRequest): string | undefined => {
  */
 export function registerAuth(
   app: FastifyInstance,
-  { db, config, ptyd }: { db: Db; config: CoreConfig; ptyd: PtydBridge },
+  {
+    db,
+    config,
+    ptyd,
+    onSignedIn,
+  }: {
+    db: Db;
+    config: CoreConfig;
+    ptyd: PtydBridge;
+    /** Every request of someone signed in. */
+    onSignedIn?: (request: FastifyRequest) => void;
+  },
 ): SessionStore {
   const store = new SessionStore(db, config.sessionTtlMs);
   const plainCookie = sessionCookieName(config.instanceName);
@@ -274,6 +285,7 @@ export function registerAuth(
     if (session !== 'ok') {
       return reply.code(401).send({ error: 'unauthorized', message: 'login required' });
     }
+    onSignedIn?.(request);
     // Terminals and the event stream stay open for hours: logout, a new sign-in from this browser or
     // a password change closes them.
     if (isUpgrade(request)) {

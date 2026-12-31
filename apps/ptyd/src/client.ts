@@ -130,6 +130,12 @@ export class PtydClient extends EventEmitter<ClientEvents> {
   setCertificates(pem: string) {
     return this.request('setCertificates', { pem });
   }
+  setPreviewGate(gate: PtydParams<'setPreviewGate'>['gate']) {
+    return this.request('setPreviewGate', { gate });
+  }
+  allowPreviews(address: string) {
+    return this.request('allowPreviews', { address });
+  }
   list() {
     return this.request('list', {});
   }

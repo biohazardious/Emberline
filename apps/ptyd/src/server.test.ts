@@ -199,7 +199,7 @@ describe('modes and isolation', () => {
     });
     // Runner is the default mode.
     expect(await (await connect()).hello()).toMatchObject({ mode: 'runner', secured: false });
-    expect(PTYD_PROTOCOL_VERSION).toBe(8);
+    expect(PTYD_PROTOCOL_VERSION).toBe(9);
   });
 
   it("a runner's socket is for its directory's group too (core); an ops ptyd's only for its user", async () => {
