@@ -527,7 +527,9 @@ describe('a project that opens them for finished work', () => {
     const recovery = (await h.api('GET', `/api/runs/${run.id}/recovery`)).body;
     expect(recovery).toContain('No commits between main and shop');
     refuse = false;
-    expect((await h.api('POST', `/api/runs/${run.id}/run-checks`, {})).statusCode).toBeLessThan(300);
+    // The pass that failed closes the session before it ends, and until then it is refused.
+    const again = async () => (await h.api('POST', `/api/runs/${run.id}/run-checks`, {})).statusCode;
+    await expect.poll(again, { timeout: 5_000 }).toBeLessThan(300);
     await expect.poll(() => opened).toHaveLength(1);
     await expect.poll(() => get().status.kind).toBe('ready');
   });

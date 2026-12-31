@@ -86,7 +86,8 @@ describe('too many failed sign-ins', () => {
     expect((await send(LOGIN, '203.0.113.9')).statusCode).toBe(200);
   });
 
-  it('from many addresses do not close the sign-in for everyone', async () => {
+  // A hundred passwords are checked, each slow on purpose.
+  it('from many addresses do not close the sign-in for everyone', { timeout: 60_000 }, async () => {
     t = await createTestApp();
     await send('/api/auth/setup', '192.168.1.20');
     for (let i = 1; i <= 20; i++) await fail(`203.0.113.${i}`, 5);
