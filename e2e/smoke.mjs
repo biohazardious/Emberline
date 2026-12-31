@@ -597,7 +597,11 @@ await step('Live Browser keeps one tab per project', async () => {
     }
     throw new Error('the runner browser did not answer');
   };
-  const a1 = await viewport(project.id);
+  // A new tab is empty until it has opened the project's own page.
+  const a1 = await until(async () => {
+    const now = await viewport(project.id);
+    return now.targetUrl !== 'about:blank' && now;
+  }, 'the first tab never opened its page');
   const b1 = await viewport(b.id);
   assert.notEqual(a1.activeTabId, b1.activeTabId);
   const nav = await api('POST', `/api/projects/${b.id}/browser-action`, {
