@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-31
+
 ### Added
 
 - MCP servers and skills now reach Codex, Copilot, Antigravity and OpenCode too, not only Claude. Aider cannot use MCP servers, and a run that only plans gets them with Claude alone. The settings page says so.
@@ -1613,7 +1615,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/biohazardious/emberline/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/biohazardious/emberline/compare/v0.24.2...v0.25.0
 [0.24.2]: https://github.com/biohazardious/emberline/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/biohazardious/emberline/compare/v0.24.0...v0.24.1
