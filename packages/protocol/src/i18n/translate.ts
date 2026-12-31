@@ -50,7 +50,10 @@ export function lookUp(
 interface Pattern {
   key: string;
   names: string[];
-  regex: RegExp;
+  /** The fixed texts around the values, one more than there are names. */
+  fixed: string[];
+  /** Only for a text with a number in it, which `fixed` alone cannot tell from other values. */
+  regex?: RegExp;
 }
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -63,16 +66,43 @@ function patternsOf(catalog: Catalog): Pattern[] {
     .sort((a, b) => fixed(b) - fixed(a))
     .map((key) => {
       const names: string[] = [];
+      const fixed: string[] = [];
       let source = '';
       let from = 0;
       for (const match of key.matchAll(PLACEHOLDER)) {
         // `n` is a number: a text that starts with one must not take in the words before it.
         source += `${escapeRegex(key.slice(from, match.index))}(${match[1] === 'n' ? '\\d+' : '[\\s\\S]*?'})`;
         names.push(match[1]!);
+        fixed.push(key.slice(from, match.index));
         from = match.index + match[0].length;
       }
-      return { key, names, regex: new RegExp(`^${source}${escapeRegex(key.slice(from))}$`) };
+      fixed.push(key.slice(from));
+      const regex = names.includes('n')
+        ? new RegExp(`^${source}${escapeRegex(key.slice(from))}$`)
+        : undefined;
+      return { key, names, fixed, regex };
     });
+}
+
+/**
+ * The values between the fixed texts, each as short as can be, or null when the message is another one.
+ * It goes over the message once, so that no message, however it was made up, takes long.
+ */
+function valuesBetween(message: string, fixed: readonly string[]): string[] | null {
+  if (!message.startsWith(fixed[0]!)) return null;
+  const values: string[] = [];
+  let from = fixed[0]!.length;
+  for (const text of fixed.slice(1, -1)) {
+    const at = message.indexOf(text, from);
+    if (at < 0) return null;
+    values.push(message.slice(from, at));
+    from = at + text.length;
+  }
+  const last = fixed.at(-1)!;
+  const end = message.length - last.length;
+  if (end < from || !message.endsWith(last)) return null;
+  values.push(message.slice(from, end));
+  return values;
 }
 
 /**
@@ -85,8 +115,10 @@ const MESSAGE_VALUE = /^(error|message|reason|detail|problem|hint|note|list)\d*$
 export const holdsMessage = (name: string): boolean => MESSAGE_VALUE.test(name);
 const SENTENCE_END = /(?<=[.!?]) (?=["'A-Z{])/;
 const REMEMBERED = 500;
-/** Longer than any message with its values; matching a longer text with every pattern would take long. */
+/** Longer than any message with its values. */
 const LONGEST = 4_000;
+/** The same for one with a number, whose pattern can take long on a longer text. */
+const LONGEST_WITH_NUMBER = 1_000;
 
 /**
  * Translates a finished English message, such as one core made or stored earlier. Its values are
@@ -101,12 +133,14 @@ export function messageTranslator(catalog: Catalog, language: Language): (messag
     if (Object.hasOwn(catalog, message)) return lookUp(catalog, language, message);
     if (message.length > LONGEST) return null;
     patterns ??= patternsOf(catalog);
-    for (const { key, names, regex } of patterns) {
-      const match = regex.exec(message);
-      if (!match) continue;
+    for (const { key, names, fixed, regex } of patterns) {
+      let found = valuesBetween(message, fixed);
+      if (found && regex)
+        found = message.length > LONGEST_WITH_NUMBER ? null : (regex.exec(message)?.slice(1) ?? null);
+      if (!found) continue;
       const values: Record<string, string> = {};
       names.forEach((name, i) => {
-        const value = match[i + 1]!;
+        const value = found[i]!;
         if (!holdsMessage(name)) values[name] = value;
         // Each part of "one; two; and 3 more" by itself, or the first pattern takes in the rest.
         else if (name.startsWith('list')) values[name] = pieces(value, /; /, '; ', one) ?? translate(value);

@@ -10,6 +10,9 @@ import {
   type Ticket,
   type WorkspaceDemoTarget,
 } from '@emberline/protocol';
+import { eq, sql } from 'drizzle-orm';
+import type { Db } from '../db/index.js';
+import { runs, tickets } from '../db/schema.js';
 import { workspaceHeadSha } from '../runs/git.js';
 import { isDemoStale } from './demo-builds.js';
 import { readProjectText } from './project-text.js';
@@ -356,10 +359,114 @@ export async function detectDemoEntryRelPath(workspacePath: string): Promise<str
   return null;
 }
 
+/** What a look into a workspace's folder found. */
+interface WorkspaceLook {
+  files: Awaited<ReturnType<typeof collectWorkspaceFiles>>;
+  pkg: Awaited<ReturnType<typeof inspectWorkspaceProject>>;
+}
+
+/** An agent writes there: its files are looked at again after this time, else after the longer one. */
+const LOOK_WHILE_WORKING_MS = 10_000;
+const LOOK_MS = 30_000;
+
+/**
+ * The last look into each workspace. Pages ask every few seconds, and a look walks the folder: it is
+ * repeated once `stamp` (its commit, its run and its build) changed, or it is old.
+ */
+export class WorkspaceLooks {
+  private readonly looks = new Map<string, { stamp: string; at: number; look: Promise<WorkspaceLook> }>();
+
+  async at(workspacePath: string, stamp: string, working: boolean): Promise<WorkspaceLook> {
+    const now = Date.now();
+    const last = this.looks.get(workspacePath);
+    if (last && last.stamp === stamp && now - last.at < (working ? LOOK_WHILE_WORKING_MS : LOOK_MS))
+      return last.look;
+    for (const [other, { at }] of this.looks) if (now - at > LOOK_MS) this.looks.delete(other);
+    const look = this.take(workspacePath);
+    this.looks.set(workspacePath, { stamp, at: now, look });
+    look.catch(() => {
+      if (this.looks.get(workspacePath)?.look === look) this.looks.delete(workspacePath);
+    });
+    return look;
+  }
+
+  private async take(workspacePath: string): Promise<WorkspaceLook> {
+    const files = await collectWorkspaceFiles(workspacePath);
+    return { files, pkg: await inspectWorkspaceProject(workspacePath, files.topFiles) };
+  }
+}
+
+type StatusTicket = Pick<Ticket, 'id' | 'projectId' | 'key' | 'title' | 'status'>;
+type StatusRun = Pick<
+  Run,
+  | 'id'
+  | 'projectId'
+  | 'ticketId'
+  | 'worktreePath'
+  | 'state'
+  | 'persona'
+  | 'branch'
+  | 'prompt'
+  | 'createdAt'
+  | 'stateChangedAt'
+  | 'endedAt'
+>;
+
+/** A project's tickets and runs, only as much of them as its status shows. */
+export function statusRows(db: Db, projectId: string): { tickets: StatusTicket[]; runs: StatusRun[] } {
+  return {
+    tickets: db
+      .select({
+        id: tickets.id,
+        projectId: tickets.projectId,
+        key: tickets.key,
+        title: tickets.title,
+        status: tickets.status,
+      })
+      .from(tickets)
+      .where(eq(tickets.projectId, projectId))
+      .all()
+      .map((ticket) => ({ ...ticket, status: ticket.status as Ticket['status'] })),
+    runs: db
+      .select({
+        id: runs.id,
+        projectId: runs.projectId,
+        ticketId: runs.ticketId,
+        worktreePath: runs.worktreePath,
+        state: runs.state,
+        persona: runs.persona,
+        branch: runs.branch,
+        // Its first line names a run without a ticket.
+        prompt: sql<string>`substr(${runs.prompt}, 1, 200)`,
+        createdAt: runs.createdAt,
+        stateChangedAt: runs.stateChangedAt,
+        endedAt: runs.endedAt,
+      })
+      .from(runs)
+      .where(eq(runs.projectId, projectId))
+      .all()
+      .map((run) => ({
+        ...run,
+        state: run.state as Run['state'],
+        persona: run.persona as Run['persona'],
+        createdAt: run.createdAt.toISOString(),
+        stateChangedAt: run.stateChangedAt.toISOString(),
+        endedAt: run.endedAt?.toISOString() ?? null,
+      })),
+  };
+}
+
+const isActive = (run: Pick<Run, 'state'>) =>
+  run.state === 'working' ||
+  run.state === 'starting' ||
+  run.state === 'queued' ||
+  run.state === 'waiting_input';
+
 export async function computeProjectStatusSummary(params: {
   project: Project;
-  tickets: readonly Ticket[];
-  runs: readonly Run[];
+  tickets: readonly StatusTicket[];
+  runs: readonly StatusRun[];
+  looks?: WorkspaceLooks;
   autoChainActive?: boolean;
   /** Recorded demo builds by target id (project settings `demoBuilds`). */
   demoBuilds?: Readonly<Record<string, DemoBuildRecord>>;
@@ -370,18 +477,28 @@ export async function computeProjectStatusSummary(params: {
     project,
     tickets,
     runs,
+    looks = new WorkspaceLooks(),
     autoChainActive = false,
     demoBuilds = {},
     isBuilding = () => false,
   } = params;
   /** Build record, staleness (HEAD read from git's files: a few small reads) and build state. */
-  const freshness = async (targetId: string, workspacePath: string, demoEntry: string | null) => {
+  const lookAt = async (targetId: string, workspacePath: string, run?: StatusRun) => {
     const demoBuild = demoBuilds[targetId] ?? null;
     const head = await workspaceHeadSha(workspacePath, project.path);
+    const rebuilding = isBuilding(targetId, workspacePath);
+    const stamp = JSON.stringify([head, demoBuild, rebuilding, run?.id, run?.state, run?.stateChangedAt]);
+    const look = await looks.at(workspacePath, stamp, rebuilding || Boolean(run && isActive(run)));
+    // A few names to look for, so a page someone just put there shows at once.
+    const demoEntry = await detectDemoEntryRelPath(workspacePath);
     return {
-      demoBuild,
-      demoStale: isDemoStale({ head, build: demoBuild, hasDemoEntry: Boolean(demoEntry) }),
-      rebuilding: isBuilding(targetId, workspacePath),
+      ...look,
+      demoEntry,
+      freshness: {
+        demoBuild,
+        demoStale: isDemoStale({ head, build: demoBuild, hasDemoEntry: Boolean(demoEntry) }),
+        rebuilding,
+      },
     };
   };
   const projectTickets = tickets.filter((t) => t.projectId === project.id);
@@ -405,18 +522,18 @@ export async function computeProjectStatusSummary(params: {
   const completionPercent =
     counts.total > 0 ? Math.round(((counts.done + counts.review * 0.75) / counts.total) * 100) : 0;
 
-  const activeRunCount = projectRuns.filter(
-    (r) =>
-      r.state === 'working' || r.state === 'starting' || r.state === 'queued' || r.state === 'waiting_input',
-  ).length;
+  const activeRunCount = projectRuns.filter(isActive).length;
 
   const ticketMap = new Map(projectTickets.map((t) => [t.id, t]));
   const targets: WorkspaceDemoTarget[] = [];
 
   // 1. Main workspace target
-  const mainFiles = await collectWorkspaceFiles(project.path);
-  const mainPkg = await inspectWorkspaceProject(project.path, mainFiles.topFiles);
-  const mainDemoEntry = await detectDemoEntryRelPath(project.path);
+  const main = await lookAt(
+    'main',
+    project.path,
+    projectRuns.find((r) => r.worktreePath === project.path),
+  );
+  const { files: mainFiles, pkg: mainPkg, demoEntry: mainDemoEntry } = main;
   targets.push({
     id: 'main',
     kind: 'main',
@@ -438,7 +555,7 @@ export async function computeProjectStatusSummary(params: {
     demoEntryRelPath: mainDemoEntry,
     demoUrl: mainDemoEntry ? `/api/projects/${project.id}/demo/main/` : null,
     updatedAt: project.createdAt,
-    ...(await freshness('main', project.path, mainDemoEntry)),
+    ...main.freshness,
   });
 
   // 2. Run worktree targets
@@ -449,9 +566,8 @@ export async function computeProjectStatusSummary(params: {
     if (!existsSync(run.worktreePath)) continue;
 
     const ticket = run.ticketId ? ticketMap.get(run.ticketId) : undefined;
-    const wtFiles = await collectWorkspaceFiles(run.worktreePath);
-    const wtPkg = await inspectWorkspaceProject(run.worktreePath, wtFiles.topFiles);
-    const wtDemoEntry = await detectDemoEntryRelPath(run.worktreePath);
+    const worktree = await lookAt(run.id, run.worktreePath, run);
+    const { files: wtFiles, pkg: wtPkg, demoEntry: wtDemoEntry } = worktree;
     const shortId = run.id.slice(0, 8);
     const fallbackTitle = run.prompt.split('\n')[0]?.slice(0, 48) || `Run ${shortId}`;
     const label = ticket ? `${ticket.key}: ${ticket.title}` : `${fallbackTitle} (${shortId})`;
@@ -477,7 +593,7 @@ export async function computeProjectStatusSummary(params: {
       demoEntryRelPath: wtDemoEntry,
       demoUrl: wtDemoEntry ? `/api/projects/${project.id}/demo/${run.id}/` : null,
       updatedAt: run.endedAt ?? run.stateChangedAt ?? run.createdAt,
-      ...(await freshness(run.id, run.worktreePath, wtDemoEntry)),
+      ...worktree.freshness,
     });
   }
 

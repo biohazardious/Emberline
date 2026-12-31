@@ -16,6 +16,19 @@ import {
   pathsOverlap,
 } from './tickets/overlap.js';
 
+describe('overlapWait', () => {
+  it('stays quick with a great many slow patterns, and then compares by the fixed part', () => {
+    const slow = Array.from({ length: 400 }, (_, i) => `- \`lib/${i}*a*a*a*b\``).join('\n');
+    const paths = Array.from({ length: 400 }, (_, i) => `lib/${i}${'a'.repeat(100)}`);
+    const started = performance.now();
+    const wait = overlapWait({ id: 'a', body: `## Target Files\n${slow}` }, [
+      { ticketId: 'b', key: 'B-1', paths },
+    ]);
+    expect(performance.now() - started).toBeLessThan(1_500);
+    expect(wait?.key).toBe('B-1');
+  });
+});
+
 describe('claimedPaths', () => {
   it('reads list items and backticked paths of the Target Files section only', () => {
     const body = [

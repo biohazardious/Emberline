@@ -106,6 +106,8 @@ import {
   buildDemoTarget,
   isDemoBuildRunning,
   computeProjectStatusSummary,
+  statusRows,
+  WorkspaceLooks,
   effectiveFactorySettings,
   getCommitIdentity,
   getFactorySettings,
@@ -807,18 +809,17 @@ export function registerProjectRoutes(
     },
   );
 
+  const workspaceLooks = new WorkspaceLooks();
   app.get<{ Params: { id: string } }>(
     '/api/projects/:id/status',
     async (request): Promise<ProjectStatusSummary> => {
       const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
       if (!row) throw notFound('no such project');
       const project = toProject(row);
-      const projectTickets = tickets.list(project.id);
-      const projectRuns = runs.list(project.id);
       return computeProjectStatusSummary({
         project,
-        tickets: projectTickets,
-        runs: projectRuns,
+        ...statusRows(db, project.id),
+        looks: workspaceLooks,
         autoChainActive: tickets.isAutoChainActive(project.id),
         demoBuilds: readDemoBuilds(db, project.id),
         isBuilding: (targetId, workspacePath) =>

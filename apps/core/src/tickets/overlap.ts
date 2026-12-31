@@ -246,22 +246,26 @@ export function globToRegExp(glob: string): RegExp | null {
   }
 }
 
+/** Matching globs may take this long for one ticket; what is left is compared by its literal prefix. */
+const MATCH_BUDGET_MS = 100;
+
 /** Whether a literal path can be a file the glob names; by literal prefix when the glob is unparsable. */
-function globMatches(glob: string, file: string): boolean {
-  const regex = file.length > MAX_LENGTH ? null : globToRegExp(glob);
+function globMatches(glob: string, file: string, until = Infinity): boolean {
+  const regex = file.length > MAX_LENGTH || performance.now() > until ? null : globToRegExp(glob);
   return regex?.test(file) ?? file.startsWith(literalPrefix(glob));
 }
 
 /**
  * Whether two paths or globs can name the same file. Two globs overlap when one's literal prefix
- * extends the other's (conservative: they may well match a common file).
+ * extends the other's (conservative: they may well match a common file). After `until` (on the clock of
+ * `performance.now()`) a glob is compared by its prefix alone, which is as conservative.
  */
-export function pathsOverlap(a: string, b: string): boolean {
+export function pathsOverlap(a: string, b: string, until?: number): boolean {
   const aGlob = GLOB_CHARS.test(a);
   const bGlob = GLOB_CHARS.test(b);
   if (!aGlob && !bGlob) return a === b;
-  if (aGlob && !bGlob) return globMatches(a, b);
-  if (!aGlob && bGlob) return globMatches(b, a);
+  if (aGlob && !bGlob) return globMatches(a, b, until);
+  if (!aGlob && bGlob) return globMatches(b, a, until);
   const pa = literalPrefix(a);
   const pb = literalPrefix(b);
   return pa.startsWith(pb) || pb.startsWith(pa);
@@ -289,9 +293,10 @@ export function overlapWait(
 ): TicketOverlapWait | null {
   const claims = claimedPaths(ticket.body).filter((p) => !isHotPath(p));
   if (claims.length === 0) return null;
+  const until = performance.now() + MATCH_BUDGET_MS;
   for (const other of busy) {
     if (other.ticketId === ticket.id) continue;
-    const paths = claims.filter((claim) => other.paths.some((p) => pathsOverlap(claim, p)));
+    const paths = claims.filter((claim) => other.paths.some((p) => pathsOverlap(claim, p, until)));
     if (paths.length > 0) return { ticketId: other.ticketId, key: other.key, paths };
   }
   return null;

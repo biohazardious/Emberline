@@ -16,6 +16,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A menu closes when you leave it with Tab.
 - **Open shell** and **Open Claude** show that they are working, and open one terminal however often they are pressed.
 - A screen reader hears which tab of the live browser a close button closes.
+- The pages Preview, Worktrees and Browser no longer make the server walk through every task's folder every few seconds: a folder is looked at again once its commit, run or build changed, or after a while.
+- A task that names a great many file patterns, or a message made up to be hard to translate, no longer holds up the server.
 
 ## [0.25.0] - 2026-12-31
 

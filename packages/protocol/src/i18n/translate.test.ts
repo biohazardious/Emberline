@@ -94,6 +94,24 @@ describe('messageTranslator', () => {
     ).toMatch(/^main dalına hiçbir şey alınmadı: 8 commit.* 3 commit origin'de yok;/);
   });
 
+  it('takes no longer on a text made up to almost match', () => {
+    const made = Object.keys(tr).flatMap((key) => {
+      const [head = '', ...parts] = key.split(/\{\w+\}/);
+      const between = parts.slice(0, -1).join('');
+      return between ? [`${(head + between.repeat(4_000)).slice(0, 3_990)}\u0001`] : [];
+    });
+    expect(made.length).toBeGreaterThan(50);
+    const turkish = messageTranslator(tr, 'tr');
+    turkish('one to read the catalog');
+    let slowest = 0;
+    for (const text of made) {
+      const started = performance.now();
+      turkish(text);
+      slowest = Math.max(slowest, performance.now() - started);
+    }
+    expect(slowest).toBeLessThan(400);
+  });
+
   it('leaves a very long text as it is, without delay', () => {
     const turkish = messageTranslator(tr, 'tr');
     const long = `main moved on (${'A-1, and '.repeat(5_000)}`;

@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ProjectStatusSummary, WorkspaceDemoTarget } from '@emberline/protocol';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readProjectSettings, writeProjectSettings } from './db/project-settings.js';
 import { runs } from './db/schema.js';
 import {
@@ -35,6 +35,7 @@ import {
   captureBrowserViewportSnapshot,
   hasVerifiableBuildTarget,
 } from './factory/demo.js';
+import { WorkspaceLooks } from './factory/workspace-status.js';
 import { workspaceHeadSha, worktreeHeadSha } from './runs/git.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 import { rmTemp } from './test-rm.js';
@@ -50,6 +51,33 @@ function repo(dir: string): string {
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'init');
   return git(dir, 'rev-parse', 'HEAD');
 }
+
+describe('looks into a workspace', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'look-'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    rmTemp(dir);
+  });
+
+  it('are repeated only once something changed or they are old', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const looks = new WorkspaceLooks();
+    const files = async (stamp: string, working = false) =>
+      (await looks.at(dir, stamp, working)).files.fileCount;
+    expect(await files('one')).toBe(0);
+    writeFileSync(path.join(dir, 'a.txt'), 'a');
+    expect(await files('one')).toBe(0);
+    expect(await files('two')).toBe(1);
+    writeFileSync(path.join(dir, 'b.txt'), 'b');
+    vi.setSystemTime(Date.now() + 11_000);
+    expect(await files('two')).toBe(1);
+    // An agent works there.
+    expect(await files('two', true)).toBe(2);
+  });
+});
 
 describe('workspace HEAD without spawning git', () => {
   let dir: string;
