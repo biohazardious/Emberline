@@ -9,6 +9,7 @@ import {
   laneOf,
   localModelName,
   modelLabel,
+  type PassedOver,
   PROVIDER_REGISTRY,
   type QuotaWindow,
   readyAgents,
@@ -22,7 +23,7 @@ import { routeName, Workers } from '../assistant/workers.js';
 import type { HowToRun } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
-import { runStructuredCommand, structuredCommand } from '../factory/rival-critic.js';
+import { AGY_READS, runStructuredCommand, structuredCommand } from '../factory/rival-critic.js';
 import { chainOf, getFactorySettings, getProviderEnvFromSettings, routeUsable } from '../factory/settings.js';
 import { answeringRoute } from '../endpoints/store.js';
 import { execGitFile } from '../git-exec.js';
@@ -269,6 +270,8 @@ export interface Reading<T> {
   answer: T;
   /** The agent and its model. */
   by: string;
+  /** Those that were asked before it, and why they did not do it. */
+  passed: PassedOver[];
   /** A model on the person's own server, which is mostly a small one. */
   local: boolean;
   tokens: number;
@@ -386,11 +389,14 @@ export class ProjectReader {
           : 'No agent is ready to read the project. Set one up in Settings, under Agents.',
       );
     let tokens = 0;
-    const failures: string[] = [];
+    const passed: PassedOver[] = [];
+    const pass = (route: AssistantRoute, why: string) => passed.push({ name: routeName(route), why });
+    if (where.route && !this.offers(where.projectId, where.route))
+      pass(where.route, `${routeName(where.route)} is at its usage limit or not ready`);
     for (const route of routes) {
       if (where.stopped()) break;
       if (!this.open(route)) {
-        failures.push(`${routeName(route)} is at its usage limit or not ready`);
+        pass(route, `${routeName(route)} is at its usage limit or not ready`);
         continue;
       }
       let said = await this.askRoute(route, prompt, schema, where);
@@ -409,8 +415,9 @@ export class ProjectReader {
         answer = said.ok ? accept(said.output) : null;
       }
       if (answer && answer !== UNREAD)
-        return { answer, by: routeName(route), local: isLocalModel(route.model), tokens };
-      failures.push(
+        return { answer, by: routeName(route), passed, local: isLocalModel(route.model), tokens };
+      pass(
+        route,
         answer === UNREAD
           ? `${routeName(route)} answered without reading the project`
           : said.ok
@@ -418,7 +425,8 @@ export class ProjectReader {
             : said.reason,
       );
     }
-    throw new NobodyReads(`No agent could do it: ${[...new Set(failures)].join('; ')}`, tokens);
+    const reasons = [...new Set(passed.map(({ why }) => why))];
+    throw new NobodyReads(`No agent could do it: ${reasons.join('; ')}`, tokens);
   }
 
   private async askRoute(
@@ -458,7 +466,7 @@ export class ProjectReader {
     const env = getProviderEnvFromSettings(db, route.agent, route.credential);
     const command = structuredCommand(route.agent, prompt, route.model, schema, cliModel, false, {
       timeoutMs: READ_TIMEOUT_MS,
-      folder: 'You are in a folder with copies of the project, without its hidden files.',
+      folder: `You are in a folder with copies of the project, without its hidden files. ${AGY_READS}`,
     });
     if (!command)
       return askInWords(route.agent, name, {

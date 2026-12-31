@@ -19,7 +19,7 @@ import {
   selectRivalCriticAgent,
 } from './factory/slop-guard.js';
 import { inOwnFolder } from './factory/own-folder.js';
-import { withReviewDiff } from './factory/rival-critic.js';
+import { runStructuredCommand, structuredCommand, withReviewDiff } from './factory/rival-critic.js';
 import { rmTemp } from './test-rm.js';
 
 let dir: string;
@@ -108,7 +108,13 @@ describe('cross-provider critic', () => {
     });
     expect(res.issues[0]).toMatchObject({ file: 'math.js:1', severity: 'critical' });
     expect(res.followUpPrompt).toContain('[Cross-Provider Review · ANTIGRAVITY');
-    expect(readFileSync(path.join(dir, 'agy.args'), 'utf8')).toMatch(/^--mode\nplan/);
+    const args = readFileSync(path.join(dir, 'agy.args'), 'utf8').split('\n');
+    expect(args.slice(2, 4)).toEqual(['--mode', 'plan']);
+    // Refused by a rule, not asked for: agy ends without an answer at the first thing it has to ask.
+    expect((JSON.parse(args[1]!) as { permissions: { deny: string[] } }).permissions.deny).toEqual(
+      expect.arrayContaining(['command(*)', 'write_file(*)', 'unsandboxed(*)']),
+    );
+    expect(args[1]).not.toContain('read_file');
     const input = readFileSync(path.join(dir, 'agy.input'), 'utf8');
     expect(input).toContain('-export const add = (a, b) => a + b;');
     expect(input).toContain('+export const add = (a, b) => a - b;');
@@ -131,7 +137,7 @@ describe('cross-provider critic', () => {
       local: null,
     });
     expect(res).toMatchObject({ reviewSource: 'rival', verdict: 'PASS' });
-    expect(readFileSync(path.join(dir, 'tries'), 'utf8')).toBe('--mode\n-p\n');
+    expect(readFileSync(path.join(dir, 'tries'), 'utf8')).toBe('--settings\n-p\n');
   });
 
   it('reviews an old Gemini CLI run without throwing, naming its author as it ran', async () => {
@@ -325,7 +331,7 @@ describe('the folder Antigravity reviews in', () => {
     const [diff] = found.filter((f) => f.startsWith('./.'));
     expect(diff).toMatch(/^\.\/\.emberline\/review-[\w-]+\.diff$/);
     expect(found.filter((f) => f !== diff).sort()).toEqual(
-      ['./big.txt', './math.js', './new-file.js', './src/ağaç 1.js'].sort(),
+      ['./big.txt', './files-in-this-folder.txt', './math.js', './new-file.js', './src/ağaç 1.js'].sort(),
     );
     expect(readFileSync(path.join(dir, 'input'), 'utf8')).toContain(
       `The whole diff is in ${diff!.slice(2)}:`,
@@ -344,13 +350,37 @@ describe('the folder Antigravity reviews in', () => {
       { files: ['../secret.txt', 'up/secret.txt', path.join(dir, 'secret.txt'), 'math.js'] },
       async (at) => {
         folder = at;
-        expect(readdirSync(at)).toEqual(['math.js']);
+        expect(readdirSync(at).sort()).toEqual(['files-in-this-folder.txt', 'math.js']);
+        expect(readFileSync(path.join(at, 'files-in-this-folder.txt'), 'utf8')).toBe('math.js\n');
         throw new Error('stopped');
       },
     );
     await expect(work).rejects.toThrow('stopped');
     expect(folder).not.toBe('');
     expect(existsSync(folder)).toBe(false);
+  });
+});
+
+describe('Antigravity asked once', () => {
+  const ask = async (envelope: object, env: Record<string, string> = {}) => {
+    process.env.EMBERLINE_AGY_COMMAND = fakeReviewer('agy', envelope);
+    const command = structuredCommand('antigravity', 'Look.', 'auto', '{"type":"object"}', undefined, true)!;
+    const answer = await runStructuredCommand('antigravity', command, repo, 20_000, env);
+    const args = readFileSync(path.join(dir, 'agy.args'), 'utf8').split('\n');
+    return { answer, settings: JSON.parse(args[args.indexOf('--settings') + 1]!) as object };
+  };
+
+  it('uses the Gemini API key where the route chose it', async () => {
+    expect((await ask({ structured_output: {} })).settings).not.toHaveProperty('modelProvider');
+    expect((await ask({ structured_output: {} }, { GEMINI_API_KEY: 'k' })).settings).toMatchObject({
+      modelProvider: 'gemini',
+      permissions: { deny: expect.arrayContaining(['read_file(*)', 'command(*)']) as string[] },
+    });
+  });
+
+  it('says which refused tool it ended at', async () => {
+    const { answer } = await ask({ response: '', denied_actions: [{ action: 'x', display_name: 'Bash' }] });
+    expect(answer).toMatchObject({ ok: false, reason: expect.stringMatching(/refused here \(Bash\)/) });
   });
 });
 

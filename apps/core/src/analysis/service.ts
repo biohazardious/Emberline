@@ -18,6 +18,7 @@ import {
   FindingIssueBody,
   FindingTasksBody,
   isScanTopic,
+  type PassedOver,
   type QuotaWindow,
   type Run,
   SCAN_TOPICS,
@@ -304,15 +305,15 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     }
   }
 
-  /** What the person looked for the last time, or everything. No agent starts on what is found. */
+  /** What the settings say, read by whom the person chose the last time. No agent starts on what is found. */
   private scheduledChoice(projectId: string): StartAnalysisBody {
-    const { last, automatic } = this.view(projectId);
-    return last
-      ? { ...last, startWork: 'none' }
-      : {
-          topics: automatic === null ? [...SCAN_TOPICS] : [...SCAN_TOPICS, ...DEEP_TOPICS],
-          explain: automatic !== null,
-        };
+    const { last, automatic, settings } = this.view(projectId);
+    const possible = automatic === null ? [...SCAN_TOPICS] : [...SCAN_TOPICS, ...DEEP_TOPICS];
+    return {
+      topics: settings.topics ?? possible,
+      explain: automatic !== null && (last?.explain ?? true),
+      route: last?.route ?? null,
+    };
   }
 
   begin(projectId: string, input: unknown): AnalysisSummary {
@@ -535,7 +536,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     const others = () =>
       this.findings(id).filter((f) => f.topic !== topic && !(f.falseAlarm && f.judge === 'agent'));
     const limit = this.now(id)?.steps.find((step) => step.topic === topic)?.limit ?? DEFAULT_LIMIT;
-    const { answer, by, local, tokens } = await this.reader.read(
+    const { answer, by, passed, local, tokens } = await this.reader.read(
       topic,
       before.map((f) => ({ id: f.id, problem: f.problem, file: f.file, hidden: !stands(f) })),
       others(),
@@ -577,7 +578,16 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     // What it was asked about and said nothing of stays; those hidden stay hidden.
     const kept = before.filter((b) => !used.has(b.id) && !answer.fixed.includes(b.id));
     this.save(id, topic, by, [...found, ...kept].sort(byLevel));
-    this.setStep(id, topic, { state: 'done', by }, tokens);
+    this.setStep(id, topic, { state: 'done', by, passed: this.passed(passed) }, tokens);
+  }
+
+  private passed(passed: readonly PassedOver[]): PassedOver[] | undefined {
+    if (passed.length === 0) return undefined;
+    const known = knownSecrets(this.db);
+    return passed.map(({ name, why }) => ({
+      name,
+      why: clipText(stripControlChars(maskSecrets(why, known)), 500),
+    }));
   }
 
   private async explain(id: number, where: Where): Promise<void> {
@@ -587,7 +597,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       .sort((a, b) => Number(a.falseAlarm) - Number(b.falseAlarm))
       .slice(0, EXPLAINED);
     if (found.length === 0) return this.setStep(id, 'explain', { state: 'done', nothing: true });
-    const { answer, by, tokens } = await this.reader.explain(
+    const { answer, by, passed, tokens } = await this.reader.explain(
       found.map(({ id, level, problem, why, file, line, detail }) => ({
         id,
         level,
@@ -630,7 +640,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
           .run();
       }
     });
-    this.setStep(id, 'explain', { state: 'done', by }, tokens);
+    this.setStep(id, 'explain', { state: 'done', by, passed: this.passed(passed) }, tokens);
   }
 
   private cleaner(): (text: string) => string {

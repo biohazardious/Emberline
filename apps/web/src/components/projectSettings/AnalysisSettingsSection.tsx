@@ -1,10 +1,14 @@
 import {
   type AnalysisSettingsView,
+  type AnalysisTopic,
+  DEEP_TOPICS,
   MAX_FINDING_LIMIT,
   type Project,
+  SCAN_TOPICS,
   type UpdateAnalysisSettingsBody,
 } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
+import { TOPIC_TEXT } from '../../analysisText';
 import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
@@ -16,6 +20,7 @@ import { SwitchRow } from '../settings/fields';
 import { Select } from '../ui/Select';
 import { SettingRow } from '../ui/SettingRow';
 
+const TOPICS: readonly AnalysisTopic[] = [...SCAN_TOPICS, ...DEEP_TOPICS];
 const LIMITS = [5, 10, 15, 25, 35, MAX_FINDING_LIMIT];
 
 /** When the project is analyzed by itself, and how much an agent may write down. */
@@ -65,7 +70,7 @@ export function AnalysisSettingsSection({ project }: { project: Project }) {
                 : t('Emberline looks the project over regularly, at the time you choose.')
             }
             details={t(
-              'It looks for what you chose in the last analysis, or for everything if there was none. You get a message only when it finds something new. No agent starts on what it finds. Reading the project uses tokens each time.',
+              'You get a message only when it finds something new. No agent starts on what it finds. Quick scans use no tokens unless an agent explains them. Reading the project uses tokens each time.',
             )}
             checked={data.scheduled}
             onChange={(scheduled) => void save({ scheduled })}
@@ -82,6 +87,29 @@ export function AnalysisSettingsSection({ project }: { project: Project }) {
               )}
               <p className="muted small">{t('Time zone: {timeZone}', { timeZone: data.timeZone })}</p>
             </form>
+          )}
+          {data.scheduled && (
+            <fieldset className="analysis-topics" disabled={saving}>
+              <legend>{t('What it looks at by itself')}</legend>
+              {TOPICS.map((topic) => {
+                const chosen = data.topics ?? TOPICS;
+                const on = chosen.includes(topic);
+                return (
+                  <label key={topic}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      // One has to stay: to look at nothing, it is turned off above.
+                      disabled={on && chosen.length === 1}
+                      onChange={() =>
+                        void save({ topics: TOPICS.filter((o) => (o === topic) !== chosen.includes(o)) })
+                      }
+                    />
+                    {TOPIC_TEXT[topic].name}
+                  </label>
+                );
+              })}
+            </fieldset>
           )}
           <SettingRow
             htmlFor="analysis-limit"

@@ -23,7 +23,7 @@ import { noteAnswerCost } from '../usage/answer-costs.js';
 import type { Tokens } from '../usage/claude-usage.js';
 import { noteAnswerTokens } from '../usage/unsaved-answers.js';
 import { SCRATCH_EXCLUDES } from './merge.js';
-import { type Copies, inOwnFolder } from './own-folder.js';
+import { type Copies, inOwnFolder, LIST_NAME } from './own-folder.js';
 import { branchBase } from './slop-guard.js';
 
 /** Total diff text in the reviewer's prompt; what does not fit it reads itself ({@link withReviewDiff}). */
@@ -93,24 +93,29 @@ export const CLAUDE_READ_ONLY: readonly string[] = [
   ...['--setting-sources', 'user'],
 ];
 
-/** Antigravity takes hooks, servers and plugins from any folder it works in, so it gets one of its own. */
-const AGY_FOLDER =
-  'You are in a folder with copies of the changed files, if there are any. The rest of the repository is not here, so do not report it as missing.';
+/** Antigravity has no tool that lists a folder, and finds out only by trying that commands are refused. */
+export const AGY_READS = `Commands are refused here, also ls and grep. ${LIST_NAME} has the path of every file: read it first, then the files with your tool for that.`;
 
-/** Antigravity cannot be started without its tools, so each use of one is refused. */
-const AGY_NO_TOOLS = JSON.stringify({
-  permissions: {
-    deny: [
-      'read_file(*)',
-      'write_file(*)',
-      'command(*)',
-      'unsandboxed(*)',
-      'mcp(*)',
-      'read_url(*)',
-      'execute_url(*)',
-    ],
-  },
-});
+/** Antigravity takes hooks, servers and plugins from any folder it works in, so it gets one of its own. */
+const AGY_FOLDER = `You are in a folder with copies of the changed files, if there are any. The rest of the repository is not here, so do not report it as missing. ${AGY_READS}`;
+
+/**
+ * Antigravity cannot be started without its tools. Without a terminal it ends at the first use of one
+ * that it would have to ask for, and with no answer; what a rule refuses it works around.
+ */
+const AGY_ONLY_READS = [
+  'write_file(*)',
+  'command(*)',
+  'unsandboxed(*)',
+  'mcp(*)',
+  'read_url(*)',
+  'execute_url(*)',
+];
+const agySettings = (noTools: boolean): string =>
+  JSON.stringify({ permissions: { deny: noTools ? ['read_file(*)', ...AGY_ONLY_READS] : AGY_ONLY_READS } });
+/** Antigravity uses the key in its environment only with this among its settings. */
+const withGeminiKey = (arg: string): string =>
+  arg.startsWith('{"permissions":') ? `{"modelProvider":"gemini",${arg.slice(1)}` : arg;
 
 /**
  * The non-interactive command of a CLI that answers with structured output under `schema`, read-only
@@ -154,7 +159,8 @@ export function structuredCommand(
         path.join(process.env.EMBERLINE_TOOLS_DIR ?? '/opt/ai-tools', 'bin', 'agy'),
       args: [
         // Without -p it reads the prompt on its standard input.
-        ...(noTools ? ['--settings', AGY_NO_TOOLS] : []),
+        '--settings',
+        agySettings(noTools),
         '--mode',
         'plan',
         '--output-format',
@@ -383,6 +389,9 @@ function answeredNothing(stdout: string): boolean {
   }
 }
 
+/** What Antigravity ended at without an answer, as it names it. */
+const Denied = z.object({ denied_actions: z.array(z.object({ display_name: z.string() })).min(1) });
+
 type StructuredAnswer =
   | { ok: true; output: unknown; tokens: number | null }
   | { ok: false; reason: string; tokens?: number | null };
@@ -399,10 +408,14 @@ export async function runStructuredCommand(
   env: Record<string, string> = {},
   how: HowToRun = {},
 ): Promise<StructuredAnswer> {
-  if (!command.copies) return runIn(agent, command, cwd, timeoutMs, env, how);
-  return inOwnFolder(cwd, command.copies, (folder) =>
-    runIn(agent, command, folder, timeoutMs, env, how),
-  ).catch((error: Error) => ({ ok: false, reason: error.message }));
+  const chosen =
+    agent === 'antigravity' && env.GEMINI_API_KEY
+      ? { ...command, args: command.args.map(withGeminiKey) }
+      : command;
+  if (!chosen.copies) return runIn(agent, chosen, cwd, timeoutMs, env, how);
+  return inOwnFolder(cwd, chosen.copies, (folder) => runIn(agent, chosen, folder, timeoutMs, env, how)).catch(
+    (error: Error) => ({ ok: false, reason: error.message }),
+  );
 }
 
 async function runIn(
@@ -466,6 +479,13 @@ async function runIn(
       tokens,
     };
   }
+  const denied = envelope.structured_output == null ? Denied.safeParse(envelope).data : undefined;
+  if (denied)
+    return {
+      ok: false,
+      reason: `${agent} wanted to use a tool that is refused here (${denied.denied_actions[0]!.display_name.slice(0, 60)}) and gave no answer`,
+      tokens,
+    };
   return { ok: true, output: envelope.structured_output, tokens };
 }
 

@@ -2206,7 +2206,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       // As it is now: a person may have postponed, moved or deleted it while the ones before it started.
       const next = this.find(queued.id);
       if (next?.status !== queued.status || next.startAt !== null || next.external?.triage) continue;
-      if (next.blockedBy.length > 0) continue;
+      // What was started together can shrink meanwhile, too.
+      if (next.blockedBy.length > 0 || (only && !only.has(next.id))) continue;
       const places = full();
       if (places.working && places.waiting) break;
       // The budget counts every run started in this pass too.

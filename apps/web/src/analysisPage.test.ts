@@ -11,7 +11,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { progressText, reportTitle } from './analysisText';
+import { progressText, replacements, reportTitle } from './analysisText';
 import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, waitFor } from './domRender';
 import { AnalysisPage } from './pages/AnalysisPage';
 
@@ -68,9 +68,31 @@ const view = (fields: Partial<AnalysesView> = {}): AnalysesView => ({
   analyses: [],
   agents: [{ agent: 'claude', models: [{ id: 'opus', label: 'Opus' }] }],
   automatic: 'Claude Opus',
-  settings: { scheduled: false, cron: '0 3 * * 1', maxFindings: 25, nextAt: null, timeZone: 'UTC' },
+  settings: {
+    scheduled: false,
+    cron: '0 3 * * 1',
+    topics: null,
+    maxFindings: 25,
+    nextAt: null,
+    timeZone: 'UTC',
+  },
   last: null,
   ...fields,
+});
+
+it('says once which parts another agent did than the one asked', () => {
+  const step = (topic: 'bugs' | 'ui' | 'speed', passed?: { name: string; why: string }[]) => ({
+    topic,
+    state: 'done' as const,
+    found: 0,
+    error: null,
+    by: 'Claude Opus',
+    passed,
+  });
+  const asked = [{ name: 'AGY', why: 'AGY timed out' }];
+  expect(replacements([step('bugs', asked), step('ui', asked), step('speed')])).toEqual([
+    { parts: 'Bugs, Design and use', by: 'Claude Opus', instead: 'AGY', reasons: ['AGY timed out'] },
+  ]);
 });
 
 /** The bodies that were sent, by their address. */

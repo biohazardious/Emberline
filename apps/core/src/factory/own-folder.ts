@@ -4,11 +4,14 @@ import { execCommand, lastWords, RUNNER_BIN, runnerSystemCommand } from '../comm
 
 const MAX_FILES = 300;
 const PREPARE_TIMEOUT_MS = 30_000;
+/** Beside the copies: the path of each, for a CLI that cannot list a folder. */
+export const LIST_NAME = 'files-in-this-folder.txt';
 
 /**
  * Runs in the project's folder, as the agents' user. Copies plain files only, under the names they
  * have there: no links, nothing reached through one, nothing the agents take settings or rules from.
  */
+
 const COPY_SCRIPT = `
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,6 +19,7 @@ const [folder, extra, ...names] = process.argv.slice(1);
 const root = fs.realpathSync('.');
 const RULES = /^(agents|claude|gemini|copilot-instructions)(\\..+)?\\.md$/i;
 let room = 20 * 1024 * 1024;
+const copied = [];
 fs.mkdirSync(folder, { mode: 0o700 });
 for (const name of names) {
   try {
@@ -31,12 +35,18 @@ for (const name of names) {
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.writeFileSync(to, fs.readFileSync(file), { flag: 'wx', mode: 0o600 });
       room -= about.size;
+      copied.push(name);
     } finally {
       fs.closeSync(file);
     }
   } catch {
     // A deleted file, or one that cannot be read: the diff has its changes.
   }
+}
+try {
+  fs.writeFileSync(path.join(folder, '${LIST_NAME}'), copied.join('\\n') + '\\n', { flag: 'wx', mode: 0o600 });
+} catch {
+  // The project has a file of this name.
 }
 `;
 

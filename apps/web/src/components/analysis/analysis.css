@@ -93,6 +93,27 @@
   margin: 0;
 }
 
+.analysis-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0 0 12px;
+  border: 0;
+}
+
+.analysis-topics legend {
+  padding: 0 0 4px;
+}
+
+.analysis-topics label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
 .analysis-choice > span:nth-child(2),
 .analysis-step > span:nth-child(2) {
   flex: 1;

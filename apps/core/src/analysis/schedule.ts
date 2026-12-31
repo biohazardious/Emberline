@@ -9,7 +9,12 @@ import { badRequest } from '../errors.js';
 import { DEFAULT_LIMIT } from './reader.js';
 
 const KEY = 'analysisSettings';
-const DEFAULTS: AnalysisSettings = { scheduled: false, cron: '0 3 * * 1', maxFindings: DEFAULT_LIMIT };
+const DEFAULTS: AnalysisSettings = {
+  scheduled: false,
+  cron: '0 3 * * 1',
+  topics: null,
+  maxFindings: DEFAULT_LIMIT,
+};
 /** An analysis can take an hour and many tokens. */
 const LEAST_GAP_MS = 60 * 60_000;
 

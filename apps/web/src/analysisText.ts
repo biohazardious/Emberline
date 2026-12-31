@@ -44,6 +44,23 @@ export const LEVEL_TEXT: Record<FindingLevel, string> = {
 export const stepName = (step: AnalysisStep): string =>
   step.topic === 'explain' ? t('Plain words') : TOPIC_TEXT[step.topic].name;
 
+/** The steps that `by` did because those asked before could not; one entry for the same swap. */
+export function replacements(
+  steps: readonly AnalysisStep[],
+): { parts: string; by: string; instead: string; reasons: string[] }[] {
+  const swaps = new Map<string, { names: string[]; by: string; instead: string; reasons: string[] }>();
+  for (const step of steps) {
+    if (step.state !== 'done' || !step.by || !step.passed?.length) continue;
+    const instead = [...new Set(step.passed.map((p) => p.name))].join(', ');
+    const reasons = [...new Set(step.passed.map((p) => p.why))];
+    const key = JSON.stringify([step.by, instead, reasons]);
+    const same = swaps.get(key);
+    if (same) same.names.push(stepName(step));
+    else swaps.set(key, { names: [stepName(step)], by: step.by, instead, reasons });
+  }
+  return [...swaps.values()].map(({ names, ...swap }) => ({ parts: names.join(', '), ...swap }));
+}
+
 export function stepText(step: AnalysisStep): string {
   switch (step.state) {
     case 'waiting':

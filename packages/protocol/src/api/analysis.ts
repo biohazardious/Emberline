@@ -28,6 +28,14 @@ export const FINDING_LEVELS = ['urgent', 'important', 'minor'] as const;
 export const FindingLevel = z.enum(FINDING_LEVELS);
 export type FindingLevel = z.infer<typeof FindingLevel>;
 
+/** An agent that was asked first and could not do it. */
+export const PassedOver = z.object({
+  /** The agent and its model. */
+  name: z.string(),
+  why: z.string(),
+});
+export type PassedOver = z.infer<typeof PassedOver>;
+
 export const AnalysisStep = z.object({
   /** `explain`: an agent puts what the scanners found into plain words. */
   topic: z.union([AnalysisTopic, z.literal('explain')]),
@@ -40,6 +48,8 @@ export const AnalysisStep = z.object({
   error: z.string().nullable(),
   /** The scanner, or the agent and its model. */
   by: z.string().nullable(),
+  /** In whose place `by` did it, in the order they were asked. */
+  passed: z.array(PassedOver).optional(),
 });
 export type AnalysisStep = z.infer<typeof AnalysisStep>;
 
@@ -126,6 +136,8 @@ export const AnalysisSettings = z.object({
   /** It starts by itself, at the times of `cron`. */
   scheduled: z.boolean(),
   cron: z.string().trim().min(1).max(100),
+  /** What one that starts by itself looks for; null: everything the agents and scanners can do. */
+  topics: z.array(AnalysisTopic).min(1).max(AnalysisTopic.options.length).nullable(),
   /** How many new findings an agent may write for each topic. */
   maxFindings: z.number().int().min(1).max(MAX_FINDING_LIMIT),
 });

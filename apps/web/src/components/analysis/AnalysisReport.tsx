@@ -19,6 +19,7 @@ import {
   findingPlace,
   findingText,
   LEVEL_TEXT,
+  replacements,
   reportLimit,
   reportNote,
   reportTitle,
@@ -158,6 +159,7 @@ export function AnalysisReport({
       </section>
 
       <Unfinished report={report} busy={busy} onRetry={() => void act(onRetry)} />
+      <InPlaceOf report={report} />
       <Work
         projectId={projectId}
         report={report}
@@ -385,6 +387,28 @@ function Unfinished({ report, busy, onRetry }: { report: Analysis; busy: boolean
       <button type="button" className="btn btn-sm" disabled={busy} onClick={onRetry}>
         {stopped.length > 0 ? t('Continue') : t('Try again')}
       </button>
+    </section>
+  );
+}
+
+/** The parts that another agent did than the one asked first, and why. */
+function InPlaceOf({ report }: { report: Analysis }) {
+  const swaps = replacements(report.steps);
+  if (report.state === 'running' || swaps.length === 0) return null;
+  return (
+    <section className="banner banner-warn">
+      {swaps.map(({ parts, by, instead, reasons }) => (
+        <div key={parts}>
+          <p>
+            <strong>{t('{parts}: {by} did this instead of {instead}.', { parts, by, instead })}</strong>
+          </p>
+          {reasons.map((why) => (
+            <p key={why} className="muted small">
+              {tServer(why)}
+            </p>
+          ))}
+        </div>
+      ))}
     </section>
   );
 }

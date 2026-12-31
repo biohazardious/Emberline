@@ -3271,6 +3271,8 @@ const tr: Catalog = {
     "Bu deponun issue'larını herkes okuyabilir, yani bu bir güvenlik açığını yabancılara söylemek olur.",
   'No agent could do it: {list}': 'Hiçbir ajan yapamadı: {list}',
   '{model} answered without reading the project': '{model} projeyi okumadan yanıt verdi',
+  '{agent} wanted to use a tool that is refused here ({tool}) and gave no answer':
+    '{agent} burada izin verilmeyen bir araç kullanmak istedi ({tool}) ve yanıt vermedi',
   'The scan took too long.': 'Tarama çok uzun sürdü.',
   'The scan found more than can be shown.': 'Tarama gösterilebilecekten fazlasını buldu.',
   'The list of known vulnerabilities could not be downloaded: {reason}':

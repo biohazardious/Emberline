@@ -4090,8 +4090,10 @@ const tr: Catalog = {
   '{when}. Next: {time}': '{when}. Sıradaki: {time}',
   'Emberline looks the project over regularly, at the time you choose.':
     'Emberline projeyi seçtiğiniz zamanda düzenli olarak gözden geçirir.',
-  'It looks for what you chose in the last analysis, or for everything if there was none. You get a message only when it finds something new. No agent starts on what it finds. Reading the project uses tokens each time.':
-    'Son analizde seçtiğiniz konulara bakar, henüz analiz yapılmadıysa hepsine. Yalnızca yeni bir şey bulduğunda mesaj alırsınız. Bulduklarını düzeltmeye kendiliğinden başlamaz. Projeyi okumak her seferinde token harcar.',
+  'What it looks at by itself': 'Kendiliğinden baktığı konular',
+  '{parts}: {by} did this instead of {instead}.': '{parts}: {instead} yerine {by} yaptı.',
+  'You get a message only when it finds something new. No agent starts on what it finds. Quick scans use no tokens unless an agent explains them. Reading the project uses tokens each time.':
+    'Yalnızca yeni bir şey bulduğunda mesaj alırsınız. Bulduklarını düzeltmeye kendiliğinden başlamaz. Hızlı taramalar, bir ajan açıklamadıkça token harcamaz. Projeyi okumak her seferinde token harcar.',
   'New findings for each topic, at most': 'Konu başına en fazla yeni bulgu',
   'A limit, not a goal: the agent may write fewer, or none when all is well.':
     'Bu bir sınırdır, hedef değildir: ajan daha az yazabilir, her şey yolundaysa hiç yazmayabilir.',

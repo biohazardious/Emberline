@@ -47,7 +47,7 @@ A task can have up to ten labels, such as `bug` or `later`. Type them in the tas
 
 An analysis looks a whole project over. Its scans use no tokens; for the other topics an agent reads the code. Two things are set in the project's settings, under Analysis:
 
-- **Analyze by itself** starts one regularly: every day, on weekdays, every week, every month, or by a cron expression, once an hour at most. It is off until you turn it on. It looks for what you chose in the last analysis, or for everything if there was none, and starts no agent on what it finds. You get a message only when something new is found, or when it did not work. One that was due while Emberline was stopped starts once Emberline runs again.
+- **Analyze by itself** starts one regularly: every day, on weekdays, every week, every month, or by a cron expression, once an hour at most. It is off until you turn it on. Choose there what it looks at; until you do, it looks at everything. What you pick when you start an analysis yourself does not change that. It starts no agent on what it finds. You get a message only when something new is found, or when it did not work. One that was due while Emberline was stopped starts once Emberline runs again.
 - **New findings for each topic, at most** is the limit for the agent, 25 unless you change it. It is a limit and no goal: a short or an empty list is fine. Findings of an earlier analysis that still hold are listed as well and do not count towards it.
 
 ## Docker engine

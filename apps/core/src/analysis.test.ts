@@ -696,7 +696,12 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     expect(await ok('GET', settings)).toMatchObject({ scheduled: false, maxFindings: 25, nextAt: null });
     expect((await h.api('PATCH', settings, { cron: '*/5 * * * *' })).statusCode).toBe(400);
     expect((await h.api('PATCH', settings, { cron: 'often' })).statusCode).toBe(400);
-    const on = await ok<AnalysisSettingsView>('PATCH', settings, { scheduled: true, cron: '0 3 * * *' });
+    expect((await h.api('PATCH', settings, { topics: [] })).statusCode).toBe(400);
+    const on = await ok<AnalysisSettingsView>('PATCH', settings, {
+      scheduled: true,
+      cron: '0 3 * * *',
+      topics: ['bugs'],
+    });
     expect(Date.parse(on.nextAt!)).toBeGreaterThan(Date.now());
     expect((await h.api('GET', '/api/upcoming')).json()).toMatchObject([
       { kind: 'analysis', projectId: shop.id, at: on.nextAt },
@@ -715,6 +720,7 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
         service.tick(new Date(Date.now() + days * 86_400_000));
         const [latest] = (await view()).analyses;
         expect(latest!.id).toBeGreaterThan(before);
+        // What the person looked for since then is not what it looks for.
         expect(latest).toMatchObject({ scheduled: true, steps: [{ topic: 'bugs' }] });
         return over(latest!.id);
       };
@@ -724,15 +730,40 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
       await due(1);
       expect(told).toEqual([]);
       agent({ findings: [thought({ problem: 'It is slow to stop.', line: 9 })], fixed: [] });
+      scanner('gitleaks', []);
+      await look({ topics: ['keys'] });
       const last = await due(2);
       expect(told).toEqual(['It found 1 new thing.']);
       expect(last.findings.find((f) => f.problem === 'It is slow to stop.')!.task).toBeNull();
       // Each time is due once.
       service.tick(new Date(Date.now() + 2 * 86_400_000));
-      expect((await view()).analyses).toHaveLength(3);
+      expect((await view()).analyses).toHaveLength(4);
     } finally {
       service.close();
     }
+  });
+
+  it('says in whose place an agent read the project, and why', async () => {
+    agent({ findings: [], fixed: [] });
+    await ok('POST', url(), { topics: ['bugs'] });
+    const [{ id }] = (await view()).analyses as [AnalysisSummary];
+    await over(id);
+    expect((await report(id)).steps[0]!.passed).toBeUndefined();
+    // Chosen, and gone by the time it is asked.
+    const route = { agent: 'antigravity' as const, model: 'auto' as const };
+    h.t.db.update(analyses).set({ route, state: 'stopped' }).where(eq(analyses.id, id)).run();
+    const steps = h.t.db.select().from(analyses).where(eq(analyses.id, id)).get()!.steps;
+    h.t.db
+      .update(analyses)
+      .set({ steps: steps.map((s) => ({ ...s, state: 'stopped' as const })) })
+      .where(eq(analyses.id, id))
+      .run();
+    await ok('POST', url(`/${id}/retry`));
+    expect((await over(id)).steps[0]).toMatchObject({
+      state: 'done',
+      by: expect.stringMatching(/^Claude/),
+      passed: [{ name: 'AGY', why: expect.stringMatching(/not ready/) }],
+    });
   });
 
   it('keeps to the limit of the project, which what is known already does not fill', async () => {
