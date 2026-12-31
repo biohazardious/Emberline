@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.27.1] - 2027-01-01
+
 ### Fixed
 
 - A task that the assistant started for you and that you postponed waits for its time, also when what it waited for is done.
@@ -1669,7 +1671,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.27.1...HEAD
+[0.27.1]: https://github.com/biohazardious/emberline/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/biohazardious/emberline/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/biohazardious/emberline/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/biohazardious/emberline/compare/v0.24.2...v0.25.0
