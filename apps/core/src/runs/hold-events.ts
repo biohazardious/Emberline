@@ -12,6 +12,8 @@ export const HOLD_EVENTS: readonly string[] = [
   'build_gate_failed',
   // The project has no build, lint or test for the code this run changed: a person merges it.
   'build_unchecked',
+  // The checks passed, and the branch could not be pushed or its pull request not opened.
+  'pull_request_failed',
   // Held while the agent answers the completion nudge (like build_gate_failed while it fixes the build).
   'completion_nudged',
   'completion_missing',
@@ -30,7 +32,7 @@ export const HOLD_EVENTS: readonly string[] = [
 ];
 /**
  * Run notes that end an earlier hold (TicketService.stillHeld): the work was merged (by the
- * pipeline, or by a person through sync-worktree: `merged_by_person`), or the completion gate
+ * pipeline, or by a person through sync-worktree: `merged_by_person`, or on the Git server: `pr_merged`), or the completion gate
  * accepted the agent's signal. `review_unblocked` is different: it only lifts an earlier
  * `review_blocked` (hold-outcome's withoutUnblocked), never another hold. Not holds, and not pipeline outcomes: only `merged_to_main` counts
  * as "merged" for a dispatch's Review finalization. `ticket_removed` (a person deleted the run's
@@ -40,6 +42,7 @@ export const HOLD_EVENTS: readonly string[] = [
 export const HOLD_ENDING_EVENTS: readonly string[] = [
   'merged_to_main',
   'merged_by_person',
+  'pr_merged',
   'completion_accepted',
   'review_unblocked',
   'ticket_removed',

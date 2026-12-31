@@ -10,6 +10,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - An MCP server at an address (`sse` or `http`) takes headers, for example a key. They are stored encrypted and never shown again. Its variables, which did nothing, are no longer asked for.
 - Your own task templates also keep the agent, the model and the labels.
 - **The code in the second place**: the second place of the backups also gets each project's branches and tags, as one file per project that `git clone` opens. It is on for a place you choose now; for one you had, switch on **Copy the code too**. The Backups page names the projects whose Git history is on this server only.
+- **A pull request for finished work**: a project can have it opened by itself once the checks pass, in place of the merge, under Repository in its settings. The task is done when the pull request is merged on the Git server, and what waited for it starts then.
 - Skills can be limited to projects, as MCP servers already could.
 
 ### Changed

@@ -350,6 +350,11 @@ export async function buildServer(
     log: (message, err) => app.log.warn({ err }, message),
     completionHint: (run) => deps.tickets.completionReminder(run, '\n\n'),
     personContinues: (runId) => tokenLimit.personContinues(runId),
+    merged: async (run, number) => {
+      // First: what waits for the task starts on what was merged there.
+      await gitPage.pull(run.projectId, { auto: true });
+      deps.tickets.mergedOnForge(run.id, number);
+    },
     notify: (run, number, { reason, message }) =>
       notifications.notifyProject(run.projectId, `pr-feedback:${run.id}:${Date.now()}`, {
         event: 'waiting_input',
@@ -361,6 +366,7 @@ export async function buildServer(
         path: `/runs/${run.id}?view=changes`,
       }),
   });
+  deps.tickets.openPullRequest = (runId) => prFeedback.openFinished(runId);
   const recovery =
     deps.recovery ??
     new RecoveryService(deps.db, deps.runs, deps.scheduler, {

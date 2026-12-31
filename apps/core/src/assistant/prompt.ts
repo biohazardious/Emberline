@@ -30,6 +30,7 @@ import { readRepositorySettings } from '../db/project-settings.js';
 import { ticketDependencies, tickets } from '../db/schema.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { specialistLines } from '../factory/orchestration.js';
+import { readPrFeedbackSettings } from '../forge/pr-settings.js';
 import { effectiveFactorySettings } from '../factory/settings.js';
 import { TARGET_SYSTEM_RULES } from '../factory/target-system.js';
 import { getGroup } from '../project-groups/store.js';
@@ -277,9 +278,11 @@ function projectFacts(db: Db, project: AssistantScope['projects'][number]): stri
   const { mergeWhenChecksPass } = effectiveFactorySettings(db, project.id);
   return [
     `Project: \`${project.slug}\` (${oneLine(project.name, 80)})`,
-    mergeWhenChecksPass
-      ? 'Finished work is merged into main by itself when its checks pass, unless "review_first" is true.'
-      : 'Finished work waits until the person reviews and merges it, unless "merge" is true.',
+    readPrFeedbackSettings(db, project.id).open
+      ? 'Finished work is pushed to its own branch and gets a pull request by itself when its checks pass, unless "merge" or "review_first" is true. The task is done once the pull request is merged on the Git server.'
+      : mergeWhenChecksPass
+        ? 'Finished work is merged into main by itself when its checks pass, unless "review_first" is true.'
+        : 'Finished work waits until the person reviews and merges it, unless "merge" is true.',
     readRepositorySettings(db, project.id).keepMainPushed
       ? 'Main is pushed to its Git server after each merge.'
       : project.connected
@@ -306,7 +309,11 @@ function groupFacts(db: Db, scope: AssistantScope, group: { id: string; name: st
     return [
       `- \`${project.slug}\` (${oneLine(project.name, 80)})${member?.role ? `: ${oneLine(member.role, 160)}` : ''}`,
       ...(uses.length > 0 ? [`uses ${uses.join(', ')}`] : []),
-      mergeWhenChecksPass ? 'merges finished work by itself' : 'finished work waits for a review',
+      readPrFeedbackSettings(db, project.id).open
+        ? 'opens a pull request for finished work'
+        : mergeWhenChecksPass
+          ? 'merges finished work by itself'
+          : 'finished work waits for a review',
       readRepositorySettings(db, project.id).keepMainPushed
         ? 'main is pushed after each merge'
         : project.connected

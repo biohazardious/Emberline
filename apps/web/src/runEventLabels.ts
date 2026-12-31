@@ -47,6 +47,8 @@ export const EVENT_LABEL: Record<string, string> = {
   factory_chain_resumed: t('factory goes on'),
   build_gate_failed: t('held: build failed'),
   build_unchecked: t('held: nothing was checked'),
+  pull_request_failed: t('held: pull request not opened'),
+  pr_merged: t('pull request merged'),
   build_gate_error: t('held: build gate error'),
   merge_failed: t('held: merge failed'),
   merge_undone: t('merge undone'),

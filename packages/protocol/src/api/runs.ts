@@ -93,6 +93,7 @@ export const HOLD_LABELS: Readonly<Record<string, string>> = {
   build_gate_error: 'Build checks could not run',
   build_gate_failed: 'Build checks failed',
   build_unchecked: 'Nothing was checked',
+  pull_request_failed: 'Pull request not opened',
   completion_missing: 'No completion signal',
   completion_blocked: 'Blocked',
   review_blocked: 'Blocking review comments',

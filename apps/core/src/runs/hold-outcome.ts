@@ -19,7 +19,7 @@ export type PipelineOutcome = 'held' | 'merged';
 /** The notes that lift earlier holds, and which ones. */
 const LIFTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['review_unblocked', ['review_blocked']],
-  [CHECKS_RERUN_EVENT, ['build_gate_failed', 'build_gate_error']],
+  [CHECKS_RERUN_EVENT, ['build_gate_failed', 'build_gate_error', 'pull_request_failed']],
 ]);
 
 /** Holds that a later note lifted (LIFTS) no longer count; the other notes stay. */

@@ -7,8 +7,9 @@ import { t } from '../../i18n';
 import { Disclosure } from '../ui/Disclosure';
 import { Select } from '../ui/Select';
 import { SettingRow } from '../ui/SettingRow';
+import { SwitchRow } from '../settings/fields';
 
-/** Whether feedback on the project's pull requests goes to the agent without a person's press. */
+/** Whether finished work becomes a pull request, and whether its feedback goes to the agent, by itself. */
 export function PrFeedbackSection({ project }: { project: Project }) {
   const url = `/api/projects/${project.id}/pr-feedback`;
   const settings = useApi<PrFeedbackSettings>(url, 60_000);
@@ -16,11 +17,11 @@ export function PrFeedbackSection({ project }: { project: Project }) {
   const [error, setError] = useState<string>();
   const { data } = settings;
 
-  const save = async (automatic: boolean) => {
+  const save = async (change: Partial<PrFeedbackSettings>) => {
     setSaving(true);
     setError(undefined);
     try {
-      settings.setData(await api<PrFeedbackSettings>(url, 'PUT', { automatic }));
+      settings.setData(await api<PrFeedbackSettings>(url, 'PUT', change));
       saySaved();
     } catch (e) {
       setError(errorMessage(e));
@@ -30,11 +31,28 @@ export function PrFeedbackSection({ project }: { project: Project }) {
 
   const loadError = settings.error !== undefined && !data ? errorMessage(settings.error) : undefined;
   return (
-    <section className="project-settings-section" aria-label={t('Pull request feedback')}>
+    <section className="project-settings-section" aria-label={t('Pull requests')}>
       {data && (
         <Disclosure
-          label={data.automatic ? t('Pull request feedback: automatic') : t('Pull request feedback')}
+          label={
+            data.open
+              ? t('Pull requests: opened for finished work')
+              : data.automatic
+                ? t('Pull requests: feedback is sent automatically')
+                : t('Pull requests')
+          }
         >
+          <SwitchRow
+            label={t('Open a pull request for finished work')}
+            summary={t(
+              'When the checks pass, Emberline pushes the branch and opens a pull request. Nothing is merged here.',
+            )}
+            details={t(
+              'Also for tasks you start yourself. The task stays in Review and is done once the pull request is merged on the Git server, which Emberline looks at every 5 minutes. This takes the place of Merge when checks pass. A repository and an account for it have to be connected.',
+            )}
+            checked={data.open}
+            onChange={(open) => void save({ open })}
+          />
           <SettingRow
             htmlFor="pr-feedback"
             label={t('Send the feedback to the agent')}
@@ -47,7 +65,7 @@ export function PrFeedbackSection({ project }: { project: Project }) {
                 className="input"
                 value={data.automatic ? 'automatic' : 'ask'}
                 disabled={saving}
-                onChange={(chosen) => void save(chosen === 'automatic')}
+                onChange={(chosen) => void save({ automatic: chosen === 'automatic' })}
               >
                 <option value="ask">{t('When I press Send')}</option>
                 <option value="automatic">{t('Automatically')}</option>

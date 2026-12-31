@@ -2,7 +2,8 @@
  * A pull request's feedback, back to the agent that wrote it. A person sees what failed and what was
  * asked for on the run's page and sends it with one press. A project can do that by itself: core then
  * asks the Git server every few minutes (nothing has to reach this server), sends what is new, pushes the
- * fix, and stops after a few rounds.
+ * fix, and stops after a few rounds. A project can also have finished work pushed and its pull request
+ * opened by itself; the task is Done once that is merged.
  */
 import { existsSync } from 'node:fs';
 import {
@@ -10,16 +11,16 @@ import {
   PR_FEEDBACK_ROUNDS,
   type PrFeedback,
   type PrFeedbackItem,
-  PrFeedbackSettings,
   type PrFeedbackStop,
   type Run,
   RUN_PROMPT_MAX,
 } from '@emberline/protocol';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
-import { projects, runEvents, runs } from '../db/schema.js';
+import { factoryWorkingBranch } from '../db/project-settings.js';
+import { projects, runEvents, runs, tickets } from '../db/schema.js';
 import { conflict } from '../errors.js';
+import { runCommit } from '../factory/commit-identity.js';
 import { SCRATCH_EXCLUDES } from '../factory/merge.js';
 import { effectiveFactorySettings } from '../factory/settings.js';
 import { KeyedMutex } from '../keyed-mutex.js';
@@ -30,27 +31,18 @@ import { atPrompt } from '../runs/lifecycle.js';
 import type { RunService } from '../runs/service.js';
 import { type ForgeTarget, RateLimitError } from './issues.js';
 import { prFeedbackPrompt } from './pr-feedback-prompt.js';
+import { readPrFeedbackSettings } from './pr-settings.js';
 import type { ForgeService } from './service.js';
 
 export const PR_FEEDBACK_INTERVAL_MS = 5 * 60_000;
 /** Pull requests one pass looks at; the next pass goes on after them. */
 const RUNS_PER_PASS = 20;
-const SETTINGS_KEY = 'prFeedback';
 const EVENTS = [
   'pr_feedback_sent',
   'pr_feedback_pushed',
   'pr_feedback_stopped',
   'pr_feedback_closed',
 ] as const;
-
-export function readPrFeedbackSettings(db: Db, projectId: string): PrFeedbackSettings {
-  const parsed = PrFeedbackSettings.safeParse(readProjectSettings(db, projectId)[SETTINGS_KEY]);
-  return parsed.success ? parsed.data : { automatic: false };
-}
-
-export function writePrFeedbackSettings(db: Db, projectId: string, settings: PrFeedbackSettings): void {
-  writeProjectSettings(db, projectId, { [SETTINGS_KEY]: settings });
-}
 
 export interface PrFeedbackOptions {
   log?: (message: string, error: unknown) => void;
@@ -59,6 +51,8 @@ export interface PrFeedbackOptions {
   completionHint?: (run: Run) => string;
   /** A person let the run go on: before its message is sent. */
   personContinues?: (runId: string) => Promise<void>;
+  /** A pull request of a project that opens them by itself was merged on the Git server. */
+  merged?: (run: Run, number: number) => Promise<void>;
   /** Tells the person that sending by itself stopped. */
   notify?: (run: Run, number: number, stop: PrFeedbackStop) => void;
 }
@@ -159,7 +153,38 @@ export class PrFeedbackService {
     });
   }
 
-  /** One look at the open pull requests of the projects that send by themselves. Never throws. */
+  /**
+   * Finished work goes to the Git server: commits what is left, pushes the branch, and opens a pull
+   * request unless one is open for it. Throws what a person has to know.
+   */
+  async openFinished(runId: string): Promise<void> {
+    await this.lock.run(runId, async () => {
+      const run = this.runService.getRun(runId);
+      const project = this.db.select().from(projects).where(eq(projects.id, run.projectId)).get()!;
+      const ticket = run.ticketId
+        ? this.db.select().from(tickets).where(eq(tickets.id, run.ticketId)).get()
+        : undefined;
+      const { subject } = runCommit(this.db, run, ticket ?? null);
+      await this.commitWork(run, subject);
+      await this.runService.push(run.id);
+      const { pullRequest } = await this.forge.getRunForgeStatus(run.id);
+      if (pullRequest?.state === 'open') {
+        this.runService.note(run.id, 'pr_feedback_pushed', { number: pullRequest.number, automatic: true });
+        return;
+      }
+      const said = this.runService.latestCompletion(run.id)?.summary.trim();
+      await this.forge.createPullRequest(run.id, {
+        title: (ticket?.title ?? run.title ?? subject).slice(0, 300),
+        body: [said?.slice(0, 20_000), ticket ? `Task ${ticket.key} in Emberline.` : 'Opened by Emberline.']
+          .filter(Boolean)
+          .join('\n\n'),
+        baseBranch: factoryWorkingBranch(this.db, project.id, project.defaultBranch) ?? project.defaultBranch,
+        pushFirst: false,
+      });
+    });
+  }
+
+  /** One look at the open pull requests of the projects that do something about them. Never throws. */
   pass(): Promise<void> {
     if (this.passing) return this.passing;
     if (this.stopped || this.now() < this.pausedUntil) return Promise.resolve();
@@ -175,7 +200,10 @@ export class PrFeedbackService {
       .from(projects)
       .where(isNull(projects.archivedAt))
       .all()
-      .filter((p) => readPrFeedbackSettings(this.db, p.id).automatic)
+      .filter((p) => {
+        const { automatic: sends, open } = readPrFeedbackSettings(this.db, p.id);
+        return sends || open;
+      })
       .map((p) => p.id);
     if (automatic.length === 0) return;
     const withPr = this.db
@@ -211,6 +239,16 @@ export class PrFeedbackService {
     const run = this.runService.getRun(runId);
     // Only a finished run nothing holds: not at work, not asking, and through its own checks.
     if (run.status.kind !== 'ready' || run.contender) return;
+    const settings = readPrFeedbackSettings(this.db, run.projectId);
+    if (settings.open) {
+      const { pullRequest } = await this.forge.getRunForgeStatus(run.id);
+      if (pullRequest?.state === 'merged') {
+        await this.options.merged?.(run, pullRequest.number);
+        this.runService.note(runId, 'pr_feedback_closed', { number: pullRequest.number });
+        return;
+      }
+    }
+    if (!settings.automatic) return;
     const history = this.history(runId);
     if (history.stopped) return;
     const seen = await this.look(run);
@@ -266,18 +304,19 @@ export class PrFeedbackService {
 
   private async pushWork(run: Run, number: number, automatic: boolean): Promise<void> {
     if (!atPrompt(run.state)) throw conflict('The agent is still at work. Push once it is finished.');
+    await this.commitWork(run, `fix: address feedback on pull request #${number}`);
+    await this.runService.push(run.id);
+    this.runService.note(run.id, 'pr_feedback_pushed', { number, automatic });
+  }
+
+  private async commitWork(run: Run, message: string): Promise<void> {
     const dir = run.worktreePath;
     if (await this.uncommitted(dir)) {
-      await this.runService.commit(run.id, {
-        message: `fix: address feedback on pull request #${number}`,
-        stageAll: true,
-      });
+      await this.runService.commit(run.id, { message, stageAll: true });
     } else {
       // The agent committed by itself: what it wrote gets the same look before it leaves this machine.
       await assertCommitSecretFree(effectiveFactorySettings(this.db, run.projectId), run.id, dir);
     }
-    await this.runService.push(run.id);
-    this.runService.note(run.id, 'pr_feedback_pushed', { number, automatic });
   }
 
   private async uncommitted(dir: string): Promise<boolean> {

@@ -542,7 +542,7 @@ export class IssueSyncService {
       .select({ runId: runEvents.runId, payload: runEvents.payload })
       .from(runEvents)
       .innerJoin(runs, eq(runEvents.runId, runs.id))
-      .where(and(eq(runs.ticketId, ticketId), inArray(runEvents.type, MERGE_NOTES)))
+      .where(and(eq(runs.ticketId, ticketId), inArray(runEvents.type, [...MERGE_NOTES, 'pr_merged'])))
       .orderBy(desc(runEvents.id))
       .limit(1)
       .get();

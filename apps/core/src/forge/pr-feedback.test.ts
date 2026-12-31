@@ -7,7 +7,8 @@ import { projects, runEvents } from '../db/schema.js';
 import { type AgentHarness, startAgentHarness, wgit } from '../test-agent-harness.js';
 import { seedForgeAccount } from '../test-utils.js';
 import { prFeedbackPrompt } from './pr-feedback-prompt.js';
-import { PrFeedbackService, writePrFeedbackSettings } from './pr-feedback.js';
+import { PrFeedbackService } from './pr-feedback.js';
+import { writePrFeedbackSettings } from './pr-settings.js';
 import { logExcerpt } from './pr-feedback-source.js';
 import { ForgeService } from './service.js';
 
@@ -464,6 +465,95 @@ describe('sending it automatically', () => {
     const asked = github.requests.length;
     await service.pass();
     expect(github.requests).toHaveLength(asked);
+  });
+});
+
+describe('a project that opens them for finished work', () => {
+  const ticket = () => h.t.tickets.get(run.ticketId!);
+  const types = () =>
+    h.t.db
+      .select()
+      .from(runEvents)
+      .where(eq(runEvents.runId, run.id))
+      .all()
+      .map((e) => e.type);
+  /** `POST /pulls` answers, and the pull request's own address says how it is now. */
+  let opened: { title: string; body: string; head: string; base: string }[];
+  let state: { state: string; merged: boolean };
+  let refuse: boolean;
+
+  beforeEach(async () => {
+    opened = [];
+    state = { state: 'open', merged: false };
+    refuse = false;
+    h.t.forgeFetch.current = async (url, init) => {
+      if (url === `${REPO}/pulls` && init?.method === 'POST') {
+        if (refuse) return Response.json({ message: 'No commits between main and shop' }, { status: 422 });
+        opened.push(JSON.parse(String(init.body)) as (typeof opened)[number]);
+        return Response.json({ number: 8, html_url: 'https://github.com/acme/shop/pull/8', state: 'open' });
+      }
+      if (/\/pulls\/\d+$/.test(url)) return Response.json(state);
+      return answer(url, init);
+    };
+    h.t.db.delete(runEvents).where(eq(runEvents.type, 'pr_created')).run();
+    const put = await h.api('PUT', `/api/projects/${run.projectId}/pr-feedback`, { open: true });
+    expect(put.json()).toEqual({ automatic: false, open: true });
+  });
+
+  it('pushes the work of a task that was started by hand and opens one, then only pushes', async () => {
+    await turn('b.txt');
+    await expect.poll(() => opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({ title: 'Shop', head: run.branch, base: 'main' });
+    expect(opened[0]!.body).toContain(ticket().key);
+    expect(h.t.runs.push).toHaveBeenCalledTimes(1);
+    expect(wgit(run.worktreePath, 'status', '--porcelain')).toBe('');
+    expect(ticket().status).toBe('review');
+    expect(types()).not.toContain('merged_to_main');
+
+    await expect.poll(() => get().status.kind).toBe('ready');
+    writeFileSync(path.join(run.worktreePath, 'c.txt'), 'more');
+    await service.openFinished(run.id);
+    expect(opened).toHaveLength(1);
+    expect(h.t.runs.push).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds the work when it cannot be opened, and tries again when asked', async () => {
+    refuse = true;
+    await hook('UserPromptSubmit');
+    writeFileSync(path.join(run.worktreePath, 'b.txt'), 'work');
+    await hook('Stop');
+    await expect.poll(types).toContain('pull_request_failed');
+    expect(get().status).toMatchObject({ kind: 'needs_you', detail: 'Pull request not opened' });
+    const recovery = (await h.api('GET', `/api/runs/${run.id}/recovery`)).body;
+    expect(recovery).toContain('No commits between main and shop');
+    refuse = false;
+    expect((await h.api('POST', `/api/runs/${run.id}/run-checks`, {})).statusCode).toBeLessThan(300);
+    await expect.poll(() => opened).toHaveLength(1);
+    await expect.poll(() => get().status.kind).toBe('ready');
+  });
+
+  it('is done with the task once it is merged there, and not when it is closed', async () => {
+    await turn('b.txt');
+    await expect.poll(() => opened).toHaveLength(1);
+    await expect.poll(() => get().status.kind).toBe('ready');
+    const merged = vi.fn((r: Run, number: number) => {
+      h.t.tickets.mergedOnForge(r.id, number);
+      return Promise.resolve();
+    });
+    const follower = new PrFeedbackService(
+      h.t.db,
+      h.t.runs,
+      new ForgeService(h.t.db, h.t.runs, { fetch: (url, init) => h.t.forgeFetch.current(url, init) }),
+      { merged },
+    );
+    state = { state: 'closed', merged: false };
+    await follower.pass();
+    expect(ticket().status).toBe('review');
+    state = { state: 'closed', merged: true };
+    await follower.pass();
+    expect(ticket().status).toBe('done');
+    await follower.pass();
+    expect(merged).toHaveBeenCalledTimes(1);
   });
 });
 

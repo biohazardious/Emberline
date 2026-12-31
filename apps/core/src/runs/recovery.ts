@@ -595,6 +595,18 @@ export function buildRecovery(input: RecoveryInput): Recovery {
         ],
       });
     }
+    case 'pull_request_failed':
+      return done({
+        why: `the checks passed, but the pull request could not be opened: ${gitMessage(text(payload, 'message') ?? '')}`,
+        suggestions: [
+          {
+            ...runChecks(),
+            label: 'Try again',
+            detail: 'Runs the checks once more, then pushes the branch and opens the pull request.',
+          },
+          openReview(),
+        ],
+      });
     case 'critic_blocked':
       if (payload?.unread === true) {
         const reason = text(payload, 'reason');

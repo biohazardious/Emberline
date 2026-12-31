@@ -186,6 +186,7 @@ import {
   worktreeYmlGate,
 } from '../runs/gates.js';
 import { type MergeHeal, mergeRunBranch, mergeTarget } from '../runs/worktree.js';
+import { readPrFeedbackSettings } from '../forge/pr-settings.js';
 import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
 import { mergeAgreed, mergeWaits } from '../assistant/requests.js';
@@ -493,6 +494,9 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Layer 3 of M5: who resolves a conflicting merge (the run's session, a resolver run, a person). */
   readonly conflictLadder: ConflictLadder;
 
+  /** Pushes a finished run and opens its pull request; throws why it could not. Set by the server. */
+  openPullRequest?: (runId: string) => Promise<void>;
+
   constructor(
     private readonly db: Db,
     private readonly runs: RunService,
@@ -624,6 +628,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const failedChecks =
       hold?.type === 'build_gate_failed' ||
       hold?.type === 'build_gate_error' ||
+      hold?.type === 'pull_request_failed' ||
       (hold?.type === 'critic_blocked' && hold.payload?.unread === true);
     if (run.state !== 'done' || !failedChecks)
       throw new HttpError(409, 'not_held', 'no failed checks hold this run any more');
@@ -2560,6 +2565,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       !waits &&
       mergeAgreed(this.db, run.ticketId, projectSettings.mergeWhenChecksPass);
     const fSettings = agreed || waits ? { ...projectSettings, mergeWhenChecksPass: agreed } : projectSettings;
+    // The project opens a pull request in place of the merge.
+    const opensPr =
+      !agreed &&
+      !waits &&
+      this.openPullRequest !== undefined &&
+      readPrFeedbackSettings(this.db, run.projectId).open;
     const inPipeline = () =>
       this.db
         .select({ id: tickets.id })
@@ -2593,6 +2604,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       batches.length > 0 ||
       isFactoryOrchestratorTicket ||
       hasFactoryPipeline ||
+      // A pull request waits for a person anyway, so a task that was started by hand gets one too.
+      (opensPr &&
+        ticketRow !== undefined &&
+        ticketRow.status !== 'done' &&
+        !browserCheck &&
+        this.saidFinished(run, fSettings)) ||
       (ticketRow?.status !== 'done' &&
         !startedByHand(this.db, run.id) &&
         (this.stillHeld(run.id) ||
@@ -2712,7 +2729,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       db: this.db,
       run,
       projectPath: projectRow.path,
-      settings: fSettings,
+      // What nothing could check does not leave by itself either.
+      settings: opensPr ? { ...fSettings, mergeWhenChecksPass: true } : fSettings,
       ticket: ticketRow,
       orchestrator: isFactoryOrchestratorTicket,
       stale,
@@ -2784,6 +2802,25 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       }
     }
 
+    if (
+      !mergeBlocked &&
+      opensPr &&
+      ticketRow &&
+      !isFactoryOrchestratorTicket &&
+      run.worktreePath &&
+      run.worktreePath !== projectRow.path &&
+      (await runProducedChanges(run.worktreePath, projectRow.path))
+    ) {
+      if (stale()) return;
+      try {
+        await this.openPullRequest?.(run.id);
+      } catch (error) {
+        if (stale()) return;
+        this.runs.note(run.id, 'pull_request_failed', { message: (error as Error).message.slice(0, 500) });
+      }
+      if (stale()) return;
+    }
+
     // Read again after the merge: the session may have ended meanwhile.
     try {
       run = this.runs.getRun(run.id);
@@ -2843,10 +2880,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     const recheck = this.recheckAsked(run.id);
     if (!run.worktreePath || run.worktreePath === projectPath) return;
     if (!settings.selfHealingBuildGate && !recheck) return;
-    if (!recheck && settings.requireCompletionSignal && this.hasCompletionTool(run)) {
-      const signal = this.runs.latestCompletion(run.id);
-      if (!signal || signal.blockers.length > 0) return;
-    }
+    if (!recheck && !this.saidFinished(run, settings)) return;
     if (!(await runProducedChanges(run.worktreePath, projectPath)) || stale()) return;
     if (!this.runs.hasEvent(run.id, STARTED_BY_HAND_EVENT)) this.runs.note(run.id, STARTED_BY_HAND_EVENT, {});
     const gate = await buildGate({
@@ -2930,6 +2964,21 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       providerAdapter(run.agent).completionSignal === 'tool' &&
       this.runs.hasEvent(run.id, 'completion_tool_ready')
     );
+  }
+
+  /** Whether a stop ends the task, as far as the agent can tell: one that has the tool said so. */
+  private saidFinished(run: Run, settings: FactorySettings): boolean {
+    if (!settings.requireCompletionSignal || !this.hasCompletionTool(run)) return true;
+    const signal = this.runs.latestCompletion(run.id);
+    return signal !== null && signal.blockers.length === 0;
+  }
+
+  /** The run's pull request was merged on the Git server: its task is Done, and what waited for it starts. */
+  mergedOnForge(runId: string, number: number): void {
+    const { ticketId } = this.runs.getRun(runId);
+    if (!ticketId || this.row(ticketId).status === 'done') return;
+    this.runs.note(runId, 'pr_merged', { number });
+    this.update(ticketId, { status: 'done' });
   }
 
   /**

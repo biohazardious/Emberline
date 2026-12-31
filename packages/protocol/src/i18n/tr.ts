@@ -1987,6 +1987,11 @@ const tr: Catalog = {
   'Quality guard blocked': 'Kalite koruması engelledi',
   'Code audit asked for changes': 'Kod denetimi değişiklik istedi',
   'Nothing was checked': 'Hiçbir şey kontrol edilmedi',
+  'Pull request not opened': 'Pull request açılamadı',
+  'the checks passed, but the pull request could not be opened: {reason}':
+    'kontroller geçti ama pull request açılamadı: {reason}',
+  'Runs the checks once more, then pushes the branch and opens the pull request.':
+    'Kontrolleri bir kez daha çalıştırır, sonra dalı push eder ve pull request açar.',
   'this work brings the checks of the project, and they run once it is merged and you approved them in the project settings':
     'projenin kontrollerini bu iş getiriyor; birleştirilip proje ayarlarında onayladığınızda çalışırlar',
   'the project has no build, lint or test for: {list}':
@@ -2784,7 +2789,8 @@ const tr: Catalog = {
   'Could not make the backup: {error}': 'Yedek alınamadı: {error}',
   'The backup was not copied to its second place': 'Yedek ikinci yerine kopyalanamadı',
   'The backup could not be copied to {folder}: {error}': 'Yedek {folder} klasörüne kopyalanamadı: {error}',
-  'The Git history of {name} could not be copied: {error}': '{name} projesinin Git geçmişi kopyalanamadı: {error}',
+  'The Git history of {name} could not be copied: {error}':
+    '{name} projesinin Git geçmişi kopyalanamadı: {error}',
   'the server has too little free space for it': 'sunucuda bunun için yeterli boş yer yok',
   'There is no space left in the second place.': 'İkinci yerde boş alan kalmadı.',
   'The backup could not be written to the server. Check that this login may write to the folder, and that there is space.':

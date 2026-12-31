@@ -4075,8 +4075,16 @@ const tr: Catalog = {
     '{n} yorum dışarıda bırakıldı: yazarlarının depoya yazma izni yok.',
   'Some checks could not be read. The GitHub token needs to read Actions and Commit statuses.':
     "Bazı kontroller okunamadı. GitHub token'ının Actions ve Commit statuses okuma iznine ihtiyacı var.",
-  'Pull request feedback': 'Pull request geri bildirimi',
-  'Pull request feedback: automatic': 'Pull request geri bildirimi: otomatik',
+  'Pull requests: opened for finished work': "Pull request'ler: biten iş için açılıyor",
+  'Pull requests: feedback is sent automatically': "Pull request'ler: geri bildirim otomatik gönderiliyor",
+  'Pull requests': "Pull request'ler",
+  'Open a pull request for finished work': 'Biten iş için pull request aç',
+  'When the checks pass, Emberline pushes the branch and opens a pull request. Nothing is merged here.':
+    'Kontroller geçince Emberline dalı push eder ve bir pull request açar. Burada hiçbir şey birleştirilmez.',
+  'Also for tasks you start yourself. The task stays in Review and is done once the pull request is merged on the Git server, which Emberline looks at every 5 minutes. This takes the place of Merge when checks pass. A repository and an account for it have to be connected.':
+    'Kendi başlattığınız görevler için de geçerlidir. Görev İnceleme\'de kalır ve pull request Git sunucusunda birleştirilince biter; Emberline buna 5 dakikada bir bakar. Bu ayar "Kontroller geçince birleştir" ayarının yerine geçer. Bir depo ve onun için bir hesap bağlı olmalıdır.',
+  'held: pull request not opened': 'bekletildi: pull request açılamadı',
+  'pull request merged': 'pull request birleştirildi',
   'Send the feedback to the agent': 'Geri bildirimi ajana gönder',
   'Failed checks and review comments on a pull request that was created from a run here, on GitHub, GitLab, Gitea or Forgejo.':
     "GitHub, GitLab, Gitea ya da Forgejo'da, buradaki bir çalıştırmadan açılan pull request'in başarısız kontrolleri ve inceleme yorumları.",

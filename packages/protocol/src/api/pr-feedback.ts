@@ -57,5 +57,16 @@ export const SendPrFeedbackBody = z.object({ keys: z.array(z.string().max(300)).
 export type SendPrFeedbackBody = z.infer<typeof SendPrFeedbackBody>;
 
 /** `/api/projects/:id/pr-feedback` */
-export const PrFeedbackSettings = z.object({ automatic: z.boolean() }).strict();
+export const PrFeedbackSettings = z
+  .object({
+    /** Send the feedback to the agent without a person's press. */
+    automatic: z.boolean(),
+    /** Push finished work and open a pull request for it, in place of the merge here. */
+    open: z.boolean().default(false),
+  })
+  .strict();
 export type PrFeedbackSettings = z.infer<typeof PrFeedbackSettings>;
+export const UpdatePrFeedbackSettingsBody = z
+  .object({ automatic: z.boolean(), open: z.boolean() })
+  .partial()
+  .strict();

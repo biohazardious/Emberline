@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileMemo } from '../file-memo.js';
+import { readPrFeedbackSettings } from '../forge/pr-settings.js';
 import { homeOf } from '../sign-ins.js';
 import {
   AgentId,
@@ -542,9 +543,16 @@ export function readProjectGates(db: Db, projectId: string): ProjectGateOverride
   return out;
 }
 
-/** The global settings with the project's gate overrides on top. An absent override follows the global value. */
+/**
+ * The global settings with the project's gate overrides on top. An absent override follows the global
+ * value. A project whose finished work becomes a pull request merges nothing here.
+ */
 export function effectiveFactorySettings(db: Db, projectId: string): FactorySettings {
-  return { ...getFactorySettings(db), ...readProjectGates(db, projectId) };
+  return {
+    ...getFactorySettings(db),
+    ...readProjectGates(db, projectId),
+    ...(readPrFeedbackSettings(db, projectId).open ? { mergeWhenChecksPass: false } : {}),
+  };
 }
 
 /** The refusal of a model `agent`'s catalog (built-in, discovered or added by hand) does not have. */
