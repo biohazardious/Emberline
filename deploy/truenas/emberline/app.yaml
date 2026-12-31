@@ -1,4 +1,4 @@
-app_version: 0.24.2
+app_version: 0.25.0
 capabilities:
 - description: Runner is able to change file ownership arbitrarily
   name: CHOWN
