@@ -87,7 +87,6 @@ export const CHANGE_KINDS = ['setting', 'agent', 'mcp', 'skill', ...AssistantAdd
 /** What Emberline's own MCP servers need before they work. */
 const TOOL_SECRETS: Record<string, string> = {
   github: 'GITHUB_PERSONAL_ACCESS_TOKEN',
-  postgres: 'DATABASE_URL',
 };
 const VENDORS = {
   anthropic: 'anthropicApiKey',

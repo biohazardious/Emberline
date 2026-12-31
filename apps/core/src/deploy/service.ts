@@ -29,7 +29,7 @@ import { realGit } from '../repository/git.js';
 import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { stripControlChars } from '../text/control-chars.js';
-import { filesOfCommit } from './files.js';
+import { filesOfCommit, missingOfCommit } from './files.js';
 import {
   cleanCommand,
   COMMAND_SECONDS,
@@ -100,6 +100,7 @@ const shown = (row: DeploymentRow, places: readonly DeployPlace[]): Deployment =
   phase: row.phase,
   left: row.left,
   error: row.error,
+  missing: row.missing,
   hasLog: row.log !== '',
   createdAt: row.createdAt.toISOString(),
   finishedAt: row.finishedAt?.toISOString() ?? null,
@@ -318,6 +319,23 @@ export class DeployService extends EventEmitter<DeployEvents> {
     }
   }
 
+  /** What a deploy of the newest commit would leave out; a commit never changes, so it is read once. */
+  private readonly missing = new Map<string, { commit: string; files: string[] }>();
+
+  private async missingOf(projectId: string, commit: string): Promise<string[]> {
+    const known = this.missing.get(projectId);
+    if (known?.commit === commit) return known.files;
+    try {
+      const files = await missingOfCommit(this.project(projectId).path, commit);
+      this.missing.set(projectId, { commit, files });
+      return files;
+    } catch (error) {
+      if (isCommandsUnavailable(error)) throw error;
+      // The deploy itself says what is wrong with the commit.
+      return [];
+    }
+  }
+
   private async suggestedCommand(projectId: string, commit: string): Promise<string> {
     const { stdout } = await realGit(['ls-tree', '--name-only', '-z', commit], this.project(projectId).path);
     return stdout.split('\0').some((name) => COMPOSE_FILE.test(name)) ? 'docker compose up -d --build' : '';
@@ -348,7 +366,7 @@ export class DeployService extends EventEmitter<DeployEvents> {
       })),
       suggestedCommand: next ? await this.suggestedCommand(projectId, next.commit) : '',
       branch: defaultBranch,
-      next,
+      next: next && { ...next, missing: await this.missingOf(projectId, next.commit) },
       // The server of a row is null once it was removed.
       elsewhere: newest(SHOWN, anywhere && or(isNull(deployments.serverId), not(anywhere))),
     };
@@ -482,7 +500,7 @@ export class DeployService extends EventEmitter<DeployEvents> {
           `Not sent, because the commit holds only a reference to them:\n${missing.map((x) => `- ${x}\n`).join('')}\n`,
         );
       // From here on the server decides how it ends.
-      this.change(row.id, { state: 'running', phase: 'files' });
+      this.change(row.id, { state: 'running', phase: 'files', missing });
       const said = await connection.run(startCommand(folder, job, 'go')).catch(() => null);
       // No answer tells nothing: it may have started. follow() looks at the server over a new connection.
       if (said && !said.out.includes('emberline:started'))

@@ -45,6 +45,7 @@ import { localRoute } from '../endpoints/store.js';
 import { HttpError } from '../errors.js';
 import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
 import { readPersonas } from './personas.js';
+import { TYPESCRIPT_SKILL } from './typescript.js';
 
 // --- F7 & F10: Unified Factory Settings & Multi-Provider Routing ------------
 
@@ -870,9 +871,18 @@ export function resolveMcpServersForPersona(
   return { playwrightEnabled, customMcpServers };
 }
 
-export function resolveSkillPluginPromptForPersona(db: Db, persona: AgentPersona, projectId: string): string {
+export async function resolveSkillPluginPromptForPersona(
+  db: Db,
+  persona: AgentPersona,
+  projectId: string,
+  typescript: () => Promise<boolean>,
+): Promise<string> {
   const cfg = getFactorySettings(db);
-  const activeSkills = (cfg.skillPlugins ?? []).filter((s) => s.enabled && isFor(s, persona, projectId));
+  let activeSkills = (cfg.skillPlugins ?? []).filter((s) => s.enabled && isFor(s, persona, projectId));
+  // A project that a person named for the rule gets it whatever its files are.
+  const unasked = (s: SkillPluginEntry) => s.id === TYPESCRIPT_SKILL && !s.projects.includes(projectId);
+  if (activeSkills.some(unasked) && !(await typescript()))
+    activeSkills = activeSkills.filter((s) => !unasked(s));
   if (activeSkills.length === 0) return '';
   return [
     '[ACTIVE FACTORY SKILL & RULE PLUGINS]:',

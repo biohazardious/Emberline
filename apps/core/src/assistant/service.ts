@@ -49,7 +49,7 @@ import { cancelCommand, type HowToRun } from '../command-exec.js';
 import type { Db } from '../db/index.js';
 import { readRepositorySettings } from '../db/project-settings.js';
 import { assistantMessages, deployments, projectGroups, projects } from '../db/schema.js';
-import type { DeploymentRow, DeployService } from '../deploy/service.js';
+import type { DeployService } from '../deploy/service.js';
 import { plainReason } from '../disk.js';
 import { askLocalModel, projectIsLocalOnly } from '../endpoints/local-only.js';
 import { answeringModels, answeringRoute, endpointRow } from '../endpoints/store.js';
@@ -290,13 +290,11 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
   follow(): void {
     this.requests.start();
     this.deps.deploy.on('change', this.onDeploy);
-    this.deps.deploy.on('ended', this.onDeployed);
   }
 
   stop(): void {
     this.requests.stop();
     this.deps.deploy.off('change', this.onDeploy);
-    this.deps.deploy.off('ended', this.onDeployed);
   }
 
   /** The cards of what is being deployed show how far it is. */
@@ -308,29 +306,6 @@ export class AssistantService extends EventEmitter<AssistantServiceEvents> {
       .where(eq(deployments.projectId, projectId))
       .all();
     for (const chat of chats) this.emit('change', chatOf(chat));
-  };
-
-  /** It takes minutes, so the person who started it here is told when it is over. */
-  private readonly onDeployed = ({ id, projectId, state, error, serverName }: DeploymentRow): void => {
-    const { db } = this.deps;
-    const asked = db
-      .select({ id: assistantMessages.id })
-      .from(assistantMessages)
-      .where(eq(assistantMessages.deploymentId, id))
-      .get();
-    const name = asked && db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
-    if (!name) return;
-    const live = state === 'live';
-    const place = this.deps.deploy.result(id)?.place;
-    const where = place && place !== serverName ? `${place} (${serverName})` : serverName;
-    this.deps.notify?.(`deployment:${id}`, {
-      event: live ? 'run_finished' : 'waiting_input',
-      title: live ? `Deployed: ${name}` : `Could not deploy: ${name}`,
-      body: error ?? `The new version runs on ${where}.`,
-      priority: live ? 'default' : 'high',
-      tags: [live ? 'white_check_mark' : 'x', 'emberline'],
-      path: `/projects/${encodeURIComponent(projectId)}/git#deploy`,
-    });
   };
 
   /** Its browser check keeps finding problems: the person decides whether that goes on. */

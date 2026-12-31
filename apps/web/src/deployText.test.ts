@@ -13,6 +13,7 @@ const deployment = (patch: Partial<Deployment>): Deployment => ({
   phase: null,
   left: null,
   error: null,
+  missing: [],
   hasLog: false,
   createdAt: '2026-12-24T10:00:00.000Z',
   finishedAt: null,

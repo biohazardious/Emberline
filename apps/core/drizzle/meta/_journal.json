@@ -470,6 +470,13 @@
       "when": 1798709113682,
       "tag": "0066_analysis_scheduled",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1798732472125,
+      "tag": "0067_deploy_missing",
+      "breakpoints": true
     }
   ]
 }

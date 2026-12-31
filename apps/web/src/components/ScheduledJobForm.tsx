@@ -9,9 +9,11 @@ import type {
   ScheduledJob,
 } from '@emberline/protocol';
 import { type FormEvent, useEffect, useState } from 'react';
+import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
-import { dateLocale, t } from '../i18n';
+import { dateLocale, t, tx } from '../i18n';
 import { useKeptForm } from '../keptDrafts';
+import { projectPath } from '../projectPaths';
 import { personaList, personaMeta } from './PersonaBadge';
 import { CRON_MODES, modeLabel } from './PermissionModePicker';
 import { Select } from './ui/Select';
@@ -26,15 +28,6 @@ const PRESETS = [
     persona: 'coder',
     prompt: t(
       'Run the test suite and linter. If any tests or lint checks fail, investigate the root cause and commit a minimal fix.',
-    ),
-  },
-  {
-    label: t('Use weekly audit'),
-    name: t('Weekly security and dependency audit'),
-    cronExpr: '0 4 * * 1',
-    persona: 'security',
-    prompt: t(
-      'Audit project dependencies and recent changes for security vulnerabilities or outdated packages, and summarize findings.',
     ),
   },
 ];
@@ -179,6 +172,11 @@ export function ScheduledJobForm({
               {preset.label}
             </button>
           ))}
+          <span className="muted">
+            {tx('For security and packages, the project can <link>analyze itself</link> regularly.', {
+              link: <Link href={projectPath(projectId, 'settings', { tab: 'analysis' })} />,
+            })}
+          </span>
         </div>
       )}
 

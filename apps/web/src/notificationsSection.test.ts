@@ -22,6 +22,7 @@ const SETTINGS: NotificationSettingsView = {
   onWaitingInput: true,
   onRunFinished: false,
   onGitEvents: true,
+  onNewVersion: true,
   baseUrl: '',
   quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
 };

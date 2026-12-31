@@ -9,6 +9,7 @@ import { projectPath } from '../../projectPaths';
 import { Select } from '../ui/Select';
 import { DeploymentLogView } from '../deploy/DeploymentLogView';
 import { deployUrl } from '../deploy/DeployTab';
+import { MissingFiles } from '../deploy/MissingFiles';
 
 export interface SeenDeploy {
   commit: string;
@@ -79,6 +80,7 @@ export function DeployStep({
         </label>
       )}
       {target && <Goes target={target} servers={servers} commit={next.commit} />}
+      <MissingFiles files={next.missing} before />
     </>
   );
 }
@@ -126,6 +128,7 @@ export function DeployProgress({ deployment }: { deployment: AssistantMessage['d
       <p className={deployment.state === 'failed' ? 'form-error' : 'muted small'} role="status">
         {deploymentText(deployment)}
       </p>
+      <MissingFiles files={deployment.missing} />
       <DeploymentLogView deployment={deployment} />
       <p>
         <Link href={`${projectPath(deployment.projectId, 'git')}#deploy`}>{t('Open the Deploy page')}</Link>

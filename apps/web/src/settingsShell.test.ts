@@ -247,7 +247,10 @@ describe('the settings page', () => {
             unpriced: [],
             earlier: [],
           }),
-          'GET /api/updates': () => ({ config: { autoCheck: true, tokenConfigured: false }, status: null }),
+          'GET /api/updates': () => ({
+            config: { autoCheck: true, tokenConfigured: false, ownSource: false },
+            status: null,
+          }),
         }),
       );
       const { container, unmount } = await open(`/settings?tab=${id}`);

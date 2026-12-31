@@ -578,7 +578,7 @@ const tr: Catalog = {
   'Conflicted files': 'Çakışan dosyalar',
   '(unresolved)': '(çözülmedi)',
   'Use nightly check': 'Gece kontrolünü kullan',
-  'Use weekly audit': 'Haftalık denetimi kullan',
+
   'Scheduled "{name}" ({cronExpr}).': '"{name}" zamanlandı ({cronExpr}).',
   'Triggered "{name}" → run {id} started.': '"{name}" tetiklendi → {id} çalıştırması başladı.',
   Schedules: 'Zamanlamalar',
@@ -1546,11 +1546,11 @@ const tr: Catalog = {
   'Tab goes to the program. Ctrl+Shift+Enter leaves the terminal.':
     'Tab tuşu programa gider. Ctrl+Shift+Enter terminalden çıkar.',
   'Nightly test and lint maintenance': 'Gecelik test ve lint bakımı',
-  'Weekly security and dependency audit': 'Haftalık güvenlik ve bağımlılık denetimi',
+
   'Run the test suite and linter. If any tests or lint checks fail, investigate the root cause and commit a minimal fix.':
     'Testleri ve lint denetimini çalıştır. Başarısız olan varsa asıl nedenini bul ve küçük bir düzeltmeyi commit et.',
-  'Audit project dependencies and recent changes for security vulnerabilities or outdated packages, and summarize findings.':
-    'Projenin bağımlılıklarını ve son değişiklikleri güvenlik açıkları ve eskimiş paketler için incele, bulduklarını özetle.',
+  'For security and packages, the project can <link>analyze itself</link> regularly.':
+    'Güvenlik ve paketler için proje düzenli olarak <link>kendini analiz edebilir</link>.',
   'Replace the name, time and instructions you typed with this template?':
     'Yazdığınız ad, saat ve talimatların yerine bu şablon konsun mu?',
   'in the folder {folder}': '{folder} klasöründe',
@@ -2219,7 +2219,7 @@ const tr: Catalog = {
   'Its tasks wait or move to another agent.': 'Görevleri bekler ya da başka bir ajana geçer.',
   'A usage limit is over': 'Bir kullanım limiti sona erdi',
   'Waiting tasks start again.': 'Bekleyen görevler yeniden başlar.',
-  'A pull stops or a release finishes': 'Bir pull duruyor ya da bir sürüm tamamlanıyor',
+  'A pull stops, or a release or deploy ends': 'Bir pull duruyor ya da bir sürüm veya yayın bitiyor',
   'From the Git page of a project.': 'Projenin Git sayfasından.',
   'Built-in': 'Yerleşik',
   'Model picker': 'Model seçici',
@@ -4101,6 +4101,15 @@ const tr: Catalog = {
   'Tab indents. Ctrl+Shift+Enter leaves the editor.':
     'Tab girinti yapar. Ctrl+Shift+Enter düzenleyiciden çıkar.',
   'Full instructions': 'Talimatın tamamı',
+  'Incomplete: 1 file will be missing there': 'Eksik: 1 dosya orada bulunmayacak',
+  'Incomplete: {count} files will be missing there': 'Eksik: {count} dosya orada bulunmayacak',
+  'Incomplete: 1 file is missing there': 'Eksik: 1 dosya orada yok',
+  'Incomplete: {count} files are missing there': 'Eksik: {count} dosya orada yok',
+  'The commit holds only a reference to them, as with Git LFS and submodules. Put them on the server yourself if the app needs them.':
+    'Git LFS ve alt modüllerde olduğu gibi, kayıt bunların yalnızca adresini tutar. Uygulamanın onlara ihtiyacı varsa sunucuya kendiniz koyun.',
+  'A new version of Emberline is out': "Emberline'ın yeni bir sürümü çıktı",
+  'Once for each version, while Emberline looks for updates.':
+    'Her sürüm için bir kez, Emberline güncellemelere baktığı sürece.',
   'Click the page to type and scroll in it.': 'Yazmak ve kaydırmak için sayfaya tıklayın.',
   'What you type and scroll goes to the page. Tab leaves it.':
     'Yazdığınız ve kaydırdığınız sayfaya gider. Tab ile çıkılır.',
@@ -4554,8 +4563,9 @@ const tr: Catalog = {
   'Tell me when work is ready to review': 'İş incelemeye hazır olduğunda haber ver',
   'Tell me when an agent reaches its usage limit': 'Bir ajan kullanım limitine ulaştığında haber ver',
   'Tell me when a usage limit is over': 'Bir kullanım limiti sona erdiğinde haber ver',
-  'Tell me when a pull stops or a release finishes':
-    'Bir pull durduğunda ya da bir sürüm tamamlandığında haber ver',
+  'Tell me when a new version of Emberline is out': "Emberline'ın yeni bir sürümü çıkınca haber ver",
+  'Tell me when a pull stops, or a release or deploy ends':
+    'Bir pull durduğunda ya da bir sürüm veya yayın bittiğinde haber ver',
   'Tokens a day for the assistant': 'Asistan için günlük token',
   'Look for updates': 'Güncellemeleri ara',
   'Wait for it': 'Onu bekle',

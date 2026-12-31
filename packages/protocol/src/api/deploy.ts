@@ -141,6 +141,8 @@ export const Deployment = z.object({
   /** After a failure: what runs on the server now. */
   left: z.enum(['untouched', 'restored', 'broken', 'first', 'unknown']).nullable(),
   error: z.string().nullable(),
+  /** Files that were not sent, because the commit holds only a reference to them (Git LFS, submodules). */
+  missing: z.array(z.string()),
   hasLog: z.boolean(),
   createdAt: z.string(),
   finishedAt: z.string().nullable(),
@@ -161,7 +163,7 @@ export const DeployView = z.object({
   suggestedCommand: z.string(),
   branch: z.string(),
   /** The newest commit of that branch; null when there is none. */
-  next: z.object({ commit: z.string(), subject: z.string() }).nullable(),
+  next: Deployment.pick({ commit: true, subject: true, missing: true }).nullable(),
   /** Those at places the project does not have any more, newest first. */
   elsewhere: z.array(Deployment),
 });

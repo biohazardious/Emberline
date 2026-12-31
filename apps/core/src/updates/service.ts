@@ -33,7 +33,10 @@ import { CLI_PACKAGES, sdkSpec } from '../toolchain/service.js';
 import { SCANNER_IDS, type Scanners } from '../analysis/scanners.js';
 import { compareVersions, isVersion, splitPackageSpec } from './versions.js';
 
+const PUBLIC_REPOSITORY = 'biohazardious/emberline';
 const CONFIG_KEY = 'updates.config';
+/** The newest version a person was told of. */
+const TOLD_KEY = 'updates.told';
 const STATUS_KEY = 'updates.status';
 /** Only this host ever receives the GitHub token. */
 const GITHUB_API = 'https://api.github.com';
@@ -70,6 +73,8 @@ export interface UpdateServiceOptions {
   fetch?: FetchLike;
   /** What scans projects; listed once installed. */
   scanners?: Scanners;
+  /** A scheduled check found a version that nobody was told of yet. */
+  released?: (release: EmberlineRelease) => void;
 }
 
 export class UpdateService {
@@ -85,7 +90,7 @@ export class UpdateService {
     private readonly options: UpdateServiceOptions,
   ) {
     this.repository =
-      options.repository ?? process.env.EMBERLINE_UPDATE_REPOSITORY ?? 'biohazardious/emberline';
+      options.repository ?? (process.env.EMBERLINE_UPDATE_REPOSITORY?.trim() || PUBLIC_REPOSITORY);
     this.toolsDir = options.toolsDir ?? process.env.EMBERLINE_TOOLS_DIR ?? '/opt/ai-tools';
     this.runnerHome = options.runnerHome ?? process.env.EMBERLINE_RUNNER_HOME ?? '/home/node';
     this.fetch = options.fetch ?? ((url, init) => fetch(url, init));
@@ -94,7 +99,7 @@ export class UpdateService {
   /** Scheduled checks: shortly after start, then every 12 hours, skipped while turned off. */
   start(): void {
     const tick = () => {
-      if (this.config().autoCheck) void this.check().catch(() => undefined);
+      if (this.config().autoCheck) void this.scheduledCheck().catch(() => undefined);
     };
     const first = setTimeout(() => {
       tick();
@@ -134,6 +139,14 @@ export class UpdateService {
     };
     this.writeSetting(CONFIG_KEY, next);
     return this.get();
+  }
+
+  /** Checks, and tells once of each new version: whoever presses the button sees it on the page. */
+  async scheduledCheck(): Promise<void> {
+    const { release } = await this.check();
+    if (!release || getSetting(this.db, TOLD_KEY) === release.version) return;
+    this.writeSetting(TOLD_KEY, release.version);
+    this.options.released?.(release);
   }
 
   /** Runs one check (concurrent callers share it) and stores the result. */
@@ -473,7 +486,11 @@ export class UpdateService {
 
   private configView(): UpdateConfigView {
     const config = this.config();
-    return { autoCheck: config.autoCheck, tokenConfigured: Boolean(config.githubToken) };
+    return {
+      autoCheck: config.autoCheck,
+      tokenConfigured: Boolean(config.githubToken),
+      ownSource: this.repository.toLowerCase() !== PUBLIC_REPOSITORY,
+    };
   }
 
   private readSetting<T>(key: string): T | null {

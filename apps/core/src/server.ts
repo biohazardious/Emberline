@@ -107,6 +107,7 @@ import { DEFAULT_BODY_LIMIT, installSecurityHeaders } from './security-headers.j
 import { IssueImportService } from './tickets/issue-import.js';
 import type { TicketService } from './tickets/service.js';
 import { ToolchainService } from './toolchain/service.js';
+import { tellHowDeploysEnd } from './deploy/notice.js';
 import { type DeployDeps, DeployService } from './deploy/service.js';
 import { UpdateService } from './updates/service.js';
 import { CostService } from './usage/costs.js';
@@ -297,7 +298,11 @@ export async function buildServer(
     log: (message, err) => app.log.error({ err }, message),
   });
   const scanners = deps.scanners ?? new Scanners();
-  const updates = new UpdateService(deps.db, { version: VERSION, scanners });
+  const updates = new UpdateService(deps.db, {
+    version: VERSION,
+    scanners,
+    released: (release) => notifications.notifyNewVersion(release),
+  });
   const issueSync =
     deps.issueSync ??
     new IssueSyncService(deps.db, deps.tickets, deps.runs, forge, {
@@ -629,6 +634,7 @@ export async function buildServer(
     assertMayStart: () => backups.assertNotRestoring(),
     ...deps.deploy,
   });
+  tellHowDeploysEnd(deps.db, deploy, notifyGit);
   app.addHook('onReady', () => deploy.start());
   app.addHook('onClose', () => deploy.stop());
   const analysis = new AnalysisService({

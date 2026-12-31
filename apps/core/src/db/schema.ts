@@ -847,6 +847,7 @@ export const deployments = sqliteTable(
     phase: text('phase').$type<Deployment['phase']>(),
     left: text('left').$type<Deployment['left']>(),
     error: text('error'),
+    missing: text('missing', { mode: 'json' }).$type<string[]>().notNull().default([]),
     /** The end of what the server printed, with secrets hidden. */
     log: text('log').notNull().default(''),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),

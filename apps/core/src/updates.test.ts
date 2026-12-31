@@ -80,14 +80,37 @@ describe('UpdateService', () => {
     writeFileSync(file, JSON.stringify(value));
   }
 
-  function service(routes: Record<string, unknown>, version = '0.1.2') {
+  const told: string[] = [];
+
+  function service(routes: Record<string, unknown>, version = '0.1.2', repository?: string) {
+    told.length = 0;
     return new UpdateService(opened.db, {
+      released: (release) => told.push(release.version),
+      ...(repository ? { repository } : {}),
       version,
       toolsDir,
       runnerHome,
       fetch: fakeFetch(routes, calls),
     });
   }
+
+  it('tells once of each new version, and says whether releases can be private', async () => {
+    const release = (tag_name: string) => ({ tag_name, html_url: 'https://example/x', body: '' });
+    const releases = [release('v0.1.2')];
+    const updates = service({ [RELEASES]: releases });
+    await updates.scheduledCheck();
+    expect(told).toEqual([]);
+    releases.push(release('v0.1.3'));
+    await updates.scheduledCheck();
+    await updates.scheduledCheck();
+    expect(told).toEqual(['0.1.3']);
+    releases.push(release('v0.1.4'));
+    await updates.scheduledCheck();
+    expect(told).toEqual(['0.1.3', '0.1.4']);
+
+    expect((await updates.get()).config.ownSource).toBe(false);
+    expect((await service({}, '0.1.2', 'me/my-copy').get()).config.ownSource).toBe(true);
+  });
 
   it('reports a newer Emberline release, CLI updates and not-installed CLIs', async () => {
     writeJson(path.join(toolsDir, 'npm/lib/node_modules/@anthropic-ai/claude-code/package.json'), {

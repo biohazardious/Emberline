@@ -1,0 +1,1 @@
+ALTER TABLE `deployments` ADD `missing` text DEFAULT '[]' NOT NULL;

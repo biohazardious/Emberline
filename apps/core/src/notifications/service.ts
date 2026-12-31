@@ -1,5 +1,6 @@
 import {
   DEFAULT_QUIET_HOURS,
+  type EmberlineRelease,
   type NotificationSettings,
   NotificationSettings as NotificationSettingsSchema,
   type QuotaWindow,
@@ -59,6 +60,7 @@ export interface NotificationMessage {
     | 'schedule_failed'
     | 'backup_failed'
     | 'cost_limit'
+    | 'new_version'
     | 'quiet_hours_over'
     | 'test';
   title: string;
@@ -396,6 +398,27 @@ export class NotificationService {
       });
     } catch (error) {
       this.log('notification: paging about the cost limit failed', error);
+    }
+  }
+
+  /** A newer Emberline is out; the caller tells each version once. */
+  notifyNewVersion({ version }: Pick<EmberlineRelease, 'version'>): void {
+    try {
+      const cfg = this.getSettings();
+      if (!cfg.onNewVersion || !this.anyone(cfg)) return;
+      this.send(cfg, {
+        occurrence: `version:${version}`,
+        on: 'onNewVersion',
+        message: {
+          event: 'new_version',
+          title: `Emberline ${version} is out`,
+          body: 'Open Updates to read what is new and how to update.',
+          tags: ['package', 'emberline'],
+          path: '/settings?tab=updates',
+        },
+      });
+    } catch (error) {
+      this.log('notification: telling of a new version failed', error);
     }
   }
 
@@ -836,6 +859,7 @@ export class NotificationService {
       onWaitingInput: true,
       onRunFinished: false,
       onGitEvents: true,
+      onNewVersion: true,
       baseUrl: '',
       quietHours: DEFAULT_QUIET_HOURS,
     };

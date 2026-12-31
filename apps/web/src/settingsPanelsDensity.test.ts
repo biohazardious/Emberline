@@ -158,6 +158,7 @@ const notificationsFixture: NotificationSettingsView = {
   onWaitingInput: true,
   onRunFinished: false,
   onGitEvents: true,
+  onNewVersion: true,
   baseUrl: '',
   quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
 };
@@ -179,7 +180,7 @@ const hostKeyFixture: TrustedHostKey = {
 };
 
 const updatesFixture: UpdatesResponse = {
-  config: { autoCheck: true, tokenConfigured: false },
+  config: { autoCheck: true, tokenConfigured: false, ownSource: false },
   status: {
     checkedAt: '2026-11-16T00:00:00.000Z',
     currentVersion: '0.9.3',

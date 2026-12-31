@@ -23,7 +23,9 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeProjectSettings } from './db/project-settings.js';
 import { deployments, deployServers } from './db/schema.js';
+import { tellHowDeploysEnd } from './deploy/notice.js';
 import { DeployService } from './deploy/service.js';
+import type { NotificationMessage } from './notifications/service.js';
 import { forgetUnreadableSecrets, unreadableSecrets } from './secrets/startup.js';
 import { type AgentHarness, startAgentHarness, wgit } from './test-agent-harness.js';
 import { startSshServer, type TestSshServer } from './test-ssh-server.js';
@@ -199,6 +201,32 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
     expect(await deploy(one)).toMatchObject({ state: 'live', commit: one });
     expect(read('gone', 'later.txt')).toBe('bye');
     expect(readlinkSync(there('run'))).toBe('app/run.sh');
+  });
+
+  it('says before and after which files Git holds only a reference to, wherever it was started', async () => {
+    await trust();
+    await place();
+    const told: [string, NotificationMessage][] = [];
+    tellHowDeploysEnd(h.t.db, service, (_project, occurrence, message) => told.push([occurrence, message]));
+    const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${'a'.repeat(64)}\nsize 9\n`;
+    const files = { 'a.txt': 'a', 'media/film.mp4': pointer };
+    commit(files);
+    const next = async () => (await service.view(shop.id)).next!;
+    // Without Git LFS in the project a file with such words is only that, until it is read for the deploy.
+    expect((await next()).missing).toEqual([]);
+    const sha = commit({ '.gitattributes': '*.mp4 filter=lfs diff=lfs merge=lfs -text\n' });
+    expect(await next()).toMatchObject({ commit: sha, missing: ['media/film.mp4'] });
+    const done = await deploy(sha);
+    expect(done).toMatchObject({ state: 'live', missing: ['media/film.mp4'] });
+    expect(told).toEqual([
+      [
+        `deployment:${done.id}`,
+        expect.objectContaining({
+          title: 'Deployed: Shop web',
+          body: 'The new version runs on Live (Home), but files are missing there: Git holds only a reference to them.',
+        }),
+      ],
+    ]);
   });
 
   it('brings the version from before back when the new one does not start', async () => {

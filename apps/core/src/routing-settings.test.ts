@@ -29,6 +29,7 @@ import {
   updateFactorySettings,
   writeProjectRoutes,
 } from './factory/settings.js';
+import { TYPESCRIPT_SKILL } from './factory/typescript.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 import { rmTemp } from './test-rm.js';
 
@@ -170,7 +171,7 @@ describe('persona routes', () => {
     expect(given('p1')).not.toEqual(given('p2'));
   });
 
-  it('gives a skill only to the projects chosen for it, and a header with the address it is for', () => {
+  it('gives a skill only to the projects chosen for it, and a header with the address it is for', async () => {
     const { mcpServers, skillPlugins } = getFactorySettings(t.db);
     const [skill, ...others] = skillPlugins;
     const far = {
@@ -187,8 +188,17 @@ describe('persona routes', () => {
       skillPlugins: [{ ...skill!, enabled: true, personas: [], projects: ['p1'] }, ...others],
       mcpServers: [...mcpServers, far],
     });
-    expect(resolveSkillPluginPromptForPersona(t.db, 'coder', 'p1')).toContain(skill!.name);
-    expect(resolveSkillPluginPromptForPersona(t.db, 'coder', 'p2')).not.toContain(skill!.name);
+    const told = (projectId: string, typescript = true) =>
+      resolveSkillPluginPromptForPersona(t.db, 'coder', projectId, () => Promise.resolve(typescript));
+    expect(await told('p1')).toContain(skill!.name);
+    expect(await told('p2')).not.toContain(skill!.name);
+    // The rule for TypeScript is not for a project in another language, unless a person chose it there.
+    expect(await told('p1')).toContain('Zod');
+    expect(await told('p1', false)).not.toContain('Zod');
+    updateFactorySettings(t.db, {
+      skillPlugins: skillPlugins.map((s) => (s.id === TYPESCRIPT_SKILL ? { ...s, projects: ['p1'] } : s)),
+    });
+    expect(await told('p1', false)).toContain('Zod');
     expect(resolveMcpServersForPersona(t.db, 'coder', 'p1').customMcpServers).toEqual({
       far: { type: 'http', url: far.url, headers: far.headers },
     });

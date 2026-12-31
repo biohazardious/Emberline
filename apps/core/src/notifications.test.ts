@@ -37,6 +37,7 @@ describe('NotificationService.dispatch', () => {
         onWaitingInput: true,
         onRunFinished: true,
         onGitEvents: true,
+        onNewVersion: true,
         baseUrl: '',
         quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
       };
@@ -64,6 +65,7 @@ const CFG: NotificationSettings = {
   onWaitingInput: true,
   onRunFinished: true,
   onGitEvents: true,
+  onNewVersion: true,
   baseUrl: '',
   quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
 };
@@ -873,6 +875,7 @@ describe('NotificationService quota lanes', () => {
         onWaitingInput: true,
         onRunFinished: true,
         onGitEvents: true,
+        onNewVersion: true,
         baseUrl: '',
         quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
       }) satisfies NotificationSettings;
@@ -980,6 +983,7 @@ describe('NotificationService quota lanes', () => {
         onWaitingInput: true,
         onRunFinished: true,
         onGitEvents: true,
+        onNewVersion: true,
         baseUrl: '',
         quietHours: { enabled: false, from: '22:00', to: '08:00', timeZone: 'UTC' },
       }) satisfies NotificationSettings;
@@ -1153,6 +1157,17 @@ describe('NotificationService.notifyProject', () => {
     h.service.notifyProject('p1', 'p1:pull:conflict:ghi', message);
     await h.flush();
     expect(h.sent).toHaveLength(2);
+  });
+
+  it('tells of a new version unless that is switched off', async () => {
+    const h = await harness();
+    h.service.notifyNewVersion({ version: '1.2.0' });
+    await h.flush();
+    expect(h.sent.map((m) => m.title)).toEqual(['Emberline 1.2.0 is out']);
+    h.set({ onNewVersion: false });
+    h.service.notifyNewVersion({ version: '1.3.0' });
+    await h.flush();
+    expect(h.sent).toHaveLength(1);
   });
 
   it('reads stored settings without the git switch as on', async () => {

@@ -111,3 +111,16 @@
 .deploy-command {
   font-family: var(--font-mono);
 }
+
+.deploy-missing > summary {
+  color: var(--warn);
+  cursor: pointer;
+  font-weight: 600;
+}
+.deploy-missing ul {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}

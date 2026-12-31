@@ -1856,15 +1856,14 @@ const tr: Catalog = {
   'Sequential Thinking & Deep Planner': 'Sıralı düşünme ve derin planlayıcı',
   'Provides structured multi-step reasoning and hypothesis revision tools for complex system architecture and root-cause debugging.':
     'Karmaşık sistem mimarisi ve kök neden bulma için yapılandırılmış, çok adımlı akıl yürütme ve varsayım gözden geçirme araçları sağlar.',
-  'Allows DBA and Backend agents to inspect live PostgreSQL schemas, indexes, and explain plans via DATABASE_URL.':
-    'DBA ve backend ajanlarının DATABASE_URL üzerinden canlı PostgreSQL şemalarını, indekslerini ve sorgu planlarını incelemesini sağlar.',
+
   'Queries GitHub issues, pull requests, workflow runs, and code search via GITHUB_PERSONAL_ACCESS_TOKEN.':
     "GITHUB_PERSONAL_ACCESS_TOKEN ile GitHub issue'larını, pull request'leri, workflow çalıştırmalarını ve kod aramasını sorgular.",
   'Enforces intentional design tokens, tabular numerals, keyboard navigation, responsive density, and bans generic AI purple-gradient templates.':
     'Bilinçli tasarım değişkenleri, tablo rakamları, klavyeyle gezinme ve duyarlı yoğunluk ister; sıradan yapay zekâ mor geçiş şablonlarını yasaklar.',
   'Strict Type-Safety & Boundary Validation Skill': 'Katı tip güvenliği ve sınır doğrulama becerisi',
-  'Mandates end-to-end type inference, Zod schema validation at API/IO boundaries, discriminated unions, and zero `any` casts.':
-    'Uçtan uca tip çıkarımı, API/IO sınırlarında Zod doğrulaması, ayrık birleşimler ve sıfır `any` dönüşümü ister.',
+  'For projects that use TypeScript: mandates end-to-end type inference, Zod schema validation at API/IO boundaries, discriminated unions, and zero `any` casts.':
+    'TypeScript kullanan projeler için: uçtan uca tip çıkarımı, API/IO sınırlarında Zod doğrulaması, ayrık birleşimler ve sıfır `any` dönüşümü ister.',
   'Enforces parameterized queries, path-traversal prevention, CSRF/auth checks, and blocks hardcoded credentials.':
     'Parametreli sorgular, yol aşımı önleme ve CSRF/yetki kontrolleri ister; koda yazılmış kimlik bilgilerini engeller.',
   'Playwright Live Browser Verification Skill': 'Playwright canlı tarayıcı doğrulama becerisi',
@@ -3046,6 +3045,11 @@ const tr: Catalog = {
   'Deployed: {name}': 'Yayınlandı: {name}',
   'Could not deploy: {name}': 'Yayınlanamadı: {name}',
   'The new version runs on {server}.': 'Yeni sürüm {server} üzerinde çalışıyor.',
+  'The new version runs on {server}, but files are missing there: Git holds only a reference to them.':
+    'Yeni sürüm {server} üzerinde çalışıyor ama orada eksik dosyalar var: Git bunların yalnızca adresini tutuyor.',
+  'Emberline {version} is out': 'Emberline {version} çıktı',
+  'Open Updates to read what is new and how to update.':
+    'Yenilikleri ve nasıl güncelleneceğini okumak için Güncellemeler sayfasını açın.',
   'All of its tasks are done. It is being deployed now.': 'Bütün görevleri bitti. Şimdi yayınlanıyor.',
   'All of its tasks are done. The deploy waits for your yes.':
     'Tüm görevleri bitti. Yayın onayınızı bekliyor.',

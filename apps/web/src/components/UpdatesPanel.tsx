@@ -310,43 +310,46 @@ export function UpdatesPanel() {
           onChange={(next) => void setAutoCheck(next)}
           label={t('Check every 12 hours')}
         />
-        <Disclosure label={data?.config.tokenConfigured ? t('GitHub token (set)') : t('GitHub token')}>
-          <div className="quota-details-stack">
-            <form className="form-row" onSubmit={saveToken}>
-              <input
-                type="password"
-                autoComplete="new-password"
-                className="input settings-token-input"
-                aria-label={t('GitHub token')}
-                placeholder={
-                  data?.config.tokenConfigured
-                    ? t('GitHub token set (leave blank to keep)')
-                    : t('Optional GitHub token (private repository)')
-                }
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-              />
-              <button type="submit" className="btn btn-sm" disabled={busy !== null || !token.trim()}>
-                {t('Save token')}
-              </button>
-              {data?.config.tokenConfigured && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm danger"
-                  disabled={busy !== null}
-                  onClick={() => void clearToken()}
-                >
-                  {t('Remove token')}
+        {/* The public releases need none. */}
+        {(data?.config.ownSource || data?.config.tokenConfigured) && (
+          <Disclosure label={data?.config.tokenConfigured ? t('GitHub token (set)') : t('GitHub token')}>
+            <div className="quota-details-stack">
+              <form className="form-row" onSubmit={saveToken}>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  className="input settings-token-input"
+                  aria-label={t('GitHub token')}
+                  placeholder={
+                    data?.config.tokenConfigured
+                      ? t('GitHub token set (leave blank to keep)')
+                      : t('Optional GitHub token (private repository)')
+                  }
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                />
+                <button type="submit" className="btn btn-sm" disabled={busy !== null || !token.trim()}>
+                  {t('Save token')}
                 </button>
-              )}
-            </form>
-            <p className="muted small quota-details-note">
-              {t(
-                'Sent only to api.github.com. A fine-grained token with read access to repository contents is enough.',
-              )}
-            </p>
-          </div>
-        </Disclosure>
+                {data?.config.tokenConfigured && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm danger"
+                    disabled={busy !== null}
+                    onClick={() => void clearToken()}
+                  >
+                    {t('Remove token')}
+                  </button>
+                )}
+              </form>
+              <p className="muted small quota-details-note">
+                {t(
+                  'Sent only to api.github.com. A fine-grained token with read access to repository contents is enough.',
+                )}
+              </p>
+            </div>
+          </Disclosure>
+        )}
       </div>
     </section>
   );

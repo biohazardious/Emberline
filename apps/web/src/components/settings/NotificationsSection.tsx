@@ -60,7 +60,13 @@ function Notifications({
     (changed) => save({ quietHours: { ...quietHours, ...changed } }),
   );
   const event = (
-    key: 'onWaitingInput' | 'onRunFinished' | 'onRateLimited' | 'onQuotaResumed' | 'onGitEvents',
+    key:
+      | 'onWaitingInput'
+      | 'onRunFinished'
+      | 'onRateLimited'
+      | 'onQuotaResumed'
+      | 'onGitEvents'
+      | 'onNewVersion',
   ) => ({
     checked: settings[key],
     onChange: (on: boolean) => void save({ [key]: on }),
@@ -94,9 +100,14 @@ function Notifications({
               {...event('onQuotaResumed')}
             />
             <SwitchRow
-              label={t('A pull stops or a release finishes')}
+              label={t('A pull stops, or a release or deploy ends')}
               summary={t('From the Git page of a project.')}
               {...event('onGitEvents')}
+            />
+            <SwitchRow
+              label={t('A new version of Emberline is out')}
+              summary={t('Once for each version, while Emberline looks for updates.')}
+              {...event('onNewVersion')}
             />
           </Disclosure>
           <QuietHoursRows settings={settings} times={times} save={save} />

@@ -101,6 +101,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { CoreConfig } from '../config.js';
+import { usesTypeScript } from '../factory/typescript.js';
 import {
   composeDownArgs,
   composeLogsArgs,
@@ -2762,7 +2763,9 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const personaPrompt = fresh && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
     // Tests with a stand-in for Claude count on the prompts as they wrote them.
     const skills = this.isRealClaude()
-      ? resolveSkillPluginPromptForPersona(this.db, persona, row.projectId)
+      ? await resolveSkillPluginPromptForPersona(this.db, persona, row.projectId, () =>
+          usesTypeScript(row.worktreePath).catch(() => true),
+        )
       : '';
     // A fresh start with a task learns once what its project's group asks of every agent, in which
     // language to write, which stack ends in a program for which system, about the Docker engine and

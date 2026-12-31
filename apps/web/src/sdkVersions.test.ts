@@ -19,7 +19,7 @@ const note = (what: string, answer: unknown) => (body?: unknown) => {
 const terminal = { terminal: { id: 'term-1' } };
 const item = { kind: 'sdk' as const, note: null, provider: null, mcpId: null };
 const updates: UpdatesResponse = {
-  config: { autoCheck: true, tokenConfigured: false },
+  config: { autoCheck: true, tokenConfigured: false, ownSource: false },
   status: {
     checkedAt: null,
     currentVersion: '1.0.0',

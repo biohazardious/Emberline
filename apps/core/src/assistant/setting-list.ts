@@ -128,7 +128,8 @@ const atLimit = (key: 'newRuns' | 'inFlight' | 'failed', about: string): Setting
   save: (c, value) => saveFactorySettings(c, { quotaPolicy: { [key]: value as 'wait' | 'fallback' } }),
 });
 const event = (
-  key: 'onWaitingInput' | 'onRunFinished' | 'onRateLimited' | 'onQuotaResumed' | 'onGitEvents',
+  key:
+    'onWaitingInput' | 'onRunFinished' | 'onRateLimited' | 'onQuotaResumed' | 'onGitEvents' | 'onNewVersion',
   about: string,
 ): Setting => ({
   about,
@@ -364,7 +365,8 @@ export const SETTINGS: Record<AssistantSettingId, Setting> = {
   tell_ready: event('onRunFinished', 'tell the person when work is ready to review'),
   tell_limit: event('onRateLimited', 'tell the person when an agent reaches its usage limit'),
   tell_limit_over: event('onQuotaResumed', 'tell the person when a usage limit is over'),
-  tell_git: event('onGitEvents', 'tell the person when a pull stops or a release finishes'),
+  tell_git: event('onGitEvents', 'tell the person when a pull stops, or a release or deploy ends'),
+  tell_new_version: event('onNewVersion', 'tell the person when a new version of Emberline is out'),
   quiet_hours: {
     about: 'no messages in these hours, for example at night',
     values: 'off, on, or HH:MM-HH:MM',

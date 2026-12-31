@@ -82,7 +82,7 @@ export type SkillPluginEntry = z.infer<typeof SkillPluginEntry>;
 /**
  * Servers Emberline came with once and no longer offers. Whoever turned one on keeps it as their own.
  */
-export const FORMER_MCP_SERVERS: readonly string[] = ['filesystem-inspector'];
+export const FORMER_MCP_SERVERS: readonly string[] = ['filesystem-inspector', 'postgres'];
 
 export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
   {
@@ -136,23 +136,7 @@ export const DEFAULT_MCP_SERVERS: McpServerEntry[] = [
     personas: ['product_owner', 'architect', 'security'],
     projects: [],
   },
-  {
-    id: 'postgres',
-    name: 'PostgreSQL Schema & Query Inspector',
-    description:
-      'Allows DBA and Backend agents to inspect live PostgreSQL schemas, indexes, and explain plans via DATABASE_URL.',
-    icon: '🐘',
-    transport: 'stdio',
-    command: 'npx',
-    args: ['-y', '@modelcontextprotocol/server-postgres'],
-    url: null,
-    env: {},
-    headers: {},
-    enabled: false,
-    builtIn: true,
-    personas: ['dba', 'coder'],
-    projects: [],
-  },
+
   {
     id: 'github',
     name: 'GitHub Repository & PR MCP',
@@ -191,7 +175,7 @@ export const DEFAULT_SKILL_PLUGINS: SkillPluginEntry[] = [
     id: 'strict-typescript-zod',
     name: 'Strict Type-Safety & Boundary Validation Skill',
     description:
-      'Mandates end-to-end type inference, Zod schema validation at API/IO boundaries, discriminated unions, and zero `any` casts.',
+      'For projects that use TypeScript: mandates end-to-end type inference, Zod schema validation at API/IO boundaries, discriminated unions, and zero `any` casts.',
     icon: '🛡️',
     category: 'architecture',
     instructions:

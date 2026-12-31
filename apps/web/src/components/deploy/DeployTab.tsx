@@ -10,6 +10,7 @@ import { settingsPath } from '../settings/sections';
 import { Modal } from '../ui/Modal';
 import { Select } from '../ui/Select';
 import { DeploymentLogView } from './DeploymentLogView';
+import { MissingFiles } from './MissingFiles';
 import './deploy.css';
 
 const when = (iso: string) =>
@@ -24,6 +25,7 @@ const Commit = ({ commit, subject }: { commit: string; subject: string }) => (
 );
 
 type Place = DeployView['places'][number];
+type Version = NonNullable<DeployView['next']>;
 
 function PlaceForm({
   view,
@@ -184,7 +186,7 @@ function DeployDialog({
   projectId: string;
   place: Place;
   serverName: string;
-  version: { commit: string; subject: string };
+  version: Version;
   back: boolean;
   onClose: (started: boolean) => void;
 }) {
@@ -224,6 +226,7 @@ function DeployDialog({
         {t('Into {folder}.', { folder })} {command ? t('Then this runs:') : t('No command runs after that.')}
       </p>
       {command && <pre className="deploy-log">{command}</pre>}
+      <MissingFiles files={version.missing} before />
       {back && (
         <p className="banner banner-warn">
           {t('This changes the files and restarts the app. A database stays as it is now.')}
@@ -248,7 +251,7 @@ function DeployDialog({
 
 interface Asked {
   place: Place;
-  version: { commit: string; subject: string };
+  version: Version;
   back: boolean;
 }
 
@@ -372,6 +375,7 @@ function DeployRow({ deployment, children }: { deployment: Deployment; children?
           ? t('Deployed to {server}.', { server: deployment.serverName })
           : deploymentText(deployment)}
       </p>
+      <MissingFiles files={deployment.missing} />
       <DeploymentLogView deployment={deployment} />
     </li>
   );

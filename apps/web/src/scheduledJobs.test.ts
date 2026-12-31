@@ -143,12 +143,15 @@ describe('Project settings → Schedules', () => {
     expect(page.querySelector('.scheduled-job-row')!.textContent).toContain('Codex');
   });
 
-  it('gives a job a persona, and the weekly audit the one for security', async () => {
+  it('gives a job a persona, and leaves the regular look at security to the analysis', async () => {
     const page = await open();
     await click(getButton('Add schedule', page));
     await settle();
-    await click(getButton('Use weekly audit', page));
+    await click(getButton('Use nightly check', page));
+    await choose(field(page, 'Persona'), 'security');
     expect(page.textContent).toContain('the agents of this persona (Security');
+    const link = [...page.querySelectorAll('a')].find((a) => a.textContent === 'analyze itself')!;
+    expect(link.getAttribute('href')).toContain('tab=analysis');
     await click(getButton('Create job', page));
     await waitFor(() => expect(sent).toMatchObject([{ route: 'create', body: { persona: 'security' } }]));
   });
@@ -200,15 +203,13 @@ describe('Project settings → Schedules', () => {
     confirm.mockRestore();
   });
 
-  it('a template replaces what a person typed only after a yes, and another template at once', async () => {
+  it('a template replaces what a person typed only after a yes', async () => {
     const page = await open();
     await click(getButton('Add schedule', page));
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const prompt = () => page.querySelector('textarea')!.value;
     await click(getButton('Use nightly check', page));
-    await click(getButton('Use weekly audit', page));
     expect(confirm).not.toHaveBeenCalled();
-    expect(prompt()).toContain('Audit');
     await typeInto(page.querySelector('textarea')!, 'My own words.');
     await click(getButton('Use nightly check', page));
     expect(prompt()).toBe('My own words.');

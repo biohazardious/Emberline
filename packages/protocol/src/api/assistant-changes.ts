@@ -40,6 +40,7 @@ export const AssistantSettingId = z.enum([
   'tell_limit',
   'tell_limit_over',
   'tell_git',
+  'tell_new_version',
   'mute_project',
   'quiet_hours',
   'backups',

@@ -698,6 +698,7 @@ describe('the assistant', () => {
       hasLog: true,
       createdAt: '2026-12-24T08:00:00.000Z',
       finishedAt: '2026-12-24T08:01:00.000Z',
+      missing: [],
     };
     const command = 'docker compose up -d';
     const live = {
@@ -718,7 +719,7 @@ describe('the assistant', () => {
         places: [test, live],
         suggestedCommand: '',
         branch: 'main',
-        next: { commit, subject: 'Add a theme' },
+        next: { commit, subject: 'Add a theme', missing: ['film.mp4'] },
         elsewhere: [],
       },
       'POST /api/assistant/messages/2/start': { ...asked, decision: 'started', deployment },
@@ -734,6 +735,7 @@ describe('the assistant', () => {
     await waitFor(() => expect(document.body.textContent).toContain('Goes to Live (Home), into /srv/shop.'));
     expect(document.querySelector('.assistant-card')!.textContent).toContain('a1b2c3d4 Add a theme');
     expect(document.querySelector('.assistant-card pre')!.textContent).toBe(command);
+    expect(document.body.textContent).toContain('Incomplete: 1 file will be missing there');
     expect(sent()).toEqual([]);
     await click(getButton('Deploy'));
     expect(sent()).toEqual([

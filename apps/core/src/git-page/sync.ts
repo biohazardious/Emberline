@@ -86,11 +86,13 @@ export type GitNotify = (
   projectId: string,
   occurrence: string,
   message: {
-    event: 'git_pull_stopped' | 'release_finished';
+    event: 'git_pull_stopped' | 'release_finished' | 'run_finished' | 'waiting_input';
     title: string;
     body: string;
     priority?: 'default' | 'high';
     tags?: string[];
+    /** The page it is about; the project's Git page without one. */
+    path?: string;
   },
 ) => void;
 

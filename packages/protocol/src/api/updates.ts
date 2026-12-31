@@ -58,6 +58,8 @@ export const UpdateConfigView = z.object({
   autoCheck: z.boolean(),
   /** A GitHub token is stored (write-only); needed while the repository is private. */
   tokenConfigured: z.boolean(),
+  /** Releases come from a repository of the person's own, which can be private. */
+  ownSource: z.boolean(),
 });
 export type UpdateConfigView = z.infer<typeof UpdateConfigView>;
 

@@ -175,6 +175,27 @@ export function tarEntry(path: string, mode: number, content: Buffer, mtime: num
   ]);
 }
 
+const isPointer = (content: Buffer): boolean =>
+  content.subarray(0, LFS_POINTER.length).toString() === LFS_POINTER;
+/** A pointer is a few lines; whatever is longer is a file. */
+const POINTER_BYTES = 1024;
+
+/** What a deploy of the commit would leave out, known before anything is sent. */
+export async function missingOfCommit(repo: string, commit: string): Promise<string[]> {
+  const all = await entriesOf(repo, commit);
+  const files = all.filter((entry) => entry.mode !== SUBMODULE && entry.mode !== SYMLINK);
+  const missing = all.filter((entry) => entry.mode === SUBMODULE).map((entry) => entry.path);
+  // Only a project that uses Git LFS has its small files read.
+  let lfs = false;
+  const attributes = files.filter((entry) => /(?:^|\/)\.gitattributes$/.test(entry.path));
+  for await (const [, content] of contents(repo, attributes)) lfs ||= content.includes('filter=lfs');
+  if (!lfs) return missing;
+  const small = files.filter((entry) => entry.size >= LFS_POINTER.length && entry.size <= POINTER_BYTES);
+  for await (const [entry, content] of contents(repo, small))
+    if (isPointer(content)) missing.push(entry.path);
+  return missing;
+}
+
 export async function filesOfCommit(repo: string, commit: string, now = Date.now()): Promise<CommitFiles> {
   const all = await entriesOf(repo, commit);
   const entries = all.filter((entry) => entry.mode !== SUBMODULE);
@@ -204,7 +225,7 @@ export async function filesOfCommit(repo: string, commit: string, now = Date.now
     async *tar(lfs) {
       const mtime = Math.floor(now / 1000);
       for await (const [entry, content] of contents(repo, entries)) {
-        if (content.subarray(0, LFS_POINTER.length).toString() === LFS_POINTER) lfs.push(entry.path);
+        if (isPointer(content)) lfs.push(entry.path);
         yield tarEntry(entry.path, entry.mode, content, mtime);
       }
       yield Buffer.alloc(BLOCK * 2);

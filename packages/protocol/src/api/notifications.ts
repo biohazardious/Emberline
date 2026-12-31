@@ -45,8 +45,13 @@ export const NotificationSettings = z.object({
   onQuotaResumed: z.boolean(),
   onWaitingInput: z.boolean(),
   onRunFinished: z.boolean(),
-  /** A pull that stops for a person, and a finished release. Absent in settings stored before it. */
+  /**
+   * A pull that stops for a person, and a release or deploy that ended. Absent in settings stored
+   * before it.
+   */
   onGitEvents: z.boolean().default(true),
+  /** A newer Emberline is out. Absent in settings stored before it. */
+  onNewVersion: z.boolean().default(true),
   /** Where this Emberline is reached, for the link in a message. Empty: messages carry no link. */
   baseUrl: z.string().default(''),
   /** Absent in settings stored before it. */
@@ -71,6 +76,7 @@ export const UpdateNotificationSettingsBody = z
     onWaitingInput: z.boolean(),
     onRunFinished: z.boolean(),
     onGitEvents: z.boolean(),
+    onNewVersion: z.boolean(),
     baseUrl: z.string().trim().max(300),
     quietHours: QuietHours,
   })
