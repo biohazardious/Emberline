@@ -25,6 +25,7 @@ import {
   usableAccountForRemote,
 } from './account-store.js';
 import { remoteUrlForDisplay, sameForgeServer } from './hosts.js';
+import { AzureFeedbackReader } from './pr-feedback-azure.js';
 import { createAzurePullRequest, isAzurePath, refreshAzurePullRequest } from './azure.js';
 import { GiteaFeedbackReader } from './pr-feedback-gitea.js';
 import { GitlabFeedbackReader } from './pr-feedback-gitlab.js';
@@ -198,8 +199,8 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
   readonly issues: IssuesClient;
   /** Checks and review comments of GitHub pull requests, sharing this service's fetch. */
   private readonly github: PrFeedbackReader;
-  /** Who reads the feedback on a pull request; Azure DevOps has nobody yet. */
-  readonly readers: Partial<Record<ForgeProvider, PrFeedbackSource>>;
+  /** Who reads the feedback on a pull request. */
+  readonly readers: Record<ForgeProvider, PrFeedbackSource>;
   /** Forge accounts (one per server host), sharing this service's fetch. */
   readonly accounts: ForgeAccountsService;
 
@@ -216,6 +217,7 @@ export class ForgeService extends EventEmitter<ForgeServiceEvents> {
       github: this.github,
       gitlab: new GitlabFeedbackReader(this.fetch),
       gitea: new GiteaFeedbackReader(this.fetch),
+      azure: new AzureFeedbackReader(this.fetch),
     };
     this.accounts = new ForgeAccountsService(db, this.fetch);
   }

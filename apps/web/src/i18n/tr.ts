@@ -4142,8 +4142,8 @@ const tr: Catalog = {
   'held: pull request not opened': 'bekletildi: pull request açılamadı',
   'pull request merged': 'pull request birleştirildi',
   'Send the feedback to the agent': 'Geri bildirimi ajana gönder',
-  'Failed checks and review comments on a pull request that was created from a run here, on GitHub, GitLab, Gitea or Forgejo.':
-    "GitHub, GitLab, Gitea ya da Forgejo'da, buradaki bir çalıştırmadan açılan pull request'in başarısız kontrolleri ve inceleme yorumları.",
+  'Failed checks and review comments on a pull request that was created from a run here, on GitHub, GitLab, Gitea, Forgejo or Azure DevOps.':
+    "GitHub, GitLab, Gitea, Forgejo ya da Azure DevOps'ta, buradaki bir çalıştırmadan açılan pull request'in başarısız kontrolleri ve inceleme yorumları.",
   'When I press Send': "Gönder'e bastığımda",
   Automatically: 'Otomatik',
   'Automatically: Emberline asks the Git server every 5 minutes, sends what is new once all checks have ended, and pushes the fix to the pull request. It stops after {n} rounds in a row and tells you.':

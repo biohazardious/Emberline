@@ -161,13 +161,20 @@ export abstract class PrFeedbackSource {
   }
 
   /** The end of a job's log; empty when it cannot be read (expired, or not the token's to read). */
-  protected async log(target: ForgeTarget, path: string): Promise<string> {
-    const url = `${this.repoApi(target)}${path}`;
+  protected log(target: ForgeTarget, path: string): Promise<string> {
+    return this.logAt(target, `${this.repoApi(target)}${path}`);
+  }
+
+  protected async logAt(
+    target: ForgeTarget,
+    url: string,
+    headers = authHeaders(this.provider, target.token),
+  ): Promise<string> {
     const known = this.logs.get(url);
     if (known !== undefined) return known;
     try {
       const options = { redirect: 'manual' as const, signal: AbortSignal.timeout(30_000) };
-      let res = await this.fetch(url, { ...options, headers: authHeaders(this.provider, target.token) });
+      let res = await this.fetch(url, { ...options, headers });
       if (res.status >= 300 && res.status < 400) {
         // The log is on a storage server that has a link of its own: the token never goes there.
         const next = new URL(res.headers.get('location') ?? '', url);

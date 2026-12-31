@@ -12,7 +12,7 @@ import { type FetchLike, type ForgeTarget, authHeaders, forgeFetch, readJson } f
  * The API versions asked for, in turn: the first one drafts exist in, then one that Team Foundation
  * Server 2017 and 2018 know too. Newer servers keep answering older versions.
  */
-const API_VERSIONS = ['5.0', '3.0'] as const;
+export const API_VERSIONS = ['5.0', '3.0'] as const;
 /** The longest description a pull request takes. */
 const DESCRIPTION_MAX = 4000;
 
@@ -22,6 +22,16 @@ const record = (value: unknown): Json => (value && typeof value === 'object' ? (
 
 /** Whether a remote's path is one of Azure DevOps (`…/_git/<repository>`). */
 export const isAzurePath = (path: string): boolean => /(?:^|\/)_git\/[^/]+$/i.test(path);
+
+/** Whether a server refused a request because it does not know the version asked for. */
+export async function tooOldFor(res: Response): Promise<boolean> {
+  if (res.status !== 400) return false;
+  const body = await res
+    .clone()
+    .text()
+    .catch(() => '');
+  return /VssVersionOutOfRange|out of range for this server/i.test(body);
+}
 
 /** One request under `_apis`, asked again with an older version when the server is too old for the first. */
 export async function azureFetch(
@@ -39,12 +49,7 @@ export async function azureFetch(
       },
       ...(init.body ? { body: JSON.stringify(init.body) } : {}),
     });
-    if (res.status !== 400 || i === API_VERSIONS.length - 1) return res;
-    const body = await res
-      .clone()
-      .text()
-      .catch(() => '');
-    if (!/VssVersionOutOfRange|out of range for this server/i.test(body)) return res;
+    if (i === API_VERSIONS.length - 1 || !(await tooOldFor(res))) return res;
   }
   throw new Error('unreachable');
 }
@@ -83,7 +88,7 @@ async function refusal(res: Response, { remote, token }: ForgeTarget): Promise<H
 }
 
 /** The repository's address in the API: with its project, or with the project of the same name. */
-async function repositoryApi(
+export async function repositoryApi(
   fetch: FetchLike,
   target: ForgeTarget,
 ): Promise<{ project: string; api: string }> {

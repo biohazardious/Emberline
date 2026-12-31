@@ -60,7 +60,12 @@ export interface PrFeedbackOptions {
   notify?: (run: Run, number: number, stop: PrFeedbackStop) => void;
 }
 
-const PATH_BEFORE_NUMBER = { github: 'pull', gitlab: '-/merge_requests', gitea: 'pulls', azure: null };
+const PATH_BEFORE_NUMBER = {
+  github: 'pull',
+  gitlab: '-/merge_requests',
+  gitea: 'pulls',
+  azure: 'pullrequest',
+};
 
 /** Whether the pull request is one of this repository. */
 function isOfRepository(
@@ -349,7 +354,7 @@ export class PrFeedbackService {
   private async look(run: Run): Promise<Seen | null> {
     const recorded = this.forge.recordedPullRequest(run.id);
     const reader = recorded && this.forge.readers[recorded.provider];
-    if (!recorded || !reader) return null;
+    if (!reader) return null;
     const target = await this.forge.projectRemote(run.projectId);
     // The project's repository may have changed since: the number means another pull request there.
     if (target.remote.provider !== recorded.provider || !isOfRepository(recorded, target.remote)) return null;

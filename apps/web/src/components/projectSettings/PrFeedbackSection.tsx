@@ -57,7 +57,7 @@ export function PrFeedbackSection({ project }: { project: Project }) {
             htmlFor="pr-feedback"
             label={t('Send the feedback to the agent')}
             summary={t(
-              'Failed checks and review comments on a pull request that was created from a run here, on GitHub, GitLab, Gitea or Forgejo.',
+              'Failed checks and review comments on a pull request that was created from a run here, on GitHub, GitLab, Gitea, Forgejo or Azure DevOps.',
             )}
             control={
               <Select

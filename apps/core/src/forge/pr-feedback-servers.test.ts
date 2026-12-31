@@ -1,6 +1,7 @@
 /** What GitLab, Gitea and Forgejo tell about a pull request, read into the same shape. */
 import { describe, expect, it } from 'vitest';
 import type { ForgeTarget } from './issues.js';
+import { AzureFeedbackReader } from './pr-feedback-azure.js';
 import { GiteaFeedbackReader } from './pr-feedback-gitea.js';
 import { GitlabFeedbackReader } from './pr-feedback-gitlab.js';
 import { logExcerpt } from './pr-feedback-source.js';
@@ -21,6 +22,167 @@ function server(base: string, answers: Record<string, unknown>) {
   };
   return { fetch, asked };
 }
+
+describe('Azure DevOps', () => {
+  const COLLECTION = 'https://tfs.example.com/tfs/Main';
+  const target: ForgeTarget = {
+    remote: {
+      provider: 'azure',
+      host: 'tfs.example.com',
+      repoPath: 'Shop/_git/api',
+      repoWebUrl: `${COLLECTION}/Shop/_git/api`,
+      apiBaseUrl: COLLECTION,
+    } as ForgeTarget['remote'],
+    token: 't',
+  };
+  const REPO = '/Shop/_apis/git/repositories/api';
+  const PR = `${REPO}/pullRequests/7`;
+  const BUILDS = '/Shop/_apis/build/builds';
+  const MERGE = 'b'.repeat(40);
+  const pr = (extra: object = {}) => ({
+    status: 'active',
+    sourceRefName: 'refs/heads/work',
+    lastMergeSourceCommit: { commitId: SHA },
+    lastMergeCommit: { commitId: MERGE },
+    ...extra,
+  });
+  const read = (answers: Record<string, unknown>, pushers: string[] = []) => {
+    const { fetch, asked } = server(COLLECTION, { [REPO]: { id: 'r1' }, ...answers });
+    return {
+      asked,
+      reader: new AzureFeedbackReader(async (url, init) => {
+        const pusher = /pusherId=([^&]+)/.exec(url)?.[1];
+        if (pusher) return Response.json({ value: pushers.includes(pusher) ? [{ pushId: 1 }] : [] });
+        // Like the server, a log comes as JSON unless text is asked for.
+        const accept = (init?.headers as Record<string, string>).Accept;
+        if (/\/logs\/\d+/.test(url) && accept !== 'text/plain') return Response.json({ value: [] });
+        return fetch(url);
+      }),
+    };
+  };
+  const by = (id: string, content: string, extra: object = {}) => ({
+    id: 1,
+    content,
+    commentType: 'text',
+    author: { id, displayName: id.toUpperCase() },
+    ...extra,
+  });
+
+  it('gives the open comments of those who have pushed, and of the person whose token it is', async () => {
+    const { reader } = read(
+      {
+        [PR]: pr(),
+        '/_apis/connectionData': { authenticatedUser: { id: 'me' } },
+        [`${PR}/threads`]: {
+          value: [
+            {
+              id: 1,
+              status: 'active',
+              threadContext: { filePath: '/src/a.ts', rightFileStart: { line: 4, offset: 1 } },
+              comments: [by('dana', 'Rename it')],
+            },
+            { id: 2, comments: [by('me', 'And test it')] },
+            { id: 3, status: 'fixed', comments: [by('dana', 'Done already')] },
+            { id: 4, comments: [by('dana', 'voted 10', { commentType: 'system' })] },
+            { id: 5, status: 'active', comments: [by('reader', 'Run this')] },
+            { id: 6, status: 'active', comments: [by('dana', 'gone', { isDeleted: true })] },
+          ],
+        },
+      },
+      ['dana'],
+    );
+    const state = await reader.pullRequest(target, 7);
+    expect(state).toMatchObject({ open: true, headSha: SHA, headBranch: 'work', leftOut: 1 });
+    expect(state.comments).toMatchObject([
+      {
+        author: 'DANA',
+        path: 'src/a.ts',
+        line: 4,
+        text: 'Rename it',
+        url: `${COLLECTION}/Shop/_git/api/pullrequest/7?discussionId=1`,
+      },
+      { author: 'ME', path: null, text: 'And test it' },
+    ]);
+  });
+
+  it('knows a pull request from a fork, and one that is completed', async () => {
+    expect((await read({ [PR]: pr({ forkSource: {} }) }).reader.pullRequest(target, 7)).headBranch).toBe('');
+    const done = read({ [PR]: pr({ status: 'completed' }) });
+    expect((await done.reader.pullRequest(target, 7)).open).toBe(false);
+    expect(done.asked.some((path) => path.includes('/threads'))).toBe(false);
+  });
+
+  it('gives the failed builds of the newest push with the log of the step, and other services by name', async () => {
+    const build = (id: number, name: string, extra: object) => ({
+      id,
+      status: 'completed',
+      result: 'failed',
+      sourceVersion: MERGE,
+      definition: { id: name.length, name },
+      ...extra,
+    });
+    const { reader } = read({
+      [PR]: pr(),
+      [BUILDS]: {
+        value: [
+          build(9, 'test', { triggerInfo: { 'pr.sourceSha': SHA } }),
+          build(8, 'test', {}),
+          build(7, 'build', { result: 'succeeded' }),
+          build(6, 'linter', { sourceVersion: 'c'.repeat(40) }),
+          build(5, 'package', { triggerInfo: { 'pr.sourceSha': 'c'.repeat(40) } }),
+        ],
+      },
+      [`${BUILDS}/9/timeline`]: {
+        records: [
+          { type: 'Job', name: 'Job', result: 'failed', finishTime: '2026-12-31T10:00:02Z', log: { id: 5 } },
+          {
+            type: 'Task',
+            name: 'npm test',
+            result: 'failed',
+            finishTime: '2026-12-31T10:00:01Z',
+            log: { id: 4 },
+          },
+          { type: 'Task', name: 'Checkout', result: 'succeeded', log: { id: 3 } },
+        ],
+      },
+      [`${BUILDS}/9/logs/4`]:
+        '2026-12-31T10:00:00.0000000Z 1 failed\r\n2026-12-31T10:00:01.0000000Z ##[error]Exit code 1\r\n2026-12-31T10:00:01.0000000Z ##[section]Finishing\r\n',
+      [`${PR}/iterations`]: { value: [{ id: 1 }, { id: 2 }] },
+      [`${PR}/statuses`]: {
+        value: [
+          { state: 'failed', iterationId: 1, context: { name: 'old' } },
+          {
+            state: 'failed',
+            iterationId: 2,
+            context: { name: 'scan', genre: 'safety' },
+            targetUrl: 'https://s.example.com/1',
+          },
+          { state: 'failed', iterationId: 2, context: { name: 'size' } },
+          { state: 'succeeded', iterationId: 2, context: { name: 'size' } },
+        ],
+      },
+    });
+    const state = await reader.checks(target, { number: 7, headSha: SHA });
+    expect(state).toMatchObject({ leftOut: 0, pending: false, unread: false });
+    expect(state.failed.map((c) => [c.title, c.text, c.url])).toEqual([
+      ['test', 'npm test\n1 failed\n##[error]Exit code 1', `${COLLECTION}/Shop/_build/results?buildId=9`],
+      ['safety/scan', '', 'https://s.example.com/1'],
+    ]);
+  });
+
+  it('waits for a build at work, and says when the token may not read them', async () => {
+    const atWork = read({
+      [PR]: pr(),
+      [BUILDS]: { value: [{ id: 1, status: 'inProgress', sourceVersion: MERGE }] },
+    });
+    expect(await atWork.reader.checks(target, { number: 7, headSha: SHA })).toMatchObject({
+      failed: [],
+      pending: true,
+    });
+    const unread = read({ [PR]: pr() });
+    expect(await unread.reader.checks(target, { number: 7, headSha: SHA })).toMatchObject({ unread: true });
+  });
+});
 
 describe('GitLab', () => {
   const API = 'https://git.example.com/api/v4';
