@@ -38,22 +38,24 @@ const tr: Catalog = {
   "Can't reach Emberline": "Emberline'a ulaşılamıyor",
   'The core service did not answer.': 'Core servisi yanıt vermedi.',
   'Try again': 'Tekrar dene',
-  'Official CLI agents': 'Resmi CLI ajanları',
-  'Claude Code, Antigravity, Codex, Copilot and Aider in a PTY.':
-    'PTY içinde Claude Code, Antigravity, Codex, Copilot ve Aider.',
-  'Isolated git worktrees': "Yalıtılmış git worktree'leri",
-  'Each run works on its own branch and merges after review.':
-    'Her çalıştırma kendi dalında çalışır ve incelemeden sonra birleştirilir.',
-  'Sandboxed runner': 'Korumalı runner',
-  'Workspace code runs in the runner, never in core.': "Çalışma alanı kodu core'da değil, runner'da çalışır.",
-  'Automatic limit waits': 'Otomatik limit beklemesi',
-  'Pauses on usage limits and resumes after the reset.':
-    'Kullanım limitinde duraklar, limit sıfırlanınca devam eder.',
+  'Your agents, your accounts': 'Kendi ajanlarınız, kendi hesaplarınız',
+  'Claude Code, Codex, Antigravity, Copilot and others work with the accounts you already have.':
+    'Claude Code, Codex, Antigravity, Copilot ve diğerleri zaten sahip olduğunuz hesaplarla çalışır.',
+  'Every task on its own copy': 'Her görev kendi kopyasında',
+  'An agent changes a copy of your project. You look at the changes before they are taken over.':
+    'Ajan projenizin bir kopyasını değiştirir. Değişiklikler alınmadan önce onlara bakarsınız.',
+  'Kept apart': 'Birbirinden ayrı',
+  'Agents and the code of your projects run in an area of their own, apart from Emberline itself.':
+    "Ajanlar ve projelerinizin kodu, Emberline'ın kendisinden ayrı bir alanda çalışır.",
+  'Goes on by itself': 'Kendiliğinden devam eder',
+  'When an account has reached its usage limit, the work waits and goes on afterwards.':
+    'Bir hesap kullanım limitine ulaşınca iş bekler, sonra devam eder.',
   'About Emberline': 'Emberline hakkında',
   Emberline: 'Emberline',
-  'Self-hosted AI coding factory.': 'Kendi sunucunuzda yapay zekâ kodlama fabrikası.',
-  'Runs on your server with your own CLI subscriptions.':
-    'Kendi CLI aboneliklerinizle, kendi sunucunuzda çalışır.',
+  'A workbench for AI coding agents, on your own server.':
+    'Yapay zekâ kodlama ajanları için, kendi sunucunuzda bir çalışma tezgâhı.',
+  'Write down what should be done, answer questions and review the result, also from your phone.':
+    'Ne yapılacağını yazın, soruları yanıtlayın ve sonucu inceleyin, telefonunuzdan da.',
   'Hide password': 'Parolayı gizle',
   'Show password': 'Parolayı göster',
   'Caps Lock is on': 'Caps Lock açık',
@@ -4093,9 +4095,15 @@ const tr: Catalog = {
   'What it looks at by itself': 'Kendiliğinden baktığı konular',
   'Could not load the changed files': 'Değişen dosyalar yüklenemedi',
   'Drop to add to: {folder}': 'Bırakınca eklenecek yer: {folder}',
-  'Click the page to type and scroll in it.': 'Yazmak ve kaydırmak için sayfaya tıkla.',
+  'Files can only be sent at once. Remove them, or send when the agent has finished.':
+    'Dosyalar yalnızca hemen gönderilebilir. Onları kaldırın ya da ajan bitirince gönderin.',
+  'Could not load this chat': 'Bu sohbet yüklenemedi',
+  'Tab indents. Ctrl+Shift+Enter leaves the editor.':
+    'Tab girinti yapar. Ctrl+Shift+Enter düzenleyiciden çıkar.',
+  'Full instructions': 'Talimatın tamamı',
+  'Click the page to type and scroll in it.': 'Yazmak ve kaydırmak için sayfaya tıklayın.',
   'What you type and scroll goes to the page. Tab leaves it.':
-    'Yazdıkların ve kaydırman sayfaya gider. Tab ile çıkılır.',
+    'Yazdığınız ve kaydırdığınız sayfaya gider. Tab ile çıkılır.',
   'Preparing the QA check…': 'QA kontrolü hazırlanıyor…',
   'Connection lost.': 'Bağlantı koptu.',
   'Connection lost. This picture is from {ago}.': 'Bağlantı koptu. Bu görüntü eski: {ago}.',

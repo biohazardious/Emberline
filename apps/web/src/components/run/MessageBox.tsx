@@ -1,10 +1,20 @@
 import type { Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
+import { Paperclip } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { leftAfterSend, loadDraft, saveDraft } from '../../answer';
+import { addAnswerFiles, leftAfterSend, loadDraft, saveDraft } from '../../answer';
 import { api, ApiRequestError, errorMessage } from '../../api';
 import { liveKeys } from '../../hooks/liveData';
 import { MoreMenu } from '../ui/MoreMenu';
+import { MaterialList } from '../wizard/MaterialList';
+import {
+  droppedFiles,
+  encodeMaterials,
+  type MaterialCandidate,
+  materialsErrorMessage,
+  pastedFiles,
+  type WizardMaterial,
+} from '../wizard/materials';
 import { STAGE_TEMPLATES } from './runEvents';
 import { t } from '../../i18n';
 
@@ -40,6 +50,8 @@ export function MessageBox({
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [files, setFiles] = useState<WizardMaterial[]>([]);
+  const [problems, setProblems] = useState<string[]>([]);
   const later = takesMessageLater(run);
   // A working agent that reads along can also be left alone until it has finished.
   const canWait = !later && run.state === 'working' && !run.nextMessage;
@@ -61,24 +73,40 @@ export function MessageBox({
     boxRef.current?.focus();
   }, [prepared]);
 
+  const addFiles = (candidates: MaterialCandidate[]) => {
+    if (busy || later) return;
+    const { added, problems: refused } = addAnswerFiles(files, candidates);
+    setFiles([...files, ...added]);
+    setProblems(refused);
+  };
+
   const send = async (wait = later) => {
     const message = text.trim();
-    if (!message && (wait || !canContinue)) return;
+    if (!message && files.length === 0 && (wait || !canContinue)) return;
+    // The message that waits is only its words.
+    if (wait && files.length > 0)
+      return setError(t('Files can only be sent at once. Remove them, or send when the agent has finished.'));
     setBusy(true);
     setError(undefined);
     try {
-      if (!message) await api(`/api/runs/${run.id}/resume`, 'POST', {});
+      const attachments = files.length > 0 ? { attachments: await encodeMaterials(files) } : {};
+      if (!message && files.length === 0) await api(`/api/runs/${run.id}/resume`, 'POST', {});
       else if (wait) await api(`/api/runs/${run.id}/next-message`, 'PUT', { text: message });
       // Through its task, so a task that was in review or done is in progress again.
-      else if (onTask) await api(`/api/tickets/${run.ticketId}/prompt`, 'POST', { text: message });
-      else await api(`/api/runs/${run.id}/prompt`, 'POST', { text: message });
+      else
+        await api(onTask ? `/api/tickets/${run.ticketId}/prompt` : `/api/runs/${run.id}/prompt`, 'POST', {
+          text: message,
+          ...attachments,
+        });
       setText(leftAfterSend(text, textNow.current));
+      setFiles([]);
+      setProblems([]);
       void client.invalidateQueries({ queryKey: liveKeys.runs });
       void client.invalidateQueries({ queryKey: ['run-timeline', run.id] });
     } catch (e) {
       // It finished meanwhile: nothing to wait for any more.
       if (wait && e instanceof ApiRequestError && e.code === 'agent_finished') return void send(false);
-      setError(errorMessage(e));
+      setError(materialsErrorMessage(e, files.length > 0) ?? errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -86,6 +114,14 @@ export function MessageBox({
 
   return (
     <form
+      onDragOver={(e) => {
+        if (!later && e.dataTransfer.types.includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length === 0) return;
+        e.preventDefault();
+        addFiles(droppedFiles(e.dataTransfer));
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         if (!busy) void send();
@@ -102,6 +138,12 @@ export function MessageBox({
           placeholder={placeholder(run)}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const pasted = pastedFiles(e.clipboardData);
+            if (pasted.length === 0 || later) return;
+            e.preventDefault();
+            addFiles(pasted);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -109,19 +151,39 @@ export function MessageBox({
             }
           }}
         />
-        <button type="submit" className="btn btn-sm" disabled={busy || (!text.trim() && !canContinue)}>
+        <button
+          type="submit"
+          className="btn btn-sm"
+          disabled={busy || (!text.trim() && files.length === 0 && !canContinue)}
+        >
           {busy
             ? t('Sending…')
             : later
               ? t('Send when finished')
-              : text.trim() || !canContinue
+              : text.trim() || files.length > 0 || !canContinue
                 ? t('Send')
                 : t('Continue')}
         </button>
-        {canWait && text.trim() && (
+        {canWait && text.trim() && files.length === 0 && (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void send(true)}>
             {t('Send when finished')}
           </button>
+        )}
+        {!later && (
+          <label className="icon-btn wizard-file" title={t('Attach files')}>
+            <Paperclip className="icon" aria-hidden />
+            <span className="sr-only">{t('Attach files')}</span>
+            <input
+              type="file"
+              className="wizard-file-input"
+              multiple
+              disabled={busy}
+              onChange={(e) => {
+                addFiles([...(e.target.files ?? [])].map((file) => ({ file, name: file.name })));
+                e.target.value = '';
+              }}
+            />
+          </label>
         )}
         <MoreMenu
           label={t('Prepared')}
@@ -134,6 +196,15 @@ export function MessageBox({
           }))}
         />
       </div>
+      <MaterialList
+        materials={files}
+        onRemove={busy ? undefined : (id) => setFiles((now) => now.filter((file) => file.id !== id))}
+      />
+      {problems.map((problem) => (
+        <p key={problem} className="form-error" role="alert">
+          {problem}
+        </p>
+      ))}
       {error && (
         <p className="form-error" role="alert">
           {error}

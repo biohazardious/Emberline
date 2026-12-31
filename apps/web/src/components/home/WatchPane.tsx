@@ -1,5 +1,6 @@
 import type { Run } from '@emberline/protocol';
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { leftAfterSend } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { clearPresenceRun, setPresenceRun } from '../../hooks/eventHub';
 import { useInView } from '../../hooks/useInView';
@@ -19,12 +20,12 @@ export function WatchPane({ run, title, onOpen }: { run: Run; title: string; onO
   const inView = useInView(paneRef, '100px');
   useEffect(() => () => clearPresenceRun(run.id, 'watch'), [run.id]);
 
-  const post = async (path: string, body?: unknown) => {
+  const post = async (path: string, body?: { text: string }) => {
     setBusy(true);
     setError(undefined);
     try {
       await api(`/api/runs/${run.id}/${path}`, 'POST', body);
-      setPrompt('');
+      if (body) setPrompt((now) => leftAfterSend(body.text, now));
     } catch (e) {
       setError(errorMessage(e));
     } finally {

@@ -33,7 +33,7 @@ import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { assistantChatUrl, CHAT_PART, latestInChatUrl } from '../../hooks/liveData';
 import { useApi } from '../../hooks/useApi';
 import { useModalFocus } from '../../hooks/useModalFocus';
-import { ViewLoadingState } from '../ErrorBoundary';
+import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { CopyCode, Markdown } from '../Markdown';
 import { settingsPath } from '../settings/sections';
 import { MoreMenu } from '../ui/MoreMenu';
@@ -86,9 +86,8 @@ export function Assistant({
   const narrow = useMediaQuery(NARROW);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<{ page: AssistantChatId; chat: AssistantChatId }>();
-  const [draft, setDraft] = useState('');
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [searching, setSearching] = useState(false);
-  const files = useChatFiles();
   const [seen, setSeen] = useState<Record<string, number>>({});
   /** The chats whose older messages were asked for too. */
   const [wholeChats, setWholeChats] = useState<ReadonlySet<string>>(new Set());
@@ -119,6 +118,11 @@ export function Assistant({
   const chatId = nameOf(chosen) === undefined ? null : chosen;
   // An open card says what a yes covers, and that depends on settings which can change meanwhile.
   const key = chatId ?? '';
+  // What is begun for one project stays with it.
+  const files = useChatFiles(key);
+  const draft = drafts[key] ?? '';
+  const setDraft: Dispatch<SetStateAction<string>> = (next) =>
+    setDrafts((all) => ({ ...all, [key]: typeof next === 'function' ? next(all[key] ?? '') : next }));
   const whole = wholeChats.has(key);
   const chat = useApi<AssistantMessage[]>(
     whole ? assistantChatUrl(chatId) : latestInChatUrl(chatId),
@@ -776,9 +780,12 @@ function Chat({
           );
         })}
         {loadError !== undefined && !messages && (
-          <p className="form-error" role="alert">
-            {errorMessage(loadError)}
-          </p>
+          <ViewErrorBanner
+            compact
+            label={t('Could not load this chat')}
+            error={loadError}
+            onRetry={refresh}
+          />
         )}
       </div>
       {backTo && messages && (

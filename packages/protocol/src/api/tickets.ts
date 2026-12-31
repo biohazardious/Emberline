@@ -194,9 +194,11 @@ export const StartTicketBody = z.object({
 export type StartTicketBody = z.input<typeof StartTicketBody>;
 
 /** Follow-up prompt typed into the ticket's live run. */
-export const TicketPromptBody = z.object({
-  text: z.string().trim().min(1).max(20_000),
-  /** Stored in the run's worktree; the message names them. */
-  attachments: z.array(ProjectMaterialInput).max(ANSWER_LIMITS.maxFiles).default([]),
-});
+export const TicketPromptBody = z
+  .object({
+    text: z.string().trim().max(20_000),
+    /** Stored in the run's worktree; the message names them. */
+    attachments: z.array(ProjectMaterialInput).max(ANSWER_LIMITS.maxFiles).default([]),
+  })
+  .refine((b) => b.text || b.attachments.length > 0, 'Write a message or attach a file.');
 export type TicketPromptBody = z.input<typeof TicketPromptBody>;

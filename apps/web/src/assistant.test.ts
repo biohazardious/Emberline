@@ -24,6 +24,7 @@ import {
   cleanup,
   click,
   getButton,
+  pickFiles,
   queryButton,
   renderDom,
   typeInto,
@@ -538,6 +539,42 @@ describe('the assistant', () => {
       files: [{ file: { name: 'notes.txt', mimeType: 'text/plain', dataBase64 }, view: null }],
     });
     await waitFor(() => expect(names()).toEqual([]));
+  });
+
+  it('keeps what is typed and attached with its own chat', async () => {
+    answer({ [CHAT]: [], 'GET /api/assistant/messages?projectId=p2': [] });
+    await show();
+    await open();
+    const box = () => document.querySelector<HTMLTextAreaElement>('.assistant-ask textarea')!;
+    await waitFor(() => expect(box()).toBeTruthy());
+    await typeInto(box(), 'For the shop');
+    await pickFiles(document.querySelector<HTMLInputElement>('.assistant-ask input[type="file"]')!, [
+      new File(['x'], 'shop.txt', { type: 'text/plain' }),
+    ]);
+    const about = () => document.querySelector<HTMLButtonElement>('.assistant-head .ui-select')!;
+    await choose(about(), 'p2');
+    expect(box().value).toBe('');
+    expect(document.querySelector('.wizard-material-name')).toBeNull();
+    await typeInto(box(), 'For the bank');
+    await choose(about(), 'p1');
+    expect(box().value).toBe('For the shop');
+    expect(document.querySelector('.wizard-material-name')?.textContent).toBe('shop.txt');
+  });
+
+  it('says that a chat could not be loaded, and tries again', async () => {
+    let away = true;
+    answer({
+      [CHAT]: () => {
+        if (away) throw new Error('away');
+        return [message()];
+      },
+    });
+    await show();
+    await open();
+    await waitFor(() => expect(document.body.textContent).toContain('Could not load this chat'));
+    away = false;
+    await click(getButton('Retry'));
+    await waitFor(() => expect(document.body.textContent).toContain('I can do that.'));
   });
 
   it('shows the files of a message, those a task gets, and what the model could not look into', async () => {

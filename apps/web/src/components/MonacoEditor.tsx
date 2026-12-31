@@ -1,5 +1,5 @@
 import type * as Monaco from 'monaco-editor';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { loadMonaco, UNICODE_HIGHLIGHT } from '../monaco';
 import { ViewLoadingState } from './ErrorBoundary';
@@ -20,6 +20,8 @@ export function MonacoEditor({
   onChange: (next: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const wayOutRef = useRef<HTMLParagraphElement>(null);
+  const wayOutId = useId();
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -57,6 +59,13 @@ export function MonacoEditor({
       });
       sub = editor.onDidChangeModelContent(() => {
         onChangeRef.current(editor.getValue());
+      });
+      // The same keys as in a terminal: Tab indents here.
+      editor.onKeyDown(({ browserEvent: e }) => {
+        if (e.key !== 'Enter' || !e.ctrlKey || !e.shiftKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        wayOutRef.current?.focus();
       });
       editorRef.current = editor;
       setLoad('done');
@@ -108,7 +117,12 @@ export function MonacoEditor({
           </button>
         </div>
       )}
-      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      <div className="code-editor">
+        <div ref={containerRef} className="code-editor-text" role="group" aria-describedby={wayOutId} />
+        <p id={wayOutId} ref={wayOutRef} tabIndex={-1} className="code-editor-way-out wide-only">
+          {t('Tab indents. Ctrl+Shift+Enter leaves the editor.')}
+        </p>
+      </div>
     </>
   );
 }

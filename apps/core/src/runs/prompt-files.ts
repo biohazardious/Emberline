@@ -35,7 +35,7 @@ export async function sendWithFiles<T>(
       written.push(paths[i]!);
     }
     const files = decoded.map((d, i) => ({ path: paths[i]!, mimeType: d.mimeType, sizeBytes: d.sizeBytes }));
-    return await send(`${text}\n\n${filesBlock(files)}`);
+    return await send(`${text}\n\n${filesBlock(files)}`.trimStart());
   } catch (error) {
     for (const p of written) await deleteWorkspaceFileEntry(worktreePath, p).catch(() => undefined);
     throw error;

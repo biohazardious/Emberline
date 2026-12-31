@@ -52,6 +52,11 @@ dialog.cmd-dialog::backdrop {
   outline: none;
 }
 
+/* Where there is no key to press. */
+.cmd-close {
+  display: none;
+}
+
 .cmd-list {
   list-style: none;
   margin: 0;
@@ -124,8 +129,19 @@ dialog.cmd-dialog::backdrop {
   max-width: 180px;
 }
 
+@media (max-width: 640px), (pointer: coarse) {
+  .cmd-head .kbd {
+    display: none;
+  }
+
+  .cmd-close {
+    display: inline-flex;
+  }
+}
+
 @media (max-width: 640px) {
   .cmd-item {
+    flex-wrap: wrap;
     min-height: 44px;
   }
 
@@ -143,7 +159,12 @@ dialog.cmd-dialog::backdrop {
     white-space: nowrap;
   }
 
+  /* The project, under the name: two tasks can have the same one. */
   .cmd-meta {
-    display: none;
+    order: 1;
+    flex: 1 0 100%;
+    max-width: none;
+    margin: -4px 0 0;
+    padding-left: 80px;
   }
 }

@@ -377,6 +377,15 @@ describe('the Plan', () => {
     );
   });
 
+  it('shows all that an agent would be told before an idea starts', async () => {
+    mock();
+    const container = await open();
+    expect(container.textContent).not.toContain('Cache top 50 scores');
+    const ideas = container.querySelector('.plan-ideas')!;
+    await click(getButton('Full instructions', ideas));
+    expect(ideas.textContent).toContain('Cache top 50 scores in local storage.');
+  });
+
   it('asks an agent for ideas with a button beside the quick ones', async () => {
     const sent: unknown[] = [];
     mock({

@@ -10,6 +10,7 @@ import { statusName } from '../../runStatus';
 import { StatusMark, markOf } from '../RunStatus';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
+import { Instructions } from './Instructions';
 import { t } from '../../i18n';
 
 /** One planned task: what it is, who does it, and its run once it has one. */
@@ -85,6 +86,8 @@ export function PlanItemRow({
           <span className="plan-item-title">{item.title}</span>
         )}
         <span className="plan-item-details">{details}</span>
+        {/* Once it is on the board, its task shows them. */}
+        {!item.ticketId && !done && <Instructions text={item.description} />}
       </div>
       <div className="plan-item-side">
         {item.ticketKey && <span className="plan-item-key mono">{item.ticketKey}</span>}

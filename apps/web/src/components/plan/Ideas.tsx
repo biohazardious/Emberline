@@ -8,6 +8,7 @@ import { toastUndo } from '../../toast';
 import { readStorage, writeStorage } from '../sidebar/shellHelpers';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
+import { Instructions } from './Instructions';
 import { t } from '../../i18n';
 
 const IMPACT_LABELS: Record<BrainstormSuggestion['impact'], string> = {
@@ -199,6 +200,7 @@ function Idea({
       <div className="plan-item-main">
         <span className="plan-item-title">{idea.title}</span>
         <IdeaText text={idea.rationale} whole={whole} onToggle={() => setWhole(!whole)} />
+        <Instructions text={idea.implementationPrompt} />
         <span className="plan-item-details plan-idea-facts">
           <span>{CATEGORY_LABELS[idea.category]}</span>
           <span className="plan-idea-impact" data-impact={idea.impact}>

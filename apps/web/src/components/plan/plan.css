@@ -366,3 +366,11 @@ a.plan-item-title:hover {
 .plan-item-status {
   font-weight: 600;
 }
+
+.plan-instructions-text {
+  margin: 0;
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

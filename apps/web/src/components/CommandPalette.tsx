@@ -7,6 +7,7 @@ import {
   type SearchResponse,
 } from '@emberline/protocol';
 import { useQuery } from '@tanstack/react-query';
+import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api, errorMessage } from '../api';
@@ -392,6 +393,9 @@ export function CommandPalette({
             }}
           />
           <kbd className="kbd">{t('Esc')}</kbd>
+          <button type="button" className="icon-btn cmd-close" aria-label={t('Close')} onClick={onClose}>
+            <X className="icon" aria-hidden />
+          </button>
         </header>
         {found.failed && (
           <p className="cmd-empty form-error" role="alert">

@@ -189,3 +189,23 @@
     visibility: hidden;
   }
 }
+
+/* The text editor, with the way out of it for a keyboard below. */
+.code-editor {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.code-editor-text {
+  flex: 1;
+  min-height: 0;
+}
+
+.code-editor-way-out {
+  margin: 0;
+  padding: 4px 12px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}

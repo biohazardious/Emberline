@@ -6,7 +6,17 @@ import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { MessageBox } from './components/run/MessageBox';
 import { NextMessageCard } from './components/run/NextMessageCard';
-import { cleanup, click, getButton, queryButton, renderDom, settle, typeInto } from './domRender';
+import {
+  cleanup,
+  click,
+  getButton,
+  pickFiles,
+  queryButton,
+  renderDom,
+  settle,
+  typeInto,
+  waitFor,
+} from './domRender';
 import { testRun } from './testRun';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -44,6 +54,25 @@ describe('a message for the next turn', () => {
     await click(getButton('Send when finished'));
     await settle();
     expect(calls().map(([url]) => url)).toEqual(['/api/runs/r1/next-message', '/api/runs/r1/prompt']);
+  });
+
+  it('goes with files, also without a word, and not as a message that waits', async () => {
+    vi.mocked(api).mockResolvedValue(undefined);
+    await renderDom(createElement(MessageBox, { run: working, onTask: false }));
+    expect(getButton('Send').disabled).toBe(true);
+    await pickFiles(document.querySelector<HTMLInputElement>('input[type="file"]')!, [
+      new File(['x'], 'broken.png', { type: 'image/png' }),
+    ]);
+    expect(document.body.textContent).toContain('broken.png');
+    expect(queryButton('Send when finished')).toBeNull();
+    await click(getButton('Send'));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0]).toEqual([
+      '/api/runs/r1/prompt',
+      'POST',
+      { text: '', attachments: [expect.objectContaining({ name: 'broken.png' })] },
+    ]);
+    await waitFor(() => expect(document.body.textContent).not.toContain('broken.png'));
   });
 
   it('keeps what is typed while a message is on its way', async () => {

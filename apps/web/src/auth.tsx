@@ -171,23 +171,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
 const FEATURES = [
   {
     icon: Bot,
-    title: t('Official CLI agents'),
-    text: t('Claude Code, Antigravity, Codex, Copilot and Aider in a PTY.'),
+    title: t('Your agents, your accounts'),
+    text: t('Claude Code, Codex, Antigravity, Copilot and others work with the accounts you already have.'),
   },
   {
     icon: GitMerge,
-    title: t('Isolated git worktrees'),
-    text: t('Each run works on its own branch and merges after review.'),
+    title: t('Every task on its own copy'),
+    text: t('An agent changes a copy of your project. You look at the changes before they are taken over.'),
   },
   {
     icon: ShieldCheck,
-    title: t('Sandboxed runner'),
-    text: t('Workspace code runs in the runner, never in core.'),
+    title: t('Kept apart'),
+    text: t('Agents and the code of your projects run in an area of their own, apart from Emberline itself.'),
   },
   {
     icon: Gauge,
-    title: t('Automatic limit waits'),
-    text: t('Pauses on usage limits and resumes after the reset.'),
+    title: t('Goes on by itself'),
+    text: t('When an account has reached its usage limit, the work waits and goes on afterwards.'),
   },
 ];
 
@@ -213,7 +213,7 @@ function AuthLayout({
               <span>{t('Emberline')}</span>
               <InstanceBadge name={instanceName} />
             </div>
-            <p className="auth-tagline">{t('Self-hosted AI coding factory.')}</p>
+            <p className="auth-tagline">{t('A workbench for AI coding agents, on your own server.')}</p>
             <ul className="auth-features">
               {FEATURES.map(({ icon: Icon, title: featureTitle, text }) => (
                 <li key={featureTitle}>
@@ -227,7 +227,11 @@ function AuthLayout({
                 </li>
               ))}
             </ul>
-            <p className="auth-footnote">{t('Runs on your server with your own CLI subscriptions.')}</p>
+            <p className="auth-footnote">
+              {t(
+                'Write down what should be done, answer questions and review the result, also from your phone.',
+              )}
+            </p>
           </div>
         </aside>
         <section className="auth-panel">

@@ -74,9 +74,17 @@ export interface ChatFile extends WizardMaterial {
 }
 
 /** The files for the next message. */
-export function useChatFiles() {
-  const [files, setFiles] = useState<ChatFile[]>([]);
-  const [problems, setProblems] = useState<string[]>([]);
+const NONE: never[] = [];
+
+/** Each chat has its own, so that none is sent to another project by mistake. */
+export function useChatFiles(chat: string) {
+  const [filesOf, setFilesOf] = useState<Readonly<Record<string, ChatFile[]>>>({});
+  const [problemsOf, setProblemsOf] = useState<Readonly<Record<string, string[]>>>({});
+  const files = filesOf[chat] ?? NONE;
+  const problems = problemsOf[chat] ?? NONE;
+  const setFiles = (next: (before: ChatFile[]) => ChatFile[]) =>
+    setFilesOf((all) => ({ ...all, [chat]: next(all[chat] ?? NONE) }));
+  const setProblems = (next: string[]) => setProblemsOf((all) => ({ ...all, [chat]: next }));
   return {
     files,
     problems,
@@ -102,7 +110,7 @@ export function useChatFiles() {
       setProblems([]);
     },
     clear: () => {
-      setFiles([]);
+      setFiles(() => []);
       setProblems([]);
     },
     /** As the message carries them. */
