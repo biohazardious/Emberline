@@ -9,6 +9,8 @@ interface Props {
   runId: string;
   place: DraftPlace;
   busy?: boolean;
+  /** Why it could not be saved. */
+  error?: string;
   onSubmit: (draft: CommentDraft) => void;
   /** Closes it; what is written stays a draft unless it was discarded. */
   onClose: () => void;
@@ -17,7 +19,7 @@ interface Props {
 const EMPTY: CommentDraft = { body: '', priority: 'important' };
 
 /** Writes a comment on a line or a file. What is typed is kept as a draft until it is added. */
-export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props) {
+export function CommentComposer({ runId, place, busy, error, onSubmit, onClose }: Props) {
   const [draft, setDraftState] = useState<CommentDraft>(() => loadCommentDraft(runId, place) ?? EMPTY);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => areaRef.current?.focus(), []);
@@ -69,6 +71,11 @@ export function CommentComposer({ runId, place, busy, onSubmit, onClose }: Props
         placeholder={t('What should the agent change?')}
         onChange={(e) => setDraft({ body: e.target.value })}
       />
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="comment-composer-controls">
         <Select
           className="input"

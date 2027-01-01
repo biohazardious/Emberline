@@ -32,6 +32,8 @@ interface Shared {
   onCloseDraft: () => void;
   onPick: (path: string, target: LinePlace | 'file') => void;
   commentBusy: boolean;
+  /** Why the comment being written was not saved. */
+  addError?: string;
   onAddComment: (input: CommentDraft) => void;
   renderChip: (c: ReviewComment) => ReactNode;
   focusedId: string | null;
@@ -97,6 +99,7 @@ function File({
   onCloseDraft,
   onPick,
   commentBusy,
+  addError,
   onAddComment,
   renderChip,
   focusedId,
@@ -167,6 +170,7 @@ function File({
       runId={runId}
       place={{ filePath: path, target: writing }}
       busy={commentBusy}
+      error={addError}
       onSubmit={onAddComment}
       onClose={onCloseDraft}
     />

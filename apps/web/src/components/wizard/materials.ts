@@ -74,6 +74,21 @@ export const droppedFiles = (data: Pick<DataTransfer, 'files' | 'items'>): Mater
 export const pastedFiles = (data: Pick<DataTransfer, 'files' | 'items' | 'types'>): MaterialCandidate[] =>
   data.types.includes('text/plain') ? [] : droppedFiles(data);
 
+/** A pasted text that the box would cut off at its limit, as a file to attach; null when it fits. */
+export function longPaste(
+  box: Pick<HTMLTextAreaElement, 'value' | 'maxLength' | 'selectionStart' | 'selectionEnd'>,
+  data: Pick<DataTransfer, 'getData' | 'types'>,
+): MaterialCandidate | null {
+  if (box.maxLength < 0 || !data.types.includes('text/plain')) return null;
+  const text = data.getData('text/plain').replace(/\r\n?/g, '\n');
+  const kept = box.value.length - (box.selectionEnd - box.selectionStart);
+  if (kept + text.length <= box.maxLength) return null;
+  return {
+    file: new Blob([text], { type: 'text/plain' }),
+    name: t('pasted-text.txt'),
+  };
+}
+
 /** The files that fit, in order, and a plain sentence for each one that does not. */
 export function addMaterials(
   current: readonly WizardMaterial[],

@@ -5633,6 +5633,45 @@ const tr: Catalog = {
   Saved: 'Kaydedildi',
   'Replace the value of {name}': '{name} değerini değiştir',
   'Remove the value of {name}': '{name} değerini kaldır',
+  'Could not check whether this can be merged': 'Birleştirilip birleştirilemeyeceğine bakılamadı',
+  'Start 1 task? It becomes a task on the board, and its agent begins at once.':
+    '1 görev başlatılsın mı? Panoda bir görev olur ve ajanı hemen işe koyulur.',
+  'Start {count} tasks? Each idea becomes a task on the board, and the agents begin at once.':
+    '{count} görev başlatılsın mı? Her fikir panoda bir görev olur ve ajanlar hemen işe koyulur.',
+  'Open a session without them? The files you attached and your changes are not sent, and are lost.':
+    'Oturum bunlar olmadan açılsın mı? Eklediğin dosyalar ve değişikliklerin gönderilmez ve kaybolur.',
+  'pasted-text.txt': 'yapistirilan-metin.txt',
+  'Comment deleted.': 'Yorum silindi.',
+  'The pasted text is too long for a message, so it was attached as a file.':
+    'Yapıştırılan metin bir mesaj için çok uzun, bu yüzden dosya olarak eklendi.',
+  'The pasted text is too long for a message that waits. Send it as a file when the agent has finished.':
+    'Yapıştırılan metin bekleyen bir mesaj için çok uzun. Ajan bitirince dosya olarak gönder.',
+  'Files can only be sent once the agent has finished. Add them then.':
+    'Dosyalar ancak ajan bitirince gönderilebilir. O zaman ekle.',
+  'The waiting message went out before your change was saved. Your text is in the message box.':
+    'Bekleyen mesaj, değişikliğin kaydedilmeden gönderildi. Yazdığın metin mesaj kutusunda.',
+  'What to search': 'Nerede aranacak',
+  'Text in files': 'Dosyaların içi',
+  'File names': 'Dosya adları',
+  'Write at least 2 characters.': 'En az 2 karakter yaz.',
+  'Could not search the files': 'Dosyalarda arama yapılamadı',
+  'Searching the files…': 'Dosyalarda aranıyor…',
+  'Nothing found in the files that could be searched in time.':
+    'Zamanında bakılabilen dosyalarda bir şey bulunamadı.',
+  'Nothing found. Files larger than 1 MB are not searched.':
+    "Bir şey bulunamadı. 1 MB'tan büyük dosyalarda arama yapılmaz.",
+  'There is more than is shown here. A longer text finds less.':
+    'Burada gösterilenden fazlası var. Daha uzun bir metin daha az sonuç verir.',
+  '1 line found': '1 satır bulundu',
+  '{count} lines found': '{count} satır bulundu',
+  'Close without saving? Your changes are lost.': 'Kaydetmeden kapatılsın mı? Değişikliklerin kaybolur.',
+  'The plan is being changed right now. Try again in a moment.':
+    'Plan şu anda değiştiriliyor. Birazdan yeniden dene.',
+  'Rename milestone': 'Kilometre taşını yeniden adlandır',
+  'Move to another milestone': 'Başka bir kilometre taşına taşı',
+  'Edit planned task': 'Planlanan görevi düzenle',
+  '“{title}” is on the board already. Its text is changed there.':
+    '“{title}” zaten panoda. Metni orada değiştirilir.',
 };
 
 export default tr;

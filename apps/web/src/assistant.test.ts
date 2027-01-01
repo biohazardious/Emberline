@@ -510,7 +510,7 @@ describe('the assistant', () => {
     const file = (name: string, type: string) => new File(['Bring back the old logo.'], name, { type });
     const hand = async (target: string, type: string, key: string, files: File[], types = ['Files']) => {
       const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.assign(event, { [key]: { files, types, items: [] } });
+      Object.assign(event, { [key]: { files, types, items: [], getData: () => 'words' } });
       await act(async () => {
         document.querySelector(target)!.dispatchEvent(event);
       });

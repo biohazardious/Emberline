@@ -8,6 +8,7 @@ import type {
   RunMergeCheck,
   RunReviewState,
 } from '@emberline/protocol';
+import { Toasts } from './toast';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiRequestError } from './api';
@@ -94,6 +95,8 @@ describe('ChangesView', () => {
   let isGitRepo = true;
   let files: DiffFile[];
   let comments: ReviewComment[];
+  let failing: string | null;
+  let deleted: ReviewComment[];
   let fileDiffRequests: string[];
 
   const reviewState = (): RunReviewState => {
@@ -111,6 +114,8 @@ describe('ChangesView', () => {
     files = build300FileFixture();
     isGitRepo = true;
     fileDiffRequests = [];
+    failing = null;
+    deleted = [];
     check = {};
     posts = [];
     merge.merge.mockClear();
@@ -178,6 +183,7 @@ describe('ChangesView', () => {
       const url = new URL(rawPath, 'http://localhost');
       const key = `${method} ${url.pathname}`;
 
+      if (failing && key.endsWith(failing)) throw new Error('The disk is full');
       if (key === 'GET /api/runs/r-300') return runDetail;
       if (key === 'GET /api/runs/r-300/diff') return { ...summary, isGitRepo };
       if (key === 'GET /api/runs/r-300/diff/file') {
@@ -208,6 +214,18 @@ describe('ChangesView', () => {
           reviewedAt: null,
           ...check,
         } satisfies RunMergeCheck;
+      }
+      if (url.pathname.startsWith('/api/runs/r-300/review/comments/')) {
+        const id = url.pathname.split('/')[6];
+        if (method === 'DELETE') {
+          deleted = comments.filter((c) => c.id === id);
+          comments = comments.filter((c) => c.id !== id);
+          return undefined;
+        }
+        if (url.pathname.endsWith('/restore')) {
+          comments = [...comments, ...deleted];
+          return deleted[0];
+        }
       }
       if (method === 'POST' && !url.pathname.endsWith('/review/comments')) {
         posts.push({ path: url.pathname, body });
@@ -318,6 +336,43 @@ describe('ChangesView', () => {
     await waitFor(() => expect(primary()).toEqual(['Request changes (1)']));
     await click(getButton('Merge'));
     expect(merge.merge).toHaveBeenCalledTimes(1);
+  });
+
+  it('says at the comment why it was not saved, and keeps it', async () => {
+    await open();
+    await click(getButton('Comment on file'));
+    await typeInto(document.querySelector<HTMLTextAreaElement>('#comment-body')!, 'Use a constant');
+    failing = '/review/comments';
+    await click(getButton('Add comment'));
+    const composer = () => document.querySelector('.comment-composer');
+    await waitFor(() => expect(composer()!.textContent).toContain('The disk is full'));
+    expect(document.querySelector<HTMLTextAreaElement>('#comment-body')!.value).toBe('Use a constant');
+    failing = null;
+    await click(getButton('Add comment'));
+    await waitFor(() => expect(composer()).toBeNull());
+    expect(text()).not.toContain('The disk is full');
+  });
+
+  it('brings a deleted comment back for a moment', async () => {
+    await open();
+    const toasts = await renderDom(createElement(Toasts), { path: '/runs/r-300?view=changes' });
+    const chip = () => document.getElementById('review-comment-c-first');
+    await waitFor(() => expect(chip()).not.toBeNull());
+    await click(getButton('Delete', chip()!));
+    await waitFor(() => expect(chip()).toBeNull());
+    await click(getButton('Undo', toasts.container));
+    await waitFor(() => expect(chip()).not.toBeNull());
+  });
+
+  it('asks again whether it can be merged when that could not be checked', async () => {
+    failing = '/merge-check';
+    await renderDom(createElement(ChangesView, { run: runDetail, merge }), {
+      path: '/runs/r-300?view=changes',
+    });
+    await waitFor(() => expect(text()).toContain('Could not check whether this can be merged'));
+    failing = null;
+    await click(getButton('Retry'));
+    await waitFor(() => expect(document.querySelector('.verdict[data-state]')).not.toBeNull());
   });
 
   it('without comments Merge is the first action', async () => {

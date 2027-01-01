@@ -7,7 +7,8 @@ import { canSend, pickerNote, refreshAfterAnswer } from '../../answer';
 import { isTyping } from '../../newTask';
 import { runPath } from '../../projectPaths';
 import { statusDetail } from '../../runStatus';
-import { droppedFiles, pastedFiles } from '../wizard/materials';
+import { droppedFiles } from '../wizard/materials';
+import { attachPaste } from '../wizard/paste';
 import { MaterialList } from '../wizard/MaterialList';
 import { Markdown } from '../Markdown';
 import { useAnswer } from './useAnswer';
@@ -145,12 +146,7 @@ export function AnswerBox({
               }
               value={state.text}
               onChange={(e) => state.onText(e.target.value)}
-              onPaste={(e) => {
-                const pasted = pastedFiles(e.clipboardData);
-                if (pasted.length === 0) return;
-                e.preventDefault();
-                state.onFiles(pasted);
-              }}
+              onPaste={(e) => attachPaste(e, state.onFiles)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();

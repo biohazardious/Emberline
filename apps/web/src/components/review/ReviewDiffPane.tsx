@@ -25,6 +25,8 @@ interface Props {
   draft: Line | 'file' | null;
   onDraftChange: (next: Line | 'file' | null) => void;
   commentBusy: boolean;
+  /** Why the comment being written was not saved. */
+  addError?: string;
   onAddComment: (input: CommentDraft) => void;
   fileComments: ReviewComment[];
   fileChips: ReviewComment[];
@@ -45,6 +47,7 @@ export function ReviewDiffPane({
   draft,
   onDraftChange,
   commentBusy,
+  addError,
   onAddComment,
   fileComments,
   fileChips,
@@ -86,6 +89,7 @@ export function ReviewDiffPane({
           runId={runId}
           place={{ filePath: selectedFile, target: draft }}
           busy={commentBusy}
+          error={addError}
           onSubmit={onAddComment}
           onClose={() => onDraftChange(null)}
         />

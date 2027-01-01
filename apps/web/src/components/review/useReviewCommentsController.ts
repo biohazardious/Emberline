@@ -17,8 +17,11 @@ import { formatAgentDisplayName } from '../../agentLabel';
 import { commentChipId } from './CommentChip';
 import { runPath } from '../../projectPaths';
 import { type CommentDraft, saveCommentDraft, saveNoteDraft } from '../../reviewDrafts';
-import { toastInfo } from '../../toast';
+import { toastError, toastInfo, toastUndo } from '../../toast';
 import { t } from '../../i18n';
+
+/** So long a deleted comment can be taken back. */
+const UNDO_MS = 8_000;
 
 interface Params {
   run: Run;
@@ -90,6 +93,8 @@ export function useReviewCommentsController({
     nonce: number;
   } | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
+  /** Why the comment being written was not saved; it is for the place it was written at. */
+  const [addFailed, setAddFailed] = useState<{ draft: typeof draft; text: string }>();
   const [requestOpen, setRequestOpen] = useState(false);
 
   const resetFileFocus = useCallback(() => {
@@ -101,11 +106,11 @@ export function useReviewCommentsController({
   }, []);
 
   const reviewCall = useCallback(
-    (request: Promise<unknown>) => {
+    (request: Promise<unknown>, failed: (text: string) => void = setError) => {
       setCommentBusy(true);
       return request
         .then(refreshReview)
-        .catch((e: unknown) => setError(errorMessage(e)))
+        .catch((e: unknown) => failed(errorMessage(e)))
         .finally(() => setCommentBusy(false));
     },
     [refreshReview, setError],
@@ -115,6 +120,7 @@ export function useReviewCommentsController({
     (input: CommentDraft) => {
       if (!selectedFile || !draft) return;
       const place = { filePath: selectedFile, target: draft };
+      setAddFailed(undefined);
       const where = draft === 'file' ? {} : { line: draft.line, side: draft.side };
       void reviewCall(
         // Until it is saved, the text stays in the composer.
@@ -126,6 +132,7 @@ export function useReviewCommentsController({
           saveCommentDraft(run.id, place, null);
           setDraft((now) => (now === draft ? null : now));
         }),
+        (text) => setAddFailed({ draft, text }),
       );
     },
     [selectedFile, draft, reviewCall, run.id],
@@ -138,8 +145,23 @@ export function useReviewCommentsController({
   );
 
   const handleDeleteComment = useCallback(
-    (id: string) => void reviewCall(api(`/api/runs/${run.id}/review/comments/${id}`, 'DELETE')),
-    [reviewCall, run.id],
+    (id: string) => {
+      const url = `/api/runs/${run.id}/review/comments/${id}`;
+      void reviewCall(
+        api(url, 'DELETE').then(() =>
+          toastUndo(
+            t('Comment deleted.'),
+            () =>
+              // The page may have been left since; the message stays.
+              void api(`${url}/restore`, 'POST')
+                .then(refreshReview)
+                .catch((e: unknown) => toastError(errorMessage(e))),
+            UNDO_MS,
+          ),
+        ),
+      );
+    },
+    [reviewCall, refreshReview, run.id],
   );
 
   const handleVerifyCarried = useCallback(
@@ -310,6 +332,7 @@ export function useReviewCommentsController({
     setActiveLine,
     revealTarget,
     commentBusy,
+    addError: addFailed?.draft === draft ? addFailed?.text : undefined,
     requestOpen,
     setRequestOpen,
     resetFileFocus,

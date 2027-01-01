@@ -13,13 +13,13 @@ import {
 import { api, ApiRequestError, errorMessage } from '../../api';
 import { liveKeys } from '../../hooks/liveData';
 import { MoreMenu } from '../ui/MoreMenu';
+import { attachPaste, filesLater, refusePaste } from '../wizard/paste';
 import { MaterialList } from '../wizard/MaterialList';
 import {
   droppedFiles,
   encodeMaterials,
   type MaterialCandidate,
   materialsErrorMessage,
-  pastedFiles,
   type WizardMaterial,
 } from '../wizard/materials';
 import { STAGE_TEMPLATES } from './runEvents';
@@ -85,8 +85,12 @@ export function MessageBox({
     boxRef.current?.focus();
   }, [prepared]);
 
+  // What could not be added while it worked can be added now.
+  useEffect(() => setProblems([]), [later]);
+
   const addFiles = (candidates: MaterialCandidate[]) => {
-    if (busy || later) return;
+    if (busy) return;
+    if (later) return setProblems([filesLater()]);
     const { added, problems: refused } = addAnswerFiles(files, candidates);
     setFiles([...files, ...added]);
     setProblems(refused);
@@ -127,7 +131,7 @@ export function MessageBox({
   return (
     <form
       onDragOver={(e) => {
-        if (!later && e.dataTransfer.types.includes('Files')) e.preventDefault();
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
       }}
       onDrop={(e) => {
         if (e.dataTransfer.files.length === 0) return;
@@ -151,10 +155,9 @@ export function MessageBox({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => {
-            const pasted = pastedFiles(e.clipboardData);
-            if (pasted.length === 0 || later) return;
-            e.preventDefault();
-            addFiles(pasted);
+            if (!later) return attachPaste(e, addFiles);
+            const refused = refusePaste(e);
+            if (refused) setProblems([refused]);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {

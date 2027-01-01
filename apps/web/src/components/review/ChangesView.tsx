@@ -320,9 +320,11 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
       <div className="changes-summary">
         {check.error && !check.data ? (
           <div className="verdict">
-            <p className="form-error" role="alert">
-              {errorMessage(check.error)}
-            </p>
+            <ViewErrorBanner
+              label={t('Could not check whether this can be merged')}
+              error={check.error}
+              onRetry={async () => void (await check.refetch())}
+            />
             {moreMenu}
           </div>
         ) : (
@@ -451,6 +453,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
             onCloseDraft={() => ctrl.setDraft(null)}
             onPick={commentAt}
             commentBusy={ctrl.commentBusy}
+            addError={ctrl.addError}
             onAddComment={ctrl.handleAddComment}
             renderChip={chip}
             focusedId={ctrl.focusedId}
@@ -474,6 +477,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
             draft={ctrl.draft}
             onDraftChange={ctrl.setDraft}
             commentBusy={ctrl.commentBusy}
+            addError={ctrl.addError}
             onAddComment={ctrl.handleAddComment}
             fileComments={inFile.filter((c) => c.status !== 'resolved')}
             fileChips={inFile.filter((c) => c.status !== 'resolved' || c.carriedTo)}

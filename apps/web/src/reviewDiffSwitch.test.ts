@@ -174,6 +174,16 @@ beforeEach(() => {
   const routes: Record<string, () => unknown> = {
     'GET /api/runs/r1/diff?scope=branch': () => summary,
     'GET /api/runs/r1/review': () => ({ comments: [], viewed: [], blockingOpen: 0, carriedBlocking: null }),
+    'GET /api/runs/r1/merge-check': () => ({
+      runId: 'r1',
+      state: 'ready',
+      target: 'main',
+      reasons: [],
+      canForce: false,
+      checks: [],
+      undo: null,
+      reviewedAt: null,
+    }),
   };
   for (const path of PATHS) {
     routes[`GET /api/runs/r1/diff/file?path=${path}&scope=branch`] = () => {

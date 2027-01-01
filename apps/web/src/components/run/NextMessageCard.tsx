@@ -1,9 +1,14 @@
 import type { NextMessage, Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { loadDraft, saveDraft } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { liveKeys } from '../../hooks/liveData';
 import { t, tServer } from '../../i18n';
+import { refusePaste } from '../wizard/paste';
+
+/** Where a change to the waiting message is kept until it is saved. */
+export const changeKey = (runId: string) => `next-${runId}`;
 
 /** What was written for the agent's next turn: it can be changed or taken back until the agent gets it. */
 export function NextMessageCard({
@@ -17,7 +22,12 @@ export function NextMessageCard({
   prepared?: { text: string };
 }) {
   const client = useQueryClient();
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraftState] = useState<string | null>(() => loadDraft(changeKey(run.id)) || null);
+  // Kept over a reload, and for the message box when the agent gets the old text meanwhile.
+  const keep = (text: string | null) => {
+    saveDraft(changeKey(run.id), text === null || text === message.text ? '' : text);
+    setDraftState(text);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -30,11 +40,15 @@ export function NextMessageCard({
     if (editing) boxRef.current?.focus();
   }, [editing]);
 
+  const draftNow = useRef(draft);
+  draftNow.current = draft;
+  const keepNow = useRef(keep);
+  keepNow.current = keep;
   const added = useRef(prepared);
   useEffect(() => {
     if (!prepared || added.current === prepared) return;
     added.current = prepared;
-    setDraft((before) => `${(before ?? message.text).trimEnd()}\n\n${prepared.text}`);
+    keepNow.current(`${(draftNow.current ?? message.text).trimEnd()}\n\n${prepared.text}`);
   }, [prepared, message.text]);
 
   const act = async (request: () => Promise<unknown>) => {
@@ -42,7 +56,7 @@ export function NextMessageCard({
     setError(undefined);
     try {
       await request();
-      setDraft(null);
+      keep(null);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -75,7 +89,11 @@ export function NextMessageCard({
           maxLength={20_000}
           aria-label={t('Next message')}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => keep(e.target.value)}
+          onPaste={(e) => {
+            const refused = refusePaste(e);
+            if (refused) setError(refused);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -97,7 +115,7 @@ export function NextMessageCard({
             <button type="button" className="btn btn-sm" disabled={busy || !draft.trim()} onClick={save}>
               {t('Save')}
             </button>
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setDraft(null)}>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => keep(null)}>
               {t('Cancel')}
             </button>
           </>
@@ -114,12 +132,7 @@ export function NextMessageCard({
               </button>
             )}
             {!run.cancelled && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={busy}
-                onClick={() => setDraft(message.text)}
-              >
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => keep(message.text)}>
                 {t('Edit')}
               </button>
             )}

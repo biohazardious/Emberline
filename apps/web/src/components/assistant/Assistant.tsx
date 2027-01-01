@@ -39,7 +39,8 @@ import { settingsPath } from '../settings/sections';
 import { MoreMenu } from '../ui/MoreMenu';
 import { Select } from '../ui/Select';
 import { formatTokensCompact } from '../quota/QuotaUsageDetails';
-import { droppedFiles, pastedFiles } from '../wizard/materials';
+import { droppedFiles } from '../wizard/materials';
+import { attachPaste } from '../wizard/paste';
 import { MaterialList } from '../wizard/MaterialList';
 import { ChatSearch } from './ChatSearch';
 import { fetchFile, FileChips, fileUrl, useFileViewer } from './FileChips';
@@ -847,12 +848,7 @@ function Chat({
             placeholder={t('Write a message')}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onPaste={(e) => {
-              const pasted = pastedFiles(e.clipboardData);
-              if (pasted.length === 0) return;
-              e.preventDefault();
-              files.add(pasted);
-            }}
+            onPaste={(e) => attachPaste(e, files.add)}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' || e.shiftKey || touch || e.nativeEvent.isComposing) return;
               e.preventDefault();

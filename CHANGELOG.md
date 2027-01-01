@@ -4,6 +4,29 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A text inside the files** can be looked for under **Code**: write it in the search above the list and choose **Text in files**. It also finds what an agent has not committed yet, and a line opens where the text stands.
+- **The plan can be changed by hand**: a milestone gets another name, and a planned task another title, another text or another milestone. A task that is on the board already can be moved to another milestone.
+
+### Fixed
+
+- A message is no longer taken for an agent whose folder is being removed or is gone, and a folder stays when its agent just got a message.
+- Tasks that are due at the same time all start, also when Emberline stops in the middle of it.
+- Looking for ideas no longer removes older ones once there are more than eight.
+- An agent that you turn off for a while keeps its place in the roles until you turn it on again.
+- A restored backup keeps the server of the second place as it is now, so that the next copies arrive.
+- A comment on the changes that could not be saved says so where you write it.
+- A deleted comment on the changes can be brought back for a few seconds.
+- When Emberline could not check whether changes can be merged, a button tries again.
+- A pasted text that is too long for a message is attached as a file. Before, its end was cut off without a word.
+- A change to a waiting message is kept over a reload, and goes on in the message box when the agent got the old text meanwhile.
+- **Start all ideas** says how many tasks begin and asks first.
+- **Open an empty session instead** asks before attached files are lost.
+- The list of files shows that files are being uploaded, also when they were dropped on it.
+- Files that are pasted or dropped while an agent can only take a message later are no longer ignored without a word.
+- Less work in the background: the list of files is sent again only when it changed, a QA check is no longer asked for every three seconds, and the costs of long runs are added up faster.
+
 ## [0.27.1] - 2027-01-01
 
 ### Fixed

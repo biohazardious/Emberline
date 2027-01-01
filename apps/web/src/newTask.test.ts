@@ -194,6 +194,22 @@ describe('New task', () => {
     expect(sent).toMatchObject([{ to: 'runs', body: { projectId: 'p1' } }]);
   });
 
+  it('asks before an empty session loses attached files', async () => {
+    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { container } = await open();
+    await pickFiles(document.querySelector<HTMLInputElement>('input[type="file"]')!, [
+      new File(['a'], 'a.txt', { type: 'text/plain' }),
+    ]);
+    await click(container.querySelector<HTMLButtonElement>('.ui-disclosure-trigger')!);
+    await click(getButton('Open an empty session instead'));
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual([]);
+    asked.mockReturnValue(true);
+    await click(getButton('Open an empty session instead'));
+    await waitFor(() => expect(onStarted).toHaveBeenCalledWith(run));
+    asked.mockRestore();
+  });
+
   it('starts from files alone', async () => {
     await open();
     await pickFiles(document.querySelector<HTMLInputElement>('input[type="file"]')!, [

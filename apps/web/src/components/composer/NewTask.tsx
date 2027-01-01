@@ -27,9 +27,9 @@ import {
   encodeMaterials,
   type MaterialCandidate,
   materialsErrorMessage,
-  pastedFiles,
   type WizardMaterial,
 } from '../wizard/materials';
+import { attachPaste } from '../wizard/paste';
 import { AttachFiles } from './AttachFiles';
 import { agentName, StartNotice, useStartCheck } from './StartNotice';
 import { OwnTemplates } from './OwnTemplates';
@@ -174,12 +174,12 @@ export function NewTask({
   };
 
   /** Files, and changes to a prepared text, are kept nowhere: closing asks first. Whether it closed. */
+  const loses = (): boolean =>
+    [...files, ...[...parked.values()].flat()].some((file) => !given.includes(file)) ||
+    Boolean(!drafted && text.trim() && text !== preset.text);
   const leave = (): boolean => {
-    const loses =
-      [...files, ...[...parked.values()].flat()].some((file) => !given.includes(file)) ||
-      (!drafted && text.trim() && text !== preset.text);
     if (
-      loses &&
+      loses() &&
       !window.confirm(t('Close without saving? The files you attached and your changes are lost.'))
     )
       return false;
@@ -230,7 +230,15 @@ export function NewTask({
       else onSaved(res.ticket, res.startError);
     });
   };
-  const openSession = () =>
+  const openSession = () => {
+    // It begins empty, and this window closes.
+    if (
+      loses() &&
+      !window.confirm(
+        t('Open a session without them? The files you attached and your changes are not sent, and are lost.'),
+      )
+    )
+      return;
     void post('start', async () => {
       const { agent, model, permissionMode } = choices;
       onStarted(
@@ -242,6 +250,7 @@ export function NewTask({
         }),
       );
     });
+  };
 
   const route = check.data?.route;
   const summary = [
@@ -313,12 +322,7 @@ export function NewTask({
           // What is typed while it is sent would be lost with the box.
           readOnly={Boolean(busy)}
           onChange={(e) => setText(e.target.value)}
-          onPaste={(e) => {
-            const pasted = pastedFiles(e.clipboardData);
-            if (pasted.length === 0) return;
-            e.preventDefault();
-            if (!busy) addFiles(pasted);
-          }}
+          onPaste={(e) => attachPaste(e, (pasted) => !busy && addFiles(pasted))}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();

@@ -1,8 +1,8 @@
 import { PROJECT_COST_LIMIT, type Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { type RefObject, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { answerOffered } from '../../answer';
+import { answerOffered, loadDraft, saveDraft } from '../../answer';
 import { api, errorMessage } from '../../api';
 import { recoveryApplies } from '../../holdRecovery';
 import { asksYou, canResumeNow, canStartWork } from '../../homeGroups';
@@ -11,12 +11,13 @@ import { runPath } from '../../projectPaths';
 import { projectSettingsPath } from '../../projectSettingsSections';
 import { statusLine } from '../../runStatus';
 import { useNow } from '../../time';
+import { toastInfo } from '../../toast';
 import { useRunRecovery } from '../HoldRecovery';
 import { HandoffMenu } from '../QuotaLanes';
 import { settingsPath } from '../settings/sections';
 import { AskPanel } from './AskPanel';
 import { MessageBox, takesMessage, takesMessageLater } from './MessageBox';
-import { NextMessageCard } from './NextMessageCard';
+import { changeKey, NextMessageCard } from './NextMessageCard';
 import { t } from '../../i18n';
 
 /** What a waiting run waits for, with the way to not wait. */
@@ -134,6 +135,21 @@ export function RunDock({
   const held = next ? undefined : run.nextMessage;
   // One message waits at a time: while no other could be sent, the waiting one is changed instead.
   const message = !asks && !next && (takesMessage(run) || (takesMessageLater(run) && !held));
+  // The agent got the waiting message while a change to it was being written: that goes on in the box.
+  const [rescued, setRescued] = useState<{ text: string; over: typeof prepared }>();
+  const preparedNow = useRef(prepared);
+  preparedNow.current = prepared;
+  const boxAlone = Boolean(message) && !held;
+  useEffect(() => {
+    if (!boxAlone) return setRescued(undefined);
+    const change = loadDraft(changeKey(run.id));
+    if (!change) return;
+    saveDraft(changeKey(run.id), '');
+    setRescued({ text: change, over: preparedNow.current });
+    toastInfo(
+      t('The waiting message went out before your change was saved. Your text is in the message box.'),
+    );
+  }, [boxAlone, run.id]);
   const planned = !needsYou && !next && canStartWork(run);
   if (!needsYou && !waits && !next && !message && !held && !handoff && !planned) return null;
 
@@ -164,7 +180,14 @@ export function RunDock({
       {held && (
         <NextMessageCard key={held.id} run={run} message={held} prepared={message ? undefined : prepared} />
       )}
-      {message && <MessageBox key={run.id} run={run} onTask={onTask} prepared={prepared} />}
+      {message && (
+        <MessageBox
+          key={run.id}
+          run={run}
+          onTask={onTask}
+          prepared={rescued?.over === prepared ? (rescued ?? prepared) : prepared}
+        />
+      )}
     </div>
   );
 }

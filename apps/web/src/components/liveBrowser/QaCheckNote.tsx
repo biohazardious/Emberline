@@ -2,7 +2,7 @@ import { isBrowserCheck, type Run } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { useApi } from '../../hooks/useApi';
+import { TOLD_MS, useApi } from '../../hooks/useApi';
 import { useRuns } from '../../hooks/liveData';
 import { t } from '../../i18n';
 import { runPath } from '../../projectPaths';
@@ -63,7 +63,11 @@ export function useQaCheck(projectId: string) {
 
 /** What the check is doing now, in the browser or outside it, with the way to its run. */
 export function QaCheckNote({ runId, onHide }: { runId: string; onHide: () => void }) {
-  const run = useApi<Run>(`/api/runs/${runId}`, 3_000).data ?? undefined;
+  const { runs } = useRuns();
+  const listed = runs?.find((r) => r.id === runId);
+  // The list is told of every change; only a run that has left it is asked for by itself.
+  const older = useApi<Run>(`/api/runs/${runId}`, TOLD_MS, runs !== undefined && !listed).data;
+  const run = listed ?? older;
   const browser = useRunBrowser(run).data;
   const now = useNow(1_000);
   if (!run || !browser) return null;
