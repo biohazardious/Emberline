@@ -278,6 +278,7 @@ describe('a text in the files', () => {
     const [hit] = (await searchWorkspaceFiles(root, 'needle')).hits;
     expect(hit).toMatchObject({ column: 5_001, length: 6 });
     expect(hit!.text).toHaveLength(200);
+    expect(hit!.text.startsWith('…xxxxxxxxxxneedley')).toBe(true);
     expect(hit!.text.slice(hit!.at, hit!.at + hit!.length)).toBe('needle');
   });
 

@@ -633,7 +633,7 @@ export function CodeExplorerTree({
             </div>
           );
         })}
-        {visibleEntries.length === 0 && !loading && !hasError && loadError === undefined && (
+        {!searchesText && visibleEntries.length === 0 && !loading && !hasError && loadError === undefined && (
           <p className="muted small code-tree-empty">
             {filterText.trim() ? t('No files match the filter.') : t('No matching files in workspace.')}
           </p>

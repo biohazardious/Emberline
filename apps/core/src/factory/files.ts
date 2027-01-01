@@ -389,9 +389,9 @@ const SEARCH_MS = 8_000;
 const SEARCH_AT_ONCE = 8;
 const HITS_MAX = 200;
 const HITS_PER_FILE = 20;
-/** So much of a long line is shown, with so much of it before the text that was found. */
+/** So much of a long line is shown, and so little before what was found that a narrow list shows both. */
 const HIT_TEXT_MAX = 200;
-const HIT_TEXT_BEFORE = 40;
+const HIT_TEXT_BEFORE = 10;
 
 /** The lines with `words` in one file, whatever the case of its letters. */
 export function linesWith(words: string, relPath: string, content: string): WorkspaceTextHit[] {
@@ -402,13 +402,14 @@ export function linesWith(words: string, relPath: string, content: string): Work
     if (!found) return [];
     const start = line.slice(0, found.index).search(/\S|$/);
     const from = Math.max(start, found.index - HIT_TEXT_BEFORE);
+    const cut = from > start ? '…' : '';
     return [
       {
         path: relPath,
         line: i + 1,
         column: found.index + 1,
-        text: line.slice(from, from + HIT_TEXT_MAX),
-        at: found.index - from,
+        text: cut + line.slice(from, from + HIT_TEXT_MAX - cut.length),
+        at: found.index - from + cut.length,
         length: found[0].length,
       },
     ];

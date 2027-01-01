@@ -428,6 +428,51 @@ await scenario(
   },
 );
 
+await scenario('code: a text inside a file is found, and opens where it stands', async (page) => {
+  const own = `/api/projects/${project.id}/files`;
+  const path = 'notes/found-by-its-text.md';
+  const lines = Array.from({ length: 300 }, (_, i) => (i === 239 ? '  the Hidden sofa' : `line ${i + 1}`));
+  await api('PUT', `${own}/content`, { path, content: lines.join('\n') });
+  try {
+    await page.goto(`${origin(page)}/projects/${project.id}/code`);
+    await page.getByPlaceholder('Filter files…').fill('hidden SOFA');
+    await page.getByRole('radio', { name: 'Text in files' }).click();
+    const hit = page.locator('.code-text-hit');
+    await hit.waitFor();
+    assert.equal(await hit.locator('mark').textContent(), 'Hidden sofa');
+    await hit.click();
+    await page.locator('.monaco-editor .view-line', { hasText: 'Hidden' }).waitFor();
+    await page.locator('.monaco-editor .selected-text').first().waitFor();
+  } finally {
+    await api('POST', `${own}/operations`, { operation: { action: 'delete', paths: ['notes'] } });
+  }
+});
+
+await scenario('plan: a milestone and a task are changed by hand', async (page) => {
+  const root = `/api/projects/${project.id}/roadmap`;
+  for (const title of ['Open the shop', 'Grow']) await api('POST', `${root}/milestones`, { title });
+  const { milestones } = (await api('GET', root)).json;
+  const shop = milestones.find((m) => m.title === 'Open the shop');
+  await api('POST', `${root}/items`, { milestoneId: shop.id, title: 'Take cards', description: 'Any card.' });
+  await page.goto(`${origin(page)}/projects/${project.id}/tasks?view=plan`);
+  const dialog = page.locator('#plan-edit');
+  const pick = async (menu, item) => {
+    await page.getByRole('button', { name: menu, exact: true }).click();
+    await page.getByRole('menuitem', { name: item }).click();
+  };
+  await pick('More for Open the shop', 'Rename milestone');
+  await dialog.getByLabel('Name').fill('Sell online');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('heading', { name: 'Sell online' }).waitFor();
+
+  await pick('More for Take cards', 'Edit');
+  await dialog.getByLabel('Title').fill('Take every card');
+  await dialog.locator('.ui-select').click();
+  await page.getByRole('option', { name: 'Grow' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.locator('.plan-milestone', { hasText: 'Grow' }).getByText('Take every card').waitFor();
+});
+
 await scenario(
   'phone: a file and a commit open in place of their list',
   async (page) => {

@@ -600,6 +600,7 @@ describe('a text in the files', () => {
     ]);
     expect(found()[0]!.querySelector('mark')!.textContent).toBe('Needle');
     expect(document.querySelectorAll('.code-tree-row')).toHaveLength(0);
+    expect(document.body.textContent).not.toContain('No files match the filter.');
 
     await click(found()[1]!);
     await waitFor(() => expect(shown()?.value).toBe('b.md'));
