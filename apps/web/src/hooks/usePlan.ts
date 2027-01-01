@@ -10,6 +10,7 @@ import type {
   ProjectRoadmapState,
   RoadmapItem,
   Run,
+  UpdateRoadmapItemBody,
 } from '@emberline/protocol';
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api';
@@ -118,8 +119,12 @@ export function usePlan(projectId: string) {
       }),
 
     addMilestone: (title: string) => act('add', () => change('milestones', 'POST', { title })),
+    renameMilestone: (id: string, title: string) =>
+      act('milestone', () => change(`milestones/${id}`, 'PATCH', { title })),
     removeMilestone: (id: string) => act('milestone', () => change(`milestones/${id}`, 'DELETE')),
     addItem: (body: CreateRoadmapItemBody) => act('add', () => change('items', 'POST', body)),
+    editItem: (id: string, body: UpdateRoadmapItemBody) =>
+      act(id, () => change(`items/${id}`, 'PATCH', body)),
     removeItem: (id: string) => act(id, () => change(`items/${id}`, 'DELETE')),
     setDone: (item: RoadmapItem, done: boolean) =>
       act(item.id, () => change(`items/${item.id}`, 'PATCH', { status: done ? 'done' : 'planned' })),

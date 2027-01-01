@@ -75,6 +75,9 @@ export const CreateMilestoneBody = z.object({
 });
 export type CreateMilestoneBody = z.input<typeof CreateMilestoneBody>;
 
+export const UpdateMilestoneBody = z.object({ title: z.string().trim().min(1).max(200) });
+export type UpdateMilestoneBody = z.input<typeof UpdateMilestoneBody>;
+
 export const CreateRoadmapItemBody = z.object({
   milestoneId: z.string().min(1).default('auto'),
   title: z.string().trim().min(1).max(200),

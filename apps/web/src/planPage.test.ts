@@ -6,7 +6,7 @@ import { api } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { PlanPage } from './pages/PlanPage';
-import { testRun } from './testRun';
+import { installDialog, testRun } from './testRun';
 import { Toasts } from './toast';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -439,5 +439,79 @@ describe('the Plan', () => {
     await dismiss();
     await cleanup();
     expect(dropped).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks with their number before it starts all ideas', async () => {
+    const sent: unknown[] = [];
+    mock({
+      'POST /api/projects/p1/roadmap/dispatch': (body) => {
+        sent.push(body);
+        return { roadmap: clonePlan(), createdTickets: [], startedRun: null };
+      },
+    });
+    const asked = vi.spyOn(window, 'confirm').mockClear().mockReturnValue(false);
+    const container = await open();
+    await pick(container, 'More for ideas', 'Start all ideas');
+    expect(asked.mock.calls[0]?.[0]).toContain('Start 1 task?');
+    expect(sent).toEqual([]);
+    asked.mockReturnValue(true);
+    await pick(container, 'More for ideas', 'Start all ideas');
+    await waitFor(() => expect(sent).toEqual([{ suggestionIds: ['s1'], autoStart: true }]));
+    asked.mockRestore();
+  });
+
+  it('renames a milestone, and changes a task and its milestone', async () => {
+    installDialog();
+    const sent: unknown[] = [];
+    let fails = true;
+    mock({
+      'PATCH /api/projects/p1/roadmap/milestones/m1': (body) => {
+        sent.push(body);
+        return clonePlan();
+      },
+      'PATCH /api/projects/p1/roadmap/items/c': (body) => {
+        if (fails) throw new Error('The disk is full');
+        sent.push(body);
+        return clonePlan();
+      },
+    });
+    const container = await open();
+    const dialog = () => document.querySelector<HTMLElement>('#plan-edit');
+    await pick(container, 'More for Core gameplay', 'Rename milestone');
+    await typeInto(dialog()!.querySelector('input')!, 'The game itself ');
+    await click(getButton('Save', dialog()!));
+    await waitFor(() => expect(dialog()).toBeNull());
+
+    await pick(container, 'More for Score counter', 'Edit');
+    await typeInto(dialog()!.querySelector('input')!, 'Score and record');
+    await typeInto(dialog()!.querySelector('textarea')!, 'Shows both.');
+    await choose(dialog()!.querySelector<HTMLButtonElement>('.ui-select')!, 'm2');
+    await click(getButton('Save', dialog()!));
+    await waitFor(() => expect(dialog()!.textContent).toContain('The disk is full'));
+    expect(dialog()!.querySelector('input')!.value).toBe('Score and record');
+    fails = false;
+    await click(getButton('Save', dialog()!));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(sent).toEqual([
+      { title: 'The game itself' },
+      { title: 'Score and record', description: 'Shows both.', milestoneId: 'm2' },
+    ]);
+  });
+
+  it('only moves a task that is on the board, and asks before changes are lost', async () => {
+    installDialog();
+    const plan = clonePlan();
+    plan.milestones[0]!.items[2]!.ticketId = 't1';
+    mock({}, () => plan);
+    const asked = vi.spyOn(window, 'confirm').mockClear().mockReturnValue(false);
+    const container = await open();
+    const dialog = () => document.querySelector<HTMLElement>('#plan-edit');
+    await pick(container, 'More for Score counter', 'Move to another milestone');
+    expect(dialog()!.querySelectorAll('input, textarea')).toHaveLength(0);
+    await choose(dialog()!.querySelector<HTMLButtonElement>('.ui-select')!, 'm2');
+    await click(getButton('Cancel', dialog()!));
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(dialog()).not.toBeNull();
+    asked.mockRestore();
   });
 });

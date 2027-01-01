@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import type { Plan } from '../../hooks/usePlan';
 import { milestoneTitle } from '../../planFilter';
 import { MoreMenu } from '../ui/MoreMenu';
+import { EditMilestone } from './EditDialogs';
 import { PlanItemRow } from './PlanItemRow';
 import { t } from '../../i18n';
 
@@ -28,6 +29,7 @@ export function MilestoneSection({
   const name = milestoneTitle(milestone);
   const [open, setOpen] = useState(true);
   const [title, setTitle] = useState('');
+  const [renaming, setRenaming] = useState(false);
   const total = milestone.items.length;
   const done = milestone.items.filter((i) => i.status === 'done').length;
   const left = milestone.items.filter((i) => i.status !== 'done' && !runs.has(i.ticketId ?? ''));
@@ -81,6 +83,12 @@ export function MilestoneSection({
             ariaLabel={t('More for {title}', { title: name })}
             items={[
               {
+                id: `plan-rename-${milestone.id}`,
+                label: t('Rename milestone'),
+                disabled: busy,
+                onSelect: () => setRenaming(true),
+              },
+              {
                 id: `plan-remove-${milestone.id}`,
                 label: t('Remove milestone'),
                 description: t('Its tasks move to another one'),
@@ -92,6 +100,7 @@ export function MilestoneSection({
           />
         )}
       </header>
+      {renaming && <EditMilestone plan={plan} milestone={milestone} onClose={() => setRenaming(false)} />}
       {open && (
         <div id={bodyId} className="plan-milestone-body">
           {milestone.description && <p className="muted">{milestone.description}</p>}

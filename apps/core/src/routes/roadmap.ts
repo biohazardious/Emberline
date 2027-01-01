@@ -8,6 +8,7 @@ import {
   DispatchRoadmapItemsBody,
   type DispatchRoadmapItemsResponse,
   type ProjectRoadmapState,
+  UpdateMilestoneBody,
   UpdateRoadmapItemBody,
 } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
@@ -24,6 +25,7 @@ import {
   getProjectRoadmap,
   runProjectBrainstorm,
   updateRoadmapItem,
+  updateRoadmapMilestone,
 } from '../factory/roadmap.js';
 import type { CoreDeps } from '../server.js';
 import { toProject } from './projects.js';
@@ -58,6 +60,20 @@ export function registerRoadmapRoutes(app: FastifyInstance, { db, tickets }: Cor
       const state = await addRoadmapMilestone(toProject(row), tickets, body);
       reply.code(201);
       return state;
+    },
+  );
+
+  app.patch<{ Params: { id: string; milestoneId: string } }>(
+    '/api/projects/:id/roadmap/milestones/:milestoneId',
+    async (request): Promise<ProjectRoadmapState> => {
+      const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
+      if (!row) throw notFound('no such project');
+      const body = UpdateMilestoneBody.parse(request.body ?? {});
+      try {
+        return await updateRoadmapMilestone(toProject(row), tickets, request.params.milestoneId, body);
+      } catch (err) {
+        throw notFound((err as Error).message);
+      }
     },
   );
 

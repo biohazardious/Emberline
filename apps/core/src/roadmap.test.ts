@@ -16,7 +16,7 @@ afterEach(async () => {
   await t.close();
 });
 
-const api = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) =>
+const api = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
   t.app.inject({ method, url, payload, headers: authHeaders(cookie) });
 
 async function createProject(): Promise<{ id: string; path: string }> {
@@ -328,6 +328,64 @@ describe('roadmap-generated.json from an agent', () => {
     const { project, notices } = await readWith(plan({ title: 'Bad', persona: 'designer' }));
     await api('GET', `/api/projects/${project.id}/roadmap`);
     expect(notices).toHaveLength(1);
+  });
+});
+
+describe('changing the plan by hand', () => {
+  const plan = async (project: { id: string }) =>
+    (await api('GET', `/api/projects/${project.id}/roadmap`)).json() as ProjectRoadmapState;
+
+  it('renames a milestone, and keeps that name when the plan is written again', async () => {
+    const project = await createProject();
+    const root = `/api/projects/${project.id}/roadmap`;
+    await api('POST', `${root}/milestones`, { title: 'Open the shop' });
+    await api('POST', `${root}/items`, { title: 'Take card payments' });
+    const [shop] = (await plan(project)).milestones;
+    const renamed = await api('PATCH', `${root}/milestones/${shop!.id}`, { title: '  Sell online ' });
+    expect(renamed.statusCode, renamed.body).toBe(200);
+    expect(renamed.json().milestones[0]).toMatchObject({ id: shop!.id, title: 'Sell online' });
+    expect(renamed.json().milestones[0].items).toHaveLength(1);
+    await api('POST', `${root}/auto-generate`, { mode: 'instant' });
+    expect((await plan(project)).milestones.map((m) => m.title)).toContain('Sell online');
+    expect((await api('PATCH', `${root}/milestones/${shop!.id}`, { title: ' ' })).statusCode).toBe(400);
+    expect((await api('PATCH', `${root}/milestones/gone`, { title: 'X' })).statusCode).toBe(404);
+    expect((await api('PATCH', `${root}/milestones/ms-other`, { title: 'X' })).statusCode).toBe(404);
+  });
+
+  it('moves a task to another milestone with its new text, or changes nothing when that one is gone', async () => {
+    const project = await createProject();
+    const root = `/api/projects/${project.id}/roadmap`;
+    for (const title of ['First', 'Second']) await api('POST', `${root}/milestones`, { title });
+    await api('POST', `${root}/items`, { title: 'Take card payments' });
+    const before = await plan(project);
+    const item = before.milestones.flatMap((m) => m.items)[0]!;
+    const to = before.milestones.find((m) => m.id !== item.milestoneId)!;
+    const change = (body: object) => api('PATCH', `${root}/items/${item.id}`, body);
+    expect((await change({ title: 'Lost', milestoneId: 'gone' })).statusCode).toBe(404);
+    expect((await plan(project)).milestones.flatMap((m) => m.items)[0]!.title).toBe('Take card payments');
+    const res = await change({ title: 'Take cards', description: 'And cash.', milestoneId: to.id });
+    const moved = (res.json() as ProjectRoadmapState).milestones.find((m) => m.id === to.id)!.items;
+    expect(moved).toMatchObject([{ id: item.id, title: 'Take cards', description: 'And cash.' }]);
+  });
+
+  it('suggests ideas without removing the ones that are there', async () => {
+    const project = await createProject();
+    mkdirSync(path.join(project.path, '.emberline'), { recursive: true });
+    const titles = Array.from({ length: 9 }, (_, i) => `Idea of an agent ${i}`);
+    writeFileSync(
+      path.join(project.path, '.emberline', 'brainstorm-suggestions.json'),
+      JSON.stringify({
+        suggestions: titles.map((title) => ({ title, persona: 'ui_ux', rationale: 'Why.' })),
+      }),
+    );
+    expect((await plan(project)).suggestions).toHaveLength(9);
+    const res = await api('POST', `/api/projects/${project.id}/roadmap/brainstorm`, {
+      mode: 'instant',
+      focus: 'dark mode',
+    });
+    const now = (res.json().roadmap as ProjectRoadmapState).suggestions.map((s) => s.title);
+    expect(now).toEqual(expect.arrayContaining(titles));
+    expect(now.length).toBeGreaterThan(9);
   });
 });
 

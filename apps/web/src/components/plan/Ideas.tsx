@@ -98,11 +98,19 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
       id: 'ideas-start-all',
       label: t('Start all ideas'),
       disabled: busy,
-      onSelect: () =>
-        void plan.startIdeas(
-          'ideas',
-          ideas.map((i) => i.id),
-        ),
+      onSelect: () => {
+        const question =
+          ideas.length === 1
+            ? t('Start 1 task? It becomes a task on the board, and its agent begins at once.')
+            : t('Start {count} tasks? Each idea becomes a task on the board, and the agents begin at once.', {
+                count: ideas.length,
+              });
+        if (window.confirm(question))
+          void plan.startIdeas(
+            'ideas',
+            ideas.map((i) => i.id),
+          );
+      },
     },
     {
       id: 'ideas-clear',

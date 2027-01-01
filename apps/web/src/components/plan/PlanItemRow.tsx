@@ -10,6 +10,7 @@ import { statusName } from '../../runStatus';
 import { StatusMark, markOf } from '../RunStatus';
 import { MoreMenu, type MoreMenuItem } from '../ui/MoreMenu';
 import { AgentChoice, agentChoiceText } from './AgentChoice';
+import { EditPlanItem } from './EditDialogs';
 import { Instructions } from './Instructions';
 import { t } from '../../i18n';
 
@@ -29,6 +30,7 @@ export function PlanItemRow({
   enabled: readonly AgentId[];
 }) {
   const [choosing, setChoosing] = useState(false);
+  const [editing, setEditing] = useState(false);
   const busy = plan.busy !== undefined;
   const done = item.status === 'done';
   const boardAction = `board-${item.id}`;
@@ -39,6 +41,12 @@ export function PlanItemRow({
   ].join(', ');
 
   const more: MoreMenuItem[] = [
+    {
+      id: `plan-edit-${item.id}`,
+      label: item.ticketId ? t('Move to another milestone') : t('Edit'),
+      disabled: busy,
+      onSelect: () => setEditing(true),
+    },
     ...(done
       ? []
       : [
@@ -124,6 +132,7 @@ export function PlanItemRow({
         )}
         <MoreMenu compact items={more} ariaLabel={t('More for {title}', { title: item.title })} />
       </div>
+      {editing && <EditPlanItem plan={plan} item={item} onClose={() => setEditing(false)} />}
       {choosing && (
         <AgentChoice
           agent={item.preferredAgent}

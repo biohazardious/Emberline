@@ -30,6 +30,7 @@ import {
   type RoadmapItem,
   type RoadmapMilestone,
   type Ticket,
+  type UpdateMilestoneBody,
   type UpdateRoadmapItemBody,
 } from '@emberline/protocol';
 import { KeyedMutex } from '../keyed-mutex.js';
@@ -1363,6 +1364,22 @@ async function addRoadmapMilestoneUnlocked(
   return toRoadmapState(project, stored);
 }
 
+async function updateRoadmapMilestoneUnlocked(
+  project: Project,
+  ticketService: TicketService,
+  milestoneId: string,
+  input: UpdateMilestoneBody,
+): Promise<ProjectRoadmapState> {
+  const stored = await readOrInitRoadmapFile(project, ticketService);
+  const ms = stored.milestones.find((m) => m.id === milestoneId && m.id !== OTHER_TASKS_MILESTONE);
+  if (!ms) throw new Error('Milestone not found');
+  ms.title = input.title.trim();
+  // A person named it: neither a new plan nor an agent names it again.
+  ms.own = true;
+  await saveRoadmapFile(project, stored);
+  return toRoadmapState(project, stored);
+}
+
 async function deleteRoadmapMilestoneUnlocked(
   project: Project,
   ticketService: TicketService,
@@ -1575,6 +1592,8 @@ async function updateRoadmapItemUnlocked(
   if (!found || !sourceMs) {
     throw new Error('Roadmap item not found');
   }
+  const destMs = stored.milestones.find((m) => m.id === patch.milestoneId || m.code === patch.milestoneId);
+  if (patch.milestoneId !== undefined && !destMs) throw new Error('Milestone not found');
 
   if (patch.title !== undefined) found.title = patch.title.trim();
   if (patch.description !== undefined) found.description = patch.description.trim();
@@ -1625,13 +1644,10 @@ async function updateRoadmapItemUnlocked(
     }
   }
 
-  if (patch.milestoneId && patch.milestoneId !== sourceMs.id) {
-    const destMs = stored.milestones.find((m) => m.id === patch.milestoneId || m.code === patch.milestoneId);
-    if (destMs) {
-      sourceMs.items = sourceMs.items.filter((i) => i.id !== itemId);
-      found.milestoneId = destMs.id;
-      destMs.items.push(found);
-    }
+  if (destMs && destMs !== sourceMs) {
+    sourceMs.items = sourceMs.items.filter((i) => i.id !== itemId);
+    found.milestoneId = destMs.id;
+    destMs.items.push(found);
   }
 
   await saveRoadmapFile(project, stored);
@@ -1721,13 +1737,14 @@ async function runProjectBrainstormUnlocked(
       const meant = stored.milestones.find((m) => m.code === s.suggestedMilestoneCode);
       if (!meant || !isReadyMade(project, meant)) s.suggestedMilestoneCode = '';
     }
-    for (const s of [...freshSuggestions, ...stored.suggestions]) {
+    for (const s of [...freshSuggestions.slice(0, 8), ...stored.suggestions]) {
       const key = s.title.toLowerCase();
       if (seen.has(key) || existingTitles.has(key)) continue;
       seen.add(key);
       merged.push(s);
     }
-    stored.suggestions = merged.slice(0, 8);
+    // Those that were there stay: a person or an agent they paid for may have put them there.
+    stored.suggestions = merged;
     await saveRoadmapFile(project, stored);
   }
 
@@ -1837,6 +1854,7 @@ async function dispatchRoadmapItemsUnlocked(
 export const getProjectRoadmap = lockedByProject(getProjectRoadmapUnlocked);
 export const bringBrainstormIdeas = lockedByProject(bringBrainstormIdeasUnlocked);
 export const addRoadmapMilestone = lockedByProject(addRoadmapMilestoneUnlocked);
+export const updateRoadmapMilestone = lockedByProject(updateRoadmapMilestoneUnlocked);
 export const deleteRoadmapMilestone = lockedByProject(deleteRoadmapMilestoneUnlocked);
 export const addRoadmapItem = lockedByProject(addRoadmapItemUnlocked);
 export const autoGenerateProjectRoadmap = lockedByProject(autoGenerateProjectRoadmapUnlocked);

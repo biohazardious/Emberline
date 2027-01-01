@@ -374,3 +374,13 @@ a.plan-item-title:hover {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.plan-edit-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.plan-edit-form > p {
+  margin: 0;
+}
