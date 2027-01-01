@@ -38,3 +38,10 @@ condition = "AND"
 regexTarget = "match"
 paths = ['''(^|/)apps/core/src/run-timeline\.test\.ts$''']
 regexes = ['''abc123def456''', '''BEGIN RSA PRIVATE KEY-----\\nAAAA\\n-----END''']
+
+# An invented token that the test of a push's output masks.
+[[allowlists]]
+description = "Invented token in the push output test"
+condition = "AND"
+paths = ['''(^|/)apps/core/src/repository/push-log\.test\.ts$''']
+regexes = ['''glpat-S3CRET99''']
