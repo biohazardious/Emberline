@@ -1122,6 +1122,8 @@ const tr: Catalog = {
     'main birleştirme sırasında değişti; Emberline bunu push için kaydetmedi.',
   "This project's repository changed after the merge, so Keep main pushed did not push it. Push main from Project settings → Repository.":
     "Birleştirmeden sonra bu projenin deposu değişti, bu yüzden Sürekli push onu push etmedi. main'i Proje ayarları → Depo'dan push edin.",
+  'Waiting for the runner; origin is read again when it answers.':
+    'Runner bekleniyor; yanıt verince origin yeniden okunur.',
   'Waiting for the runner; main is pushed when it answers.':
     'Runner bekleniyor; yanıt verince main push edilir.',
   "The remote's main has commits this project doesn't have. Pull them in from a terminal, then push again.":

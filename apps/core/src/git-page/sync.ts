@@ -39,7 +39,6 @@ import {
   realGit,
   resetKeep,
   resetKeepRefusal,
-  RUNNER_WAITING_MESSAGE,
   unlessRunnerUnavailable,
 } from '../repository/git.js';
 import type { RepositoryService, Snapshot } from '../repository/service.js';
@@ -60,6 +59,8 @@ import {
   WORKSPACE_DIRTY,
 } from './branches.js';
 import { absentWhen, isPlainRefName } from './history.js';
+
+const RUNNER_AWAY_MESSAGE = 'Waiting for the runner; origin is read again when it answers.';
 
 /** How often origin is read (and, with auto-pull on, pulled). */
 export const AUTO_PULL_INTERVAL_MS = 120_000;
@@ -275,7 +276,7 @@ async function syncProject(deps: SyncDeps, projectId: string, mode: Mode): Promi
   } catch (error) {
     // A runner that did not answer decided nothing: the next tick or Pull tries again.
     if (isRunnerUnavailable(error))
-      return finish({ state: 'error', branch: null, message: RUNNER_WAITING_MESSAGE });
+      return finish({ state: 'error', branch: null, message: RUNNER_AWAY_MESSAGE });
     const message = error instanceof HttpError ? error.message : gitMessage(error);
     return finish({ state: 'error', branch: null, message });
   }
@@ -436,7 +437,7 @@ async function healInBackground(ctx: PullContext, first: HealRequest): Promise<v
       state: 'error',
       branch: ctx.working,
       message: isRunnerUnavailable(error)
-        ? RUNNER_WAITING_MESSAGE
+        ? RUNNER_AWAY_MESSAGE
         : error instanceof HttpError
           ? error.message
           : gitMessage(error),

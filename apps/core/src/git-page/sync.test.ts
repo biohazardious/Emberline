@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type BuildDemoResponse, TICKET_BODY_MAX } from '@emberline/protocol';
+import { PtydClientError } from '@emberline/ptyd/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   readRepositorySettings,
@@ -9,6 +10,7 @@ import {
   writeRepositorySettings,
 } from '../db/project-settings.js';
 import { runEvents, runs } from '../db/schema.js';
+import { localCommandExecutor, setCommandExecutor } from '../command-exec.js';
 import { withMainWorkspaceLock } from '../factory/merge.js';
 import { updateFactorySettings } from '../factory/settings.js';
 import { pullTicketUpstream } from '../runs/gates.js';
@@ -223,7 +225,7 @@ describe('push to origin', () => {
     await push();
     const log = await pushLog();
     expect(log).toMatchObject({ state: 'done', branch: 'main', commit: mine.slice(0, 7), reason: null });
-    const text = log.lines.map((l) => l.text).join('\n');
+    const text = log.lines.map((l: { text: string }) => l.text).join('\n');
     expect(text).toMatch(
       /^\$ git ls-remote origin main\norigin's main is at \w{7}\.\n\$ git push origin main\n/,
     );
@@ -233,6 +235,21 @@ describe('push to origin', () => {
 });
 
 describe('pull from origin', () => {
+  it('says nothing of a push while it waits for the runner', async () => {
+    setCommandExecutor(async () => {
+      throw new PtydClientError('timeout', 'ptyd did not answer exec within 75000 ms');
+    });
+    try {
+      await send('POST', `${gitUrl()}/pull`);
+    } finally {
+      setCommandExecutor(localCommandExecutor);
+    }
+    expect((await send('GET', gitUrl())).json().sync).toMatchObject({
+      state: 'error',
+      message: 'Waiting for the runner; origin is read again when it answers.',
+    });
+  });
+
   it('fast-forwards a push from elsewhere into the working branch and marks those commits as from origin', async () => {
     const elsewhere = cloneOf(bare);
     commit(elsewhere, 'x.txt', 'x\n', 'feat: from my laptop');
