@@ -12,6 +12,8 @@ import {
   type UploadWorkspaceFilesResponse,
   type WorkspaceFileContentResponse,
   type WorkspaceFileEntry,
+  type WorkspaceTextHit,
+  type WorkspaceTextSearchResponse,
 } from '@emberline/protocol';
 import { conflict } from '../errors.js';
 import {
@@ -206,7 +208,7 @@ async function resolveContainedWorkspaceFile(
 const WRITE_NO_FOLLOW = fsConstants.O_WRONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK;
 const READ_WRITE_NO_FOLLOW = fsConstants.O_RDWR | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK;
 
-const versionOf = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex');
+export const versionOf = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex');
 
 /** The folder of a contained file, made when missing: its real path, which must still be inside. */
 async function containedFolder(root: string, absFile: string): Promise<string> {
@@ -291,13 +293,19 @@ async function worktreeYmlEntries(absRoot: string): Promise<WorkspaceFileEntry[]
   }
 }
 
-export async function listWorkspaceFilesFlat(workspacePath: string): Promise<WorkspaceFileEntry[]> {
+/** The explorer shows no more rows than these. */
+const LISTED_MAX = 2500;
+
+export async function listWorkspaceFilesFlat(
+  workspacePath: string,
+  max = LISTED_MAX,
+): Promise<WorkspaceFileEntry[]> {
   if (!existsSync(workspacePath)) return [];
   const entries: WorkspaceFileEntry[] = [];
   const absRoot = await realWorkspace(workspacePath);
 
   async function walk(dir: string, depth: number): Promise<void> {
-    if (depth > 10 || entries.length >= 2500) return;
+    if (depth > 10 || entries.length >= max) return;
     let items;
     try {
       items = await readdir(dir, { withFileTypes: true });
@@ -339,7 +347,7 @@ export async function listWorkspaceFilesFlat(workspacePath: string): Promise<Wor
       } catch {
         // ignore broken symlink
       }
-      if (entries.length >= 2500) return;
+      if (entries.length >= max) return;
     }
   }
 
@@ -372,6 +380,78 @@ export async function readWorkspaceFileContent(
     sizeBytes: size,
     ...(binary ? {} : { version: versionOf(buf) }),
   };
+}
+
+const SEARCHED_FILES_MAX = 20_000;
+/** A larger text file is hardly written by hand. */
+const SEARCHED_BYTES_MAX = 1024 * 1024;
+const SEARCH_MS = 8_000;
+const SEARCH_AT_ONCE = 8;
+const HITS_MAX = 200;
+const HITS_PER_FILE = 20;
+/** So much of a long line is shown, with so much of it before the text that was found. */
+const HIT_TEXT_MAX = 200;
+const HIT_TEXT_BEFORE = 40;
+
+/** The lines with `words` in one file, whatever the case of its letters. */
+export function linesWith(words: string, relPath: string, content: string): WorkspaceTextHit[] {
+  const find = new RegExp(words.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'), 'iu');
+  if (!find.test(content)) return [];
+  return content.split(/\r\n|\r|\n/).flatMap((line, i) => {
+    const found = find.exec(line);
+    if (!found) return [];
+    const start = line.slice(0, found.index).search(/\S|$/);
+    const from = Math.max(start, found.index - HIT_TEXT_BEFORE);
+    return [
+      {
+        path: relPath,
+        line: i + 1,
+        column: found.index + 1,
+        text: line.slice(from, from + HIT_TEXT_MAX),
+        at: found.index - from,
+        length: found[0].length,
+      },
+    ];
+  });
+}
+
+/** Looks for a text in the files as they are now, committed or not, in the order of the explorer. */
+export async function searchWorkspaceFiles(
+  workspacePath: string,
+  words: string,
+  /** Nobody waits for it any more. */
+  left: () => boolean = () => false,
+): Promise<WorkspaceTextSearchResponse> {
+  const until = Date.now() + SEARCH_MS;
+  const listed = await listWorkspaceFilesFlat(workspacePath, SEARCHED_FILES_MAX);
+  const files = listed.filter(
+    ({ kind, path: file, sizeBytes }) =>
+      kind === 'file' &&
+      sizeBytes <= SEARCHED_BYTES_MAX &&
+      !KNOWN_BINARY_EXTENSIONS.has(path.extname(file).toLowerCase()),
+  );
+  const hits: WorkspaceTextHit[] = [];
+  let more = listed.length >= SEARCHED_FILES_MAX;
+  for (let i = 0; i < files.length; i += SEARCH_AT_ONCE) {
+    if (hits.length >= HITS_MAX || Date.now() > until || left()) {
+      more = true;
+      break;
+    }
+    const found = await Promise.all(
+      files.slice(i, i + SEARCH_AT_ONCE).map(({ path: file }) =>
+        readWorkspaceFileContent(workspacePath, '', file).then(
+          ({ content }) => linesWith(words, file, content),
+          // Deleted or swapped since it was listed.
+          () => [],
+        ),
+      ),
+    );
+    for (const lines of found) {
+      if (lines.length > HITS_PER_FILE) more = true;
+      hits.push(...lines.slice(0, HITS_PER_FILE));
+    }
+  }
+  return { hits: hits.slice(0, HITS_MAX), more: more || hits.length > HITS_MAX };
 }
 
 /** Opens a file for reading; a folder, a pipe and whatever else is no file are refused. */

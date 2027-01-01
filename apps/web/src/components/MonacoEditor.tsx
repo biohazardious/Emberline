@@ -4,12 +4,32 @@ import { t } from '../i18n';
 import { loadMonaco, UNICODE_HIGHLIGHT } from '../monaco';
 import { ViewLoadingState } from './ErrorBoundary';
 
+/** A place to go to; a new object goes there again. */
+export interface EditorPlace {
+  line: number;
+  column: number;
+  length: number;
+}
+
+function goTo(editor: Monaco.editor.IStandaloneCodeEditor, { line, column, length }: EditorPlace): void {
+  // It may have been hidden until now.
+  editor.layout();
+  editor.setSelection({
+    startLineNumber: line,
+    startColumn: column,
+    endLineNumber: line,
+    endColumn: column + length,
+  });
+  editor.revealLineInCenter(line);
+}
+
 export function MonacoEditor({
   filePath,
   language,
   value,
   theme,
   readOnly = false,
+  place,
   onChange,
 }: {
   filePath: string;
@@ -17,6 +37,7 @@ export function MonacoEditor({
   value: string;
   theme: string;
   readOnly?: boolean;
+  place?: EditorPlace;
   onChange: (next: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -31,6 +52,9 @@ export function MonacoEditor({
   valueRef.current = value;
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
+
+  const placeRef = useRef(place);
+  placeRef.current = place;
 
   const [load, setLoad] = useState<'loading' | 'done' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -68,6 +92,7 @@ export function MonacoEditor({
         wayOutRef.current?.focus();
       });
       editorRef.current = editor;
+      if (placeRef.current) goTo(editor, placeRef.current);
       setLoad('done');
     };
     loadMonaco()
@@ -95,6 +120,11 @@ export function MonacoEditor({
       editor.setValue(value);
     }
   }, [value]);
+
+  // For a file that is open already; another one goes there once its editor is made.
+  useEffect(() => {
+    if (place && editorRef.current) goTo(editorRef.current, place);
+  }, [place]);
 
   return (
     <>

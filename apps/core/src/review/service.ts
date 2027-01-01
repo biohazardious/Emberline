@@ -107,6 +107,8 @@ const NOT_A_TURN = new Set([
   'stuck_finished',
 ]);
 
+const DELETED_KEPT = 50;
+
 /**
  * Line comments and per-file "viewed" marks on a run's diff, stored in SQLite so a review survives
  * reloads and can be continued after the agent has addressed part of it.
@@ -125,6 +127,9 @@ export class ReviewService {
     this.startTicketRun = options.startTicketRun;
     this.completionHint = options.completionHint ?? (() => '');
   }
+
+  /** The comments deleted last, for a person who wants one back. */
+  private readonly deleted = new Map<string, CommentRow>();
 
   /** One request-changes per run at a time: two racing sends would send (and count) a batch twice. */
   private readonly sending = new KeyedMutex();
@@ -423,9 +428,20 @@ export class ReviewService {
   }
 
   deleteComment(runId: string, commentId: string): void {
-    this.comment(runId, commentId);
+    this.deleted.set(commentId, this.comment(runId, commentId));
+    for (const id of [...this.deleted.keys()].slice(0, -DELETED_KEPT)) this.deleted.delete(id);
     this.db.delete(reviewComments).where(eq(reviewComments.id, commentId)).run();
     this.noteUnblocked(runId);
+  }
+
+  /** Brings back a comment that was deleted a moment ago, as it was. */
+  async restoreComment(runId: string, commentId: string): Promise<ReviewComment> {
+    this.runs.getRun(runId);
+    const row = this.deleted.get(commentId);
+    if (row?.runId !== runId) throw notFound('This comment can no longer be brought back.');
+    this.db.insert(reviewComments).values(row).onConflictDoNothing().run();
+    this.deleted.delete(commentId);
+    return (await this.anchor(runId, [row]))[0]!;
   }
 
   /** The last open blocking comment is gone (resolved, deleted, downgraded): the merge gate opens. */

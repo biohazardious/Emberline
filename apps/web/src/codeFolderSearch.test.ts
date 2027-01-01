@@ -41,6 +41,7 @@ it('a folder found by its name is shown in the whole list', async () => {
       },
       activePath: null,
       onOpenFile: none,
+      onOpenHit: none,
       picked: null,
       onPick: none,
       busy: false,

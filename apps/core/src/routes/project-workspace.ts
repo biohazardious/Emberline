@@ -8,9 +8,12 @@ import {
   UploadWorkspaceFilesBody,
   type UploadWorkspaceFilesResponse,
   type WorkspaceFileContentResponse,
-  type WorkspaceFileListResponse,
+  type WorkspaceFileListUpdate,
   WorkspaceFileOperationBody,
   type WorkspaceFileOperationResponse,
+  type WorkspaceTextSearchResponse,
+  FILE_TEXT_SEARCH_MAX,
+  FILE_TEXT_SEARCH_MIN,
   WriteWorkspaceFileBody,
   isWorktreeYmlPath,
   WORKTREE_CONFIG_CODES,
@@ -35,6 +38,8 @@ import {
   captureBrowserViewportSnapshot,
   exportProjectTarGz,
   listWorkspaceFilesFlat,
+  searchWorkspaceFiles,
+  versionOf,
   readWorkspaceFileContent,
   readWorkspaceFileRaw,
   serveWorkspaceDemoAsset,
@@ -195,17 +200,26 @@ export function registerProjectWorkspaceRoutes(
     return { project, workspacePath: run.worktreePath };
   };
 
-  app.get<{ Params: { id: string }; Querystring: { targetId?: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { targetId?: string; have?: string } }>(
     '/api/projects/:id/files',
-    async (request): Promise<WorkspaceFileListResponse> => {
+    async (request): Promise<WorkspaceFileListUpdate> => {
       const targetId = request.query.targetId ?? 'main';
       const { workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
       const entries = await listWorkspaceFilesFlat(workspacePath);
-      return {
-        targetId,
-        workspacePath,
-        entries,
-      };
+      const list = { targetId, workspacePath, entries };
+      const version = versionOf(Buffer.from(JSON.stringify(list)));
+      return request.query.have === version ? { unchanged: true } : { ...list, version };
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: { targetId?: string; text?: string } }>(
+    '/api/projects/:id/files/search',
+    async (request, reply): Promise<WorkspaceTextSearchResponse> => {
+      const text = request.query.text?.trim() ?? '';
+      if (text.length < FILE_TEXT_SEARCH_MIN || text.length > FILE_TEXT_SEARCH_MAX)
+        throw badRequest(`write ${FILE_TEXT_SEARCH_MIN} to ${FILE_TEXT_SEARCH_MAX} characters to look for`);
+      const { workspacePath } = resolveProjectTargetPath(request.params.id, request.query.targetId);
+      return searchWorkspaceFiles(workspacePath, text, () => reply.raw.destroyed);
     },
   );
 

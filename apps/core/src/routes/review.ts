@@ -43,6 +43,11 @@ export function registerReviewRoutes(
       return reply.code(204).send();
     },
   );
+  app.post<{ Params: { id: string; commentId: string } }>(
+    '/api/runs/:id/review/comments/:commentId/restore',
+    async (request): Promise<ReviewComment> =>
+      await review.restoreComment(request.params.id, request.params.commentId),
+  );
   app.post<{ Params: { id: string } }>(
     '/api/runs/:id/review/request-changes',
     async (request): Promise<RequestChangesResponse> => {

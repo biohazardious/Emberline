@@ -106,6 +106,19 @@ describe('persistent code review', () => {
 
     expect((await api('DELETE', `/api/runs/${run.id}/review/comments/${a.id}`)).statusCode).toBe(204);
     expect((await api('DELETE', `/api/runs/${run.id}/review/comments/${a.id}`)).statusCode).toBe(404);
+
+    // Brought back as it was, once.
+    const restore = (id: string) => api('POST', `/api/runs/${id}/review/comments/${a.id}/restore`);
+    expect((await restore('another')).statusCode).toBe(404);
+    expect((await restore(run.id)).json()).toMatchObject({
+      id: a.id,
+      body: reopened.body,
+      status: 'open',
+      round: 1,
+    });
+    expect((await restore(run.id)).statusCode).toBe(404);
+    const now = (await api('GET', `/api/runs/${run.id}/review`)).json() as RunReviewState;
+    expect(now.comments.filter((c) => c.id === a.id)).toHaveLength(1);
   });
 
   it('remembers viewed files with the diff signature that was seen', async () => {

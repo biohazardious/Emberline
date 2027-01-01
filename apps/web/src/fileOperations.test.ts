@@ -19,9 +19,18 @@ vi.mock('./api', async (importOriginal) => ({
   api: vi.fn(),
 }));
 vi.mock('./components/MonacoEditor', () => ({
-  MonacoEditor: ({ value, onChange }: { value: string; onChange: (next: string) => void }) =>
+  MonacoEditor: ({
+    value,
+    place,
+    onChange,
+  }: {
+    value: string;
+    place?: { line: number };
+    onChange: (next: string) => void;
+  }) =>
     createElement('textarea', {
       'aria-label': 'Code editor',
+      'data-line': place?.line,
       value,
       onChange: (e: Event) => onChange((e.target as HTMLTextAreaElement).value),
     }),
@@ -544,12 +553,81 @@ describe('closing files', () => {
     await drag('dragover', row('a.md'));
     expect(note()).toBe('Drop to add to: Project root');
     await drag('drop', row('docs'));
-    expect(note()).toBeUndefined();
+    expect(note()).toBe('Uploading…');
     await waitFor(() => expect(uploadedTo).toEqual(['docs/x.txt']));
+    await waitFor(() => expect(note()).toBeUndefined());
   });
 
   it('shows the size of small files', async () => {
     await open();
     expect(row('a.md').querySelector('.code-tree-row-size')?.textContent).toBe('10 B');
   });
+});
+
+describe('a text in the files', () => {
+  const found = () => [...document.querySelectorAll<HTMLElement>('.code-text-hit')];
+  const shown = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Code editor"]');
+
+  it('is found with its line, and opens there', async () => {
+    const files = vi.mocked(api).getMockImplementation()!;
+    const searched: string[] = [];
+    let fails = true;
+    vi.mocked(api).mockImplementation((async (url: string, ...rest: []) => {
+      if (!url.includes('/files/search?')) return files(url, ...rest);
+      searched.push(new URL(url, 'http://x').searchParams.get('text')!);
+      if (fails) throw new Error('The disk is away');
+      return {
+        hits: [
+          { path: 'b.md', line: 3, column: 5, text: 'the Needle', at: 4, length: 6 },
+          { path: 'b.md', line: 9, column: 1, text: 'needle two', at: 0, length: 6 },
+          { path: 'c.md', line: 1, column: 1, text: 'needle', at: 0, length: 6 },
+        ],
+        more: false,
+      };
+    }) as typeof api);
+    await open();
+    await typeInto(document.querySelector<HTMLInputElement>('#code-file-search')!, ' needle');
+    expect(searched).toEqual([]);
+    await click(getButton('Text in files'));
+    await waitFor(() => expect(document.body.textContent).toContain('The disk is away'));
+    fails = false;
+    await click(getButton('Retry'));
+    await waitFor(() => expect(document.body.textContent).toContain('3 lines found'));
+    expect(searched.at(-1)).toBe('needle');
+    expect([...document.querySelectorAll('.code-text-file')].map((f) => f.textContent)).toEqual([
+      'b.md',
+      'c.md',
+    ]);
+    expect(found()[0]!.querySelector('mark')!.textContent).toBe('Needle');
+    expect(document.querySelectorAll('.code-tree-row')).toHaveLength(0);
+
+    await click(found()[1]!);
+    await waitFor(() => expect(shown()?.value).toBe('b.md'));
+    expect(shown()!.dataset.line).toBe('9');
+    await click(found()[2]!);
+    await waitFor(() => expect(shown()?.value).toBe('c.md'));
+    expect(shown()!.dataset.line).toBe('1');
+    // Back to a file by its tab, the reader stays where they left it.
+    await click(
+      [...document.querySelectorAll('.code-stage-tab')].find((tab) => tab.textContent?.includes('b.md'))!,
+    );
+    await waitFor(() => expect(shown()?.value).toBe('b.md'));
+    expect(shown()!.dataset.line).toBeUndefined();
+  });
+});
+
+it('asks for the list with what it has, and keeps it when it is still the same', async () => {
+  const files = vi.mocked(api).getMockImplementation()!;
+  const asked: string[] = [];
+  vi.mocked(api).mockImplementation((async (url: string, ...rest: []) => {
+    if (!/\/files\?/.test(url)) return files(url, ...rest);
+    asked.push(url);
+    if (url.endsWith('&have=v7')) return { unchanged: true };
+    return { targetId: 'main', workspacePath: '/workspaces/alpha', entries, version: 'v7' };
+  }) as typeof api);
+  await open();
+  await click(labelled('Refresh workspace files'));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[1]).toContain('&have=v7');
+  expect(names()).toContain('c.md');
 });

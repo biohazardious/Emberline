@@ -315,6 +315,14 @@ describe('AI Coding Factory (F1–F4)', () => {
     expect(listFilesRes.statusCode).toBe(200);
     const fileList = listFilesRes.json() as WorkspaceFileListResponse;
     expect(fileList.entries.some((f) => f.path === 'src/scoreCounter.ts')).toBe(true);
+    const ask = async (query: string) =>
+      t!.app.inject({ url: `/api/projects/${p1.id}/files${query}`, headers: { cookie } });
+    expect((await ask(`?targetId=main&have=${fileList.version}`)).json()).toEqual({ unchanged: true });
+    expect((await ask('?targetId=main&have=older')).json().version).toBe(fileList.version);
+    const found = (await ask('/search?targetId=main&text=INCREMENTscore')).json();
+    expect(found.hits[0]).toMatchObject({ path: 'src/scoreCounter.ts' });
+    expect((await ask('/search?targetId=main&text=i')).statusCode).toBe(400);
+    expect((await ask('/search?targetId=gone&text=increment')).statusCode).toBe(404);
 
     const deleteFileRes = await t.app.inject({
       method: 'POST',

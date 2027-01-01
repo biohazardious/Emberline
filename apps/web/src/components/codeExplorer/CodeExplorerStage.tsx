@@ -7,7 +7,7 @@ import { isPdf, textPreviewKind } from '../../filePreview';
 import { monacoTheme } from '../../monaco';
 import { WORKTREE_EDIT_PARAM, worktreeYmlExplorerNote } from '../../projectSettings';
 import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
-import { MonacoEditor } from '../MonacoEditor';
+import { type EditorPlace, MonacoEditor } from '../MonacoEditor';
 import { useSelectedInView } from '../../hooks/useSelectedInView';
 import { HelpHint } from '../ui/HelpHint';
 import { MoreMenu } from '../ui/MoreMenu';
@@ -29,6 +29,7 @@ export function CodeExplorerStage({
   tabs,
   activePath,
   activeTab,
+  place,
   onBack,
   onSelectTab,
   onCloseTabs,
@@ -48,6 +49,8 @@ export function CodeExplorerStage({
   tabs: OpenTab[];
   activePath: string | null;
   activeTab: OpenTab | null;
+  /** Where in the open file to go. */
+  place?: EditorPlace;
   /** On a phone, where the file took the place of the list. */
   onBack?: () => void;
   onSelectTab: (path: string) => void;
@@ -70,6 +73,12 @@ export function CodeExplorerStage({
   );
   // One choice for every file with a preview, so that reading on from tab to tab stays in it.
   const [view, setView] = useState<'code' | 'preview'>('code');
+  const [placed, setPlaced] = useState(place);
+  if (place !== placed) {
+    setPlaced(place);
+    // A preview has no lines.
+    if (place) setView('code');
+  }
   const previewKind =
     activeTab && !activeTab.binary && !activeTab.error ? textPreviewKind(activeTab.path) : null;
   const previewing = previewKind !== null && view === 'preview';
@@ -354,6 +363,7 @@ export function CodeExplorerStage({
                     theme={monacoTheme(themeMode)}
                     value={activeTab.content}
                     readOnly={isWorktreeYmlPath(activeTab.path)}
+                    place={place}
                     onChange={onChangeActiveContent}
                   />
                 </ErrorBoundary>

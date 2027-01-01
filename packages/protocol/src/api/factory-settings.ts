@@ -339,8 +339,33 @@ export const WorkspaceFileListResponse = z.object({
   targetId: z.string(),
   workspacePath: z.string(),
   entries: z.array(WorkspaceFileEntry),
+  /** Stands for the whole list; sent back as `have`. */
+  version: z.string().optional(),
 });
 export type WorkspaceFileListResponse = z.infer<typeof WorkspaceFileListResponse>;
+/** The list, unless it is still the one the reader has (`have`). */
+export type WorkspaceFileListUpdate = WorkspaceFileListResponse | { unchanged: true };
+
+/** At least this much is needed to look for a text inside the files. */
+export const FILE_TEXT_SEARCH_MIN = 2;
+export const FILE_TEXT_SEARCH_MAX = 200;
+/** A line that holds the text, the first place in it. */
+export interface WorkspaceTextHit {
+  path: string;
+  /** From 1, as the editor counts. */
+  line: number;
+  column: number;
+  /** The line, or the part of a long one around the text. */
+  text: string;
+  /** Where in `text` it is. */
+  at: number;
+  length: number;
+}
+export interface WorkspaceTextSearchResponse {
+  hits: WorkspaceTextHit[];
+  /** Not all there is: too many were found, or looking took too long. */
+  more: boolean;
+}
 
 export const WorkspaceFileContentResponse = z.object({
   targetId: z.string(),

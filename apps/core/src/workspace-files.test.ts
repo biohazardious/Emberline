@@ -21,6 +21,7 @@ import {
   listWorkspaceFilesFlat,
   readWorkspaceFileContent,
   readWorkspaceFileRaw,
+  searchWorkspaceFiles,
   uploadWorkspaceFiles,
   writeNewWorkspaceFile,
   writeWorkspaceFileContent,
@@ -252,6 +253,59 @@ describe('workspace file explorer containment', () => {
     await deleteWorkspaceFileEntry(root, 'link.txt');
     expect(existsSync(path.join(root, 'link.txt'))).toBe(false);
     expect(existsSync(path.join(outside, 'secret.txt'))).toBe(true);
+  });
+});
+
+describe('a text in the files', () => {
+  const write = (file: string, content: string | Buffer) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  };
+  const find = async (words: string) =>
+    (await searchWorkspaceFiles(root, words)).hits.map((hit) => `${hit.path}:${hit.line}:${hit.column}`);
+
+  it('is found in any case, as it is written and not as a pattern', async () => {
+    write('src/b.ts', 'one\r\n  two (Needle)\nneedle needle\n');
+    write('notes.md', 'İstanbul a.b axb\n');
+    expect(await find('nEEdle')).toEqual(['src/b.ts:2:8', 'src/b.ts:3:1']);
+    expect(await find('(needle)')).toEqual(['src/b.ts:2:7']);
+    expect(await find('a.b')).toEqual(['notes.md:1:10']);
+    expect(await find('nowhere')).toEqual([]);
+  });
+
+  it('shows the part of a long line around it', async () => {
+    write('long.js', `${'x'.repeat(5_000)}needle${'y'.repeat(5_000)}`);
+    const [hit] = (await searchWorkspaceFiles(root, 'needle')).hits;
+    expect(hit).toMatchObject({ column: 5_001, length: 6 });
+    expect(hit!.text).toHaveLength(200);
+    expect(hit!.text.slice(hit!.at, hit!.at + hit!.length)).toBe('needle');
+  });
+
+  it('leaves out links, other places, hidden folders, and files that are no text or very large', async () => {
+    symlinkSync(path.join(outside, 'secret.txt'), path.join(root, 'link.txt'));
+    symlinkSync(outside, path.join(root, 'linked'));
+    write('node_modules/x/index.js', 'top secret');
+    write('.git/config', 'top secret');
+    write('data.dat', Buffer.from('\0\0top secret'));
+    write('huge.txt', `top secret${' '.repeat(1024 * 1024)}`);
+    expect(await find('top secret')).toEqual([]);
+    // Swapped for a link after it was listed.
+    write('swap.txt', 'nothing');
+    race.before = (file) => {
+      if (!file.endsWith('swap.txt')) return;
+      rmSync(file);
+      symlinkSync(path.join(outside, 'secret.txt'), file);
+    };
+    expect(await find('top secret')).toEqual([]);
+  });
+
+  it('says when there is more, and stops when nobody waits', async () => {
+    for (let i = 0; i < 15; i++) write(`many/${i}.txt`, 'needle\n'.repeat(30));
+    const all = await searchWorkspaceFiles(root, 'needle');
+    expect(all.more).toBe(true);
+    expect(all.hits).toHaveLength(200);
+    expect(all.hits.filter((hit) => hit.path === all.hits[0]!.path)).toHaveLength(20);
+    expect(await searchWorkspaceFiles(root, 'needle', () => true)).toEqual({ hits: [], more: true });
   });
 });
 

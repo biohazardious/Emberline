@@ -9,6 +9,7 @@ import type {
   WorkspaceFileEntry,
   WorkspaceFileOperation,
   WorkspaceFileOperationResponse,
+  WorkspaceTextHit,
 } from '@emberline/protocol';
 import { X } from 'lucide-react';
 import { FILE_CHANGED_CODES, isWorktreeYmlPath } from '@emberline/protocol';
@@ -112,7 +113,9 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const restored = useRef(false);
   /** The person closed the last open file: none opens by itself then. */
   const closedAll = useRef(false);
-  const fileList = useWorkspaceFiles(projectId, targetId);
+  const atWorkIn = (place: string | undefined) =>
+    projectRuns.some((run) => run.status.kind === 'working' && run.worktreePath === place);
+  const fileList = useWorkspaceFiles(projectId, targetId, atWorkIn);
   const loadWorkspaceFile = useWorkspaceFileLoader(projectId, targetId);
 
   const loadTab = useCallback(
@@ -178,7 +181,10 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
   const [fileParam, openFileParam, closeFileParam] = useOverlayParam('file');
   const fileOpen = narrow && fileParam !== null;
   const turns = useScrollTurns(fileOpen);
-  const showFile = (path: string) => {
+  /** The line of the open file to go to, until another way is taken. */
+  const [place, setPlace] = useState<WorkspaceTextHit>();
+  const showFile = (path: string, hit?: WorkspaceTextHit) => {
+    setPlace(hit && { ...hit });
     void openFile(path);
     if (narrow) openFileParam(path);
   };
@@ -492,9 +498,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
     const there = new Set(fileList.data.entries.map((entry) => entry.path));
     return new Set([...pickedPaths].filter((path) => there.has(path)));
   }, [pickedPaths, fileList.data]);
-  const agentWorking = projectRuns.some(
-    (run) => run.status.kind === 'working' && run.worktreePath === fileList.data?.workspacePath,
-  );
+  const agentWorking = atWorkIn(fileList.data?.workspacePath);
 
   const closeNow = (paths: readonly string[]) => {
     const left = tabs.filter((tab) => !paths.includes(tab.path));
@@ -558,6 +562,7 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           setTargetId(next);
           setTabs(readCodeDrafts(projectId, next));
           setActivePath(null);
+          setPlace(undefined);
           setPicked(null);
           setNotice(null);
           setOutdated(null);
@@ -588,7 +593,8 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           onToggleDir={toggleDir}
           onShowDir={showDir}
           activePath={activePath}
-          onOpenFile={showFile}
+          onOpenFile={(path) => showFile(path)}
+          onOpenHit={(hit) => showFile(hit.path, hit)}
           picked={picked}
           onPick={setPicked}
           busy={operating}
@@ -635,8 +641,10 @@ export function CodeExplorerPage({ projectId }: { projectId: string }) {
           tabs={tabs}
           activePath={activePath}
           activeTab={activeTab}
+          place={place?.path === activePath ? place : undefined}
           onBack={fileOpen ? () => closeFileParam() : undefined}
           onSelectTab={(path) => {
+            setPlace(undefined);
             void openFile(path);
             if (fileOpen) openFileParam(path);
           }}

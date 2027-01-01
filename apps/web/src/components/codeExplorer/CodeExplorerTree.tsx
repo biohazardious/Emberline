@@ -1,4 +1,4 @@
-import type { WorkspaceFileEntry } from '@emberline/protocol';
+import type { WorkspaceFileEntry, WorkspaceTextHit } from '@emberline/protocol';
 import {
   Check,
   ChevronDown,
@@ -36,6 +36,7 @@ import { SearchInput } from '../ui/SearchInput';
 import { ViewErrorBanner, ViewLoadingState } from '../ErrorBoundary';
 import { describeFileType, FileTypeIcon, formatBytes, getFileDownloadUrl } from './fileTypes';
 import type { FileDialog } from './FileDialogs';
+import { TextHits } from './TextHits';
 import { FileSelectBar } from './FileSelectBar';
 import { t } from '../../i18n';
 
@@ -58,6 +59,7 @@ export function CodeExplorerTree({
   onShowDir,
   activePath,
   onOpenFile,
+  onOpenHit,
   picked,
   onPick,
   busy,
@@ -87,6 +89,8 @@ export function CodeExplorerTree({
   onShowDir: (dirPath: string) => void;
   activePath: string | null;
   onOpenFile: (relPath: string) => void;
+  /** A line that was found by a text in it. */
+  onOpenHit: (hit: WorkspaceTextHit) => void;
   /** The picked paths; null while nothing is being picked, and a press opens a row. */
   picked: ReadonlySet<string> | null;
   onPick: (next: ReadonlySet<string> | null) => void;
@@ -110,6 +114,9 @@ export function CodeExplorerTree({
   const [creating, setCreating] = useState<'file' | 'directory' | null>(null);
   const [newPath, setNewPath] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /** What the search looks at: the names of the files, or what is in them. */
+  const [inside, setInside] = useState(false);
+  const searchesText = inside && filterText.trim() !== '';
   const listRef = useRef<HTMLDivElement>(null);
   /** The row picked last: Shift picks from here. */
   const anchor = useRef<string | null>(null);
@@ -324,6 +331,11 @@ export function CodeExplorerTree({
           {t('Drop to add to: {folder}', { folder: dropDir || t('Project root') })}
         </p>
       )}
+      {uploading && dropDir === null && (
+        <p className="code-tree-drop-note" role="status">
+          {t('Uploading…')}
+        </p>
+      )}
       <input
         ref={fileInputRef}
         type="file"
@@ -476,6 +488,7 @@ export function CodeExplorerTree({
         className="code-explorer-search"
         hint="Ctrl P"
         onEnter={() => {
+          if (searchesText) return listRef.current?.querySelector<HTMLElement>('.code-text-hit')?.click();
           const best = visibleEntries.find((entry) => entry.kind === 'file');
           if (!filterText.trim() || !best) return;
           onOpenFile(best.path);
@@ -486,6 +499,25 @@ export function CodeExplorerTree({
         value={filterText}
         onChange={onFilterTextChange}
       />
+      {filterText.trim() && (
+        <div className="segmented code-search-in" role="radiogroup" aria-label={t('What to search')}>
+          {[false, true].map((text) => (
+            <button
+              key={String(text)}
+              type="button"
+              role="radio"
+              aria-checked={inside === text}
+              className={inside === text ? 'active' : undefined}
+              onClick={() => {
+                onPick(null);
+                setInside(text);
+              }}
+            >
+              {text ? t('Text in files') : t('File names')}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div ref={listRef} className="code-tree-list" onKeyDown={onListKeyDown}>
         {loading && !hasData && !hasError && (
@@ -499,7 +531,10 @@ export function CodeExplorerTree({
             onRetry={onRefresh}
           />
         )}
-        {visibleEntries.map((entry) => {
+        {searchesText && (
+          <TextHits projectId={projectId} targetId={targetId} text={filterText} onOpen={onOpenHit} />
+        )}
+        {(searchesText ? [] : visibleEntries).map((entry) => {
           const depth = entry.path.split('/').length - 1;
           const isDir = entry.kind === 'directory';
           const isCollapsed = isDir && !openDirs.has(entry.path);
