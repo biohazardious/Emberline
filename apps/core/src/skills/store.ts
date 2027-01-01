@@ -247,24 +247,33 @@ export function skillsText(skills: readonly GivenSkill[], worktree: string): str
 
 /** Puts the skills into the worktree in place of those an earlier run got there. */
 export async function placeSkills(worktree: string, skills: readonly GivenSkill[]): Promise<void> {
-  for (const [from, place] of Object.entries(PLACES)) {
-    const given = skills.filter((s) => s.from === from);
-    const cleared = deleteWorkspaceFileEntry(worktree, place);
-    if (given.length === 0) {
-      await cleared.catch(() => undefined);
-      continue;
+  // Side by side, because a run waits for it before its agent starts.
+  await Promise.all(
+    (Object.keys(PLACES) as SkillOwner['kind'][]).map((from) =>
+      placeIn(
+        worktree,
+        from,
+        skills.filter((s) => s.from === from),
+      ),
+    ),
+  );
+}
+
+async function placeIn(
+  worktree: string,
+  from: SkillOwner['kind'],
+  skills: readonly GivenSkill[],
+): Promise<void> {
+  const cleared = deleteWorkspaceFileEntry(worktree, PLACES[from]);
+  if (skills.length === 0) return cleared.catch(() => undefined);
+  await cleared;
+  // Git then sees nothing here, whatever an agent adds.
+  await writeNewWorkspaceFile(worktree, `${PLACES[from]}/.gitignore`, Buffer.from('*\n'));
+  for (const skill of skills)
+    for (const [file, base64] of Object.entries(skill.files)) {
+      const bytes = Buffer.from(base64, 'base64');
+      // The browser that uploaded it does not say which files can be run.
+      const executable = bytes.subarray(0, 2).toString('latin1') === '#!';
+      await writeNewWorkspaceFile(worktree, `${folderOf(from, skill.name)}/${file}`, bytes, { executable });
     }
-    await cleared;
-    // Git then sees nothing here, whatever an agent adds.
-    await writeNewWorkspaceFile(worktree, `${place}/.gitignore`, Buffer.from('*\n'));
-    for (const skill of given)
-      for (const [file, base64] of Object.entries(skill.files)) {
-        const bytes = Buffer.from(base64, 'base64');
-        // The browser that uploaded it does not say which files can be run.
-        const executable = bytes.subarray(0, 2).toString('latin1') === '#!';
-        await writeNewWorkspaceFile(worktree, `${folderOf(skill.from, skill.name)}/${file}`, bytes, {
-          executable,
-        });
-      }
-  }
 }
