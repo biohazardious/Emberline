@@ -99,7 +99,8 @@ export const PushLog = z.object({
   reason: z.string().nullable(),
   startedAt: z.string(),
   endedAt: z.string().nullable(),
-  lines: z.array(z.string()),
+  /** `git`: git or origin said it, in its own words. */
+  lines: z.array(z.object({ text: z.string(), git: z.boolean() })),
 });
 export type PushLog = z.infer<typeof PushLog>;
 

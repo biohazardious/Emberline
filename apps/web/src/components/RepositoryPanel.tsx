@@ -5,7 +5,7 @@ import { api, ApiRequestError, errorMessage } from '../api';
 import { FORGE_ACCOUNTS_HREF } from '../forgeAccounts';
 import { saySaved } from '../savedNotice';
 import { useApi } from '../hooks/useApi';
-import { usePushLog } from '../hooks/usePushLog';
+import { saysWhy, usePushLog } from '../hooks/usePushLog';
 import {
   accountText,
   hasWorkingBranch,
@@ -34,7 +34,7 @@ import { CommitIdentityFields } from './RepositoryCommitIdentity';
 import { PushTargetFields } from './RepositoryPushTarget';
 import { SettingRow } from './ui/SettingRow';
 import { Switch } from './ui/Switch';
-import { t, tServer } from '../i18n';
+import { t } from '../i18n';
 
 /** Project settings → Repository: remote, working branch, push target, commit identity and SSH key. */
 export function RepositoryPanel({ project }: { project: Project }) {
@@ -97,7 +97,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
   const tip = s ? mainTipText(s) : null;
   const separate = s ? hasWorkingBranch(s) : false;
   // The output says itself why a push failed.
-  const told = pushed.log?.state === 'failed' && tServer(pushed.log.reason ?? '') === error?.text;
+  const told = saysWhy(pushed.log, error?.text);
 
   return (
     <section className="project-settings-section repo-block" aria-labelledby="repository-title">

@@ -78,9 +78,9 @@ export class PushRecord implements PushTeller {
     );
   }
 
-  line(text: string): void {
+  line(text: string, git = false): void {
     this.isLive = false;
-    this.log.lines.push(this.masked(text));
+    this.log.lines.push({ text: this.masked(text), git });
     if (this.log.lines.length > MAX_LINES) this.log.lines.shift();
   }
 
@@ -93,13 +93,14 @@ export class PushRecord implements PushTeller {
   git({ stdout, stderr }: { stdout?: unknown; stderr?: unknown }): void {
     for (const line of `${String(stderr ?? '')}\n${String(stdout ?? '')}`.split('\n')) {
       const text = lastState(line).replaceAll('\t', ' ').trimEnd();
-      if (text && text !== 'Done') this.line(text);
+      if (text && text !== 'Done') this.line(text, true);
     }
   }
 
   end(error?: unknown): void {
     this.log.state = error === undefined ? 'done' : 'failed';
-    if (error !== undefined) this.log.reason = this.masked(describeGitError(error, this.known));
+    if (error !== undefined)
+      this.log.reason = this.masked(describeGitError(error, this.known)).replace(/^Push failed: /, '');
     this.log.endedAt = new Date().toISOString();
   }
 }

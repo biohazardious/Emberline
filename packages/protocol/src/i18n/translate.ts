@@ -133,11 +133,13 @@ export function messageTranslator(catalog: Catalog, language: Language): (messag
     if (Object.hasOwn(catalog, message)) return lookUp(catalog, language, message);
     if (message.length > LONGEST) return null;
     patterns ??= patternsOf(catalog);
+    // "Push failed: forge.test stopped answering." is no name "Push failed: forge.test".
+    let other: string | null = null;
     for (const { key, names, fixed, regex } of patterns) {
       let found = valuesBetween(message, fixed);
       if (found && regex)
         found = message.length > LONGEST_WITH_NUMBER ? null : (regex.exec(message)?.slice(1) ?? null);
-      if (!found) continue;
+      if (!found || (other !== null && !fixed[0])) continue;
       const values: Record<string, string> = {};
       names.forEach((name, i) => {
         const value = found[i]!;
@@ -146,9 +148,11 @@ export function messageTranslator(catalog: Catalog, language: Language): (messag
         else if (name.startsWith('list')) values[name] = pieces(value, /; /, '; ', one) ?? translate(value);
         else values[name] = translate(value);
       });
-      return fillIn(lookUp(catalog, language, key, values), values);
+      const said = fillIn(lookUp(catalog, language, key, values), values);
+      if (fixed[0] || holdsMessage(names[0]!) || !found[0]!.includes(': ')) return said;
+      other = said;
     }
-    return null;
+    return other;
   };
 
   type Known = (message: string) => string | null;

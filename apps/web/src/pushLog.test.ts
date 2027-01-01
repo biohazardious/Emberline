@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PushOutput } from './components/PushOutput';
-import { shownPushLog } from './hooks/usePushLog';
+import { saysWhy, shownPushLog } from './hooks/usePushLog';
 
 const now = Date.parse('2027-01-01T12:00:00Z');
 const log = (over: Partial<PushLog> = {}): PushLog => ({
@@ -14,7 +14,7 @@ const log = (over: Partial<PushLog> = {}): PushLog => ({
   reason: null,
   startedAt: '2027-01-01T11:58:00Z',
   endedAt: '2027-01-01T11:59:00Z',
-  lines: ['$ git push origin main'],
+  lines: [{ text: '$ git push origin main', git: false }],
   ...over,
 });
 const at = { asked: false, before: null, closed: null, now };
@@ -43,5 +43,14 @@ describe('the output of a push', () => {
     const failed = html(log({ state: 'failed', reason: 'forge.test did not answer within 15 s.' }));
     expect(failed).toContain('Not pushed: forge.test did not answer within 15 s.');
     expect(failed).toContain('role="alert"');
+  });
+
+  it('knows an error the output already tells, with and without what it is about', () => {
+    const failed = log({ state: 'failed', reason: 'forge.test stopped answering.' });
+    expect(saysWhy(failed, 'Push failed: forge.test stopped answering.')).toBe(true);
+    expect(saysWhy(failed, 'forge.test stopped answering.')).toBe(true);
+    expect(saysWhy(failed, 'Something else')).toBe(false);
+    expect(saysWhy(log(), 'forge.test stopped answering.')).toBe(false);
+    expect(saysWhy(null, undefined)).toBe(false);
   });
 });

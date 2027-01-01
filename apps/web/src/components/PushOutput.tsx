@@ -17,7 +17,7 @@ const endText = (log: PushLog): string => {
 /** A small terminal with what a push does, and how it ended in plain words. */
 export function PushOutput({ log, onClose }: { log: PushLog | null; onClose: () => void }) {
   const lines = useRef<HTMLPreElement>(null);
-  const text = log?.lines.map(tServer).join('\n') ?? '';
+  const text = log?.lines.map((l) => (l.git ? l.text : tServer(l.text))).join('\n') ?? '';
   useEffect(() => {
     if (lines.current) lines.current.scrollTop = lines.current.scrollHeight;
   }, [text]);

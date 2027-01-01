@@ -223,7 +223,7 @@ describe('push to origin', () => {
     await push();
     const log = await pushLog();
     expect(log).toMatchObject({ state: 'done', branch: 'main', commit: mine.slice(0, 7), reason: null });
-    const text = log.lines.join('\n');
+    const text = log.lines.map((l) => l.text).join('\n');
     expect(text).toMatch(
       /^\$ git ls-remote origin main\norigin's main is at \w{7}\.\n\$ git push origin main\n/,
     );

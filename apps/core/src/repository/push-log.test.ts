@@ -21,7 +21,7 @@ describe('the log of a push', () => {
       stdout: `To ${CAPABILITY}\n!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\nDone\n`,
       stderr: `fatal: unable to access '${CAPABILITY}/': no\nremote: hello ${token}\nhttps://me:${token}@forge.test/a/b.git\n`,
     });
-    const text = record.log.lines.join('\n');
+    const text = record.log.lines.map((l) => l.text).join('\n');
     expect(text).not.toContain(token);
     expect(text).not.toContain('api/internal');
     expect(text).toContain('To https://forge.test/a/b.git');
@@ -38,11 +38,17 @@ describe('the log of a push', () => {
     const stderr = 'Writing objects:  50% (1/2)\rWriting objects: 100% (2/2), done.\nfatal: the end\n';
     record.git({ stderr });
     expect(record.log.lines).toEqual([
-      'Sent 2 KB so far',
-      'Writing objects: 100% (2/2), done.',
-      'fatal: the end',
+      { text: 'Sent 2 KB so far', git: false },
+      { text: 'Writing objects: 100% (2/2), done.', git: true },
+      { text: 'fatal: the end', git: true },
     ]);
     expect(withoutProgress(stderr).trim()).toBe('fatal: the end');
+  });
+
+  it('says why it failed without saying again that it did', () => {
+    const record = new PushRecord();
+    record.end(new Error('Push failed: forge.test stopped answering.'));
+    expect(record.log.reason).toBe('forge.test stopped answering.');
   });
 
   it('says how far an upload is and how fast, and never that an estimate is all', () => {

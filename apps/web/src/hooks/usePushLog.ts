@@ -36,6 +36,12 @@ export function shownPushLog(
   return log.endedAt !== null && now - Date.parse(log.endedAt) > SHOWN_MS[log.state] ? null : log;
 }
 
+/** Whether the output already tells this error, which can name the push as well. */
+export const saysWhy = (log: PushLog | null, error: string | undefined): boolean =>
+  log?.state === 'failed' &&
+  log.reason !== null &&
+  [log.reason, `Push failed: ${log.reason}`].some((text) => tServer(text) === error);
+
 /** A proxy gave up on the request of a long push: how the push itself ends, or `error` when none began. */
 async function endOf(projectId: string, before: string | null, error: unknown): Promise<void> {
   for (;;) {

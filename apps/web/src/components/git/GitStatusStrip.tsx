@@ -12,7 +12,7 @@ import {
   tagsDifferText,
   tagsLikeBranchesText,
 } from '../../gitPage';
-import { usePushLog } from '../../hooks/usePushLog';
+import { saysWhy, usePushLog } from '../../hooks/usePushLog';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { taskPath } from '../../projectPaths';
 import { projectSettingsPath } from '../../projectSettingsSections';
@@ -30,7 +30,7 @@ import {
   setAsideNoteText,
 } from './MatchOriginDialog';
 import { Select } from '../ui/Select';
-import { t, tServer, tx } from '../../i18n';
+import { t, tx } from '../../i18n';
 
 export { BlockingRuns, type BlockingRun, GitProblemBanner, type Problem, problemOf, setAsideNoteText };
 
@@ -143,7 +143,7 @@ export function GitStatusStrip({
       }
     });
   // The output says itself why a push failed.
-  const told = pushed.log?.state === 'failed' && tServer(pushed.log.reason ?? '') === problem?.text;
+  const told = saysWhy(pushed.log, problem?.text);
 
   return (
     <section className="panel git-strip" aria-label={t('Git status')}>

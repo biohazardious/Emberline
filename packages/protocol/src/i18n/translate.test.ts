@@ -54,6 +54,17 @@ describe('messageTranslator', () => {
     );
   });
 
+  it('reads what a message is about before a name that would take it in', () => {
+    const turkish = messageTranslator(tr, 'tr');
+    expect(turkish('Push failed: The Git server did not answer in time.')).toBe(
+      'Push başarısız oldu: Git sunucusu zamanında yanıt vermedi.',
+    );
+    expect(turkish('Push failed: forge.test:3000 stopped answering.')).toBe(
+      'Push başarısız oldu: forge.test:3000 yanıt vermeyi bıraktı.',
+    );
+    expect(turkish('My: server did not answer in time.')).toBe('My: server zamanında yanıt vermedi.');
+  });
+
   it('translates the words a value brings, each part of a list by itself', () => {
     const turkish = messageTranslator(tr, 'tr');
     expect(

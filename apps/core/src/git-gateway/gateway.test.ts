@@ -139,9 +139,10 @@ describe('the git gateway', () => {
     });
     expect(await gatewayPushBranch(remote(), repo, 'main', undefined, record)).toBe('pushed');
     expect(told.length).toBeGreaterThan(3);
-    expect(told[0]).toMatch(/^Sent 0\.\d+ MB of about 3\.0 MB \(\d+%\), /);
-    expect(told.at(-1)).toMatch(/^Sent 3\.0 MB of about 3\.0 MB \(99%\), /);
-    const text = record.log.lines.join('\n');
+    // git counts the room a file takes, which each file system rounds up its own way.
+    expect(told[0]).toMatch(/^Sent 0\.\d+ MB of about 3\.\d MB \(\d+%\), /);
+    expect(told.at(-1)).toMatch(/^Sent 3\.0 MB of about 3\.\d MB \(9\d%\), /);
+    const text = record.log.lines.map((l) => l.text).join('\n');
     expect(text).toContain(`To ${a.url}/alice/app.git`);
     expect(text).not.toContain('/api/internal/');
     expect(text.match(/^Sent/gm)).toHaveLength(1);
