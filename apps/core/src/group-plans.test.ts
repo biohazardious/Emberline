@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type {
   CreateTaskResponse,
@@ -246,6 +246,8 @@ describe('a feature planned across a group', () => {
     await stop(run, dates);
     await until('proposed');
     const ask = async (text: string) => {
+      // The agent starts again with a token of its own; the old one is refused.
+      rmSync(path.join(t.dir, `token-${run.id}`));
       const res = await api('POST', `/api/tickets/${ticket.id}/prompt`, { text });
       expect(res.statusCode).toBe(200);
       const to = (res.json() as { run: Run }).run;
