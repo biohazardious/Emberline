@@ -4,6 +4,14 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Skills for a single project**: under **Project settings → Agents → Skills** you can upload folders with a `SKILL.md`, as groups of projects already could. Every agent in the project is told what each one is for and reads it when a task needs it. A project in a group uses the group's skills too; where both have one with the same name, the project's counts.
+
+### Changed
+
+- Uploading a folder with more than 20 skills says so right away, and how to choose a single one.
+
 ## [0.27.4] - 2027-01-01
 
 ### Added

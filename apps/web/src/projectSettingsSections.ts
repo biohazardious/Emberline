@@ -7,7 +7,7 @@ import { TEST_ACCOUNTS_VIEW } from './testAccounts';
 export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'repository', label: t('Repository'), hint: t('Address, branch, pushing, pull requests') },
   { id: 'checks', label: t('Checks'), hint: t('What must pass before a merge') },
-  { id: 'agents', label: t('Agents'), hint: t('Summary, who works, local models') },
+  { id: 'agents', label: t('Agents'), hint: t('Summary, skills, who works, local models') },
   {
     id: 'preview',
     label: t('Preview and test accounts'),

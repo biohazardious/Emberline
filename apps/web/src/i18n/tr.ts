@@ -2044,7 +2044,7 @@ const tr: Catalog = {
   'You:': 'Siz:',
   'Address, branch, pushing, pull requests': 'Adres, dal, gönderme, çekme istekleri',
   'What must pass before a merge': 'Birleştirmeden önce geçmesi gerekenler',
-  'Summary, who works, local models': 'Özet, kim çalışır, yerel modeller',
+  'Summary, skills, who works, local models': 'Özet, beceriler, kim çalışır, yerel modeller',
   'Preview and test accounts': 'Önizleme ve test hesapları',
   'How the app starts, and its logins': 'Uygulamanın nasıl başladığı ve girişleri',
   'Tasks that start by themselves': 'Kendi kendine başlayan görevler',
@@ -3995,6 +3995,9 @@ const tr: Catalog = {
   'The text in the group is replaced by the one you chose.':
     'Gruptaki metnin yerini seçtiğiniz dosyanın metni alır.',
   'There is no {file} in this folder.': 'Bu klasörde {file} yok.',
+  'This folder holds {count} skills, but at most {max} fit here. Choose the folder of a single skill.':
+    'Bu klasörde {count} beceri var, buraya ise en fazla {max} tane sığar. Tek bir becerinin klasörünü seçin.',
+  'Also from the group <link>{group}</link>: {names}': 'Ayrıca <link>{group}</link> grubundan: {names}',
   'A skill can have at most {max} MB.': 'Bir beceri en fazla {max} MB olabilir.',
   'Instructions for every agent': 'Her ajan için talimatlar',
   'Give {name} to the agents': '{name} ajanlara verilsin',
@@ -4006,14 +4009,14 @@ const tr: Catalog = {
   '{count} file': '{count} dosya',
   'Folders with a {file}. An agent knows only the name and the description, and reads the rest when its task needs it. Skills can hold scripts that agents may run, so add only those you trust.':
     'İçinde {file} olan klasörler. Ajan yalnızca adı ve açıklamayı bilir, gerisini görevi gerektirdiğinde okur. Becerilerde ajanların çalıştırabileceği betikler olabilir; yalnızca güvendiklerinizi ekleyin.',
-  'All files of the skill in the group are replaced by those you chose.':
-    'Gruptaki becerinin tüm dosyalarının yerini seçtikleriniz alır.',
+  'All files of the skill are replaced by those you chose.':
+    'Becerinin tüm dosyalarının yerini seçtikleriniz alır.',
   'Keep the name and the description at the top: they tell an agent when to use the skill.':
     'Baştaki ad ve açıklama kalsın: ajan beceriyi ne zaman kullanacağını onlardan anlar.',
   'There is already a file named {name}.': '{name} adında bir dosya zaten var.',
   View: 'Görünüm',
   Text: 'Metin',
-  'skills of the group missing': 'grubun becerileri eksik',
+  'skills missing': 'beceriler eksik',
 
   // A feature planned across a group (components/groups/GroupPlans.tsx)
   'Plan a feature': 'Bir özellik planla',

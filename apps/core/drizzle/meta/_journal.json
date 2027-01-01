@@ -477,6 +477,13 @@
       "when": 1798732472125,
       "tag": "0067_deploy_missing",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1798837620267,
+      "tag": "0068_project_skills",
+      "breakpoints": true
     }
   ]
 }
