@@ -1,6 +1,7 @@
 /** Factory settings, provider keys and auth detection, persona to agent/model/MCP routing. */
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { fileMemo } from '../file-memo.js';
 import { readPrFeedbackSettings } from '../forge/pr-settings.js';
 import { homeOf } from '../sign-ins.js';
@@ -174,6 +175,14 @@ function legacyChain(
   }
   return chain;
 }
+
+/** The persona's chain as it is stored, also with the steps of agents that are turned off now. */
+const storedChain = (
+  persona: Persona,
+  raw: StoredFactorySettings,
+  keys: StoredProviderKeys,
+  defaultAgent: AgentId,
+): StoredRoute[] => raw.personaRoutes?.[persona.id] ?? legacyChain(persona, raw, keys, defaultAgent);
 
 /**
  * Antigravity is signed in when one of agy's sign-in files is there and not empty: exactly what
@@ -456,8 +465,7 @@ export function getFactorySettings(db: Db): FactorySettings {
       model: pickModelForProvider(defaultAgent, defaultModelOf(p), p.id),
       credential: defaultCredential(defaultAgent, keys),
     };
-    const stored = raw.personaRoutes?.[p.id] ?? legacyChain(p, raw, keys, defaultAgent);
-    personaRoutes[p.id] = normalizeChain(stored, p.id, enabledSet, fallback);
+    personaRoutes[p.id] = normalizeChain(storedChain(p, raw, keys, defaultAgent), p.id, enabledSet, fallback);
   }
 
   const storedMcpList = Array.isArray(raw.mcpServers) ? raw.mcpServers : [];
@@ -637,24 +645,35 @@ export function updateFactorySettings(db: Db, input: UpdateFactorySettingsBody):
         ? current.defaultAgent
         : (enabledProviders[0] ?? 'claude');
 
-  const nextRoutes = { ...current.personaRoutes };
+  // From what is stored, not from what is in use: an agent that is turned off for a while keeps its roles.
+  const raw = getSetting<StoredFactorySettings>(db, FACTORY_SETTINGS_KEY) ?? {};
+  const storedKeys = readProviderKeys(db);
+  const nextRoutes: Partial<Record<AgentPersona, StoredRoute[]>> = {};
+  for (const p of current.personas)
+    nextRoutes[p.id] = storedChain(p, raw, storedKeys, current.defaultAgent).filter(
+      (step) => AgentId.safeParse(step.agent).success,
+    );
   // Picking another default agent moves the personas that followed the old one, not those set to a third.
   if (body.defaultAgent === nextDefaultAgent && nextDefaultAgent !== current.defaultAgent) {
-    const keys = readProviderKeys(db);
     for (const p of current.personas) {
       const chain = nextRoutes[p.id] ?? [];
-      if (chain[0]?.agent !== current.defaultAgent) continue;
+      const first = chain.findIndex((route) => current.enabledProviders.some((id) => id === route.agent));
+      // With none of its agents turned on, it follows the default agent anyway.
+      if (first < 0 || chain[first]!.agent !== current.defaultAgent) continue;
       nextRoutes[p.id] = [
+        ...chain.slice(0, first).filter((route) => route.agent !== nextDefaultAgent),
         {
           agent: nextDefaultAgent,
           model: pickModelForProvider(nextDefaultAgent, defaultModelOf(p), p.id),
-          credential: defaultCredential(nextDefaultAgent, keys),
+          credential: defaultCredential(nextDefaultAgent, storedKeys),
         },
-        ...chain.slice(1).filter((route) => route.agent !== nextDefaultAgent),
+        ...chain.slice(first + 1).filter((route) => route.agent !== nextDefaultAgent),
       ];
     }
   }
-  Object.assign(nextRoutes, body.personaRoutes);
+  for (const [id, chain] of Object.entries(body.personaRoutes ?? {}))
+    // The page sends all of them; one that is as it was keeps what it does not show.
+    if (!isDeepStrictEqual(chain, current.personaRoutes[id])) nextRoutes[id] = chain;
 
   const nextValue = {
     theme: body.theme ?? current.theme,

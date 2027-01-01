@@ -269,7 +269,7 @@ export async function buildServer(
     tell: (news) => notifications.notifyCosts(news),
     log: (message, err) => app.log.warn({ err }, message),
   });
-  const away = new AwayService(deps.db, () => deps.runs.list());
+  const away = new AwayService(deps.db, () => deps.runs.plain());
   deps.runs.on('removed', () => away.runRemoved());
   presence.onActive = () => {
     try {

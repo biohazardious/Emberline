@@ -142,6 +142,29 @@ describe('a task with a start time', () => {
     await expect.poll(() => t.runs.list().length, { timeout: 5_000 }).toBe(1);
   });
 
+  it('is on the lasting start list with the others before the first one starts', async () => {
+    const tasks: { projectId: string; id: string }[] = [];
+    for (const name of ['One', 'Two']) {
+      const project = await createProject(name);
+      for (const prompt of ['Tonight', 'Tonight too']) {
+        const made = await api('POST', `/api/projects/${project.id}/tasks`, { prompt, startAt: at(60_000) });
+        tasks.push({ projectId: project.id, id: made.json().ticket.id });
+      }
+    }
+    const waiting = () => tasks.filter((x) => t.tickets.waitingToStart(x.projectId).includes(x.id));
+    let first: unknown;
+    const spy = vi.spyOn(t.tickets, 'start').mockImplementation(() => {
+      first ??= [waiting().length, tasks.map((x) => t.tickets.get(x.id).startAt)];
+      return Promise.reject(new Error('Emberline stops here'));
+    });
+    try {
+      await t.tickets.startDue(new Date(Date.now() + 61_000));
+      expect(first).toEqual([4, [null, null, null, null]]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('is changed and taken back, and loses its time once it starts or leaves the list', async () => {
     const project = await createProject();
     const ticket = await createTicket(project.id, { title: 'Later', startAt: at(60_000) });

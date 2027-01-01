@@ -117,6 +117,26 @@ describe('persona routes', () => {
     expect(saved.quotaPolicy).toEqual({ newRuns: 'wait', inFlight: 'fallback', failed: 'wait' });
   });
 
+  it('keeps the roles of an agent that is turned off for a while, whatever else is saved', () => {
+    const codex = { agent: 'codex', model: 'auto', credential: 'login' } as const;
+    const claude = { agent: 'claude', model: 'opus', credential: 'login' } as const;
+    const on = (enabledProviders: ('claude' | 'codex')[]) =>
+      updateFactorySettings(t.db, { enabledProviders });
+    on(['claude', 'codex']);
+    const before = updateFactorySettings(t.db, {
+      personaRoutes: { coder: [codex, claude], ui_ux: [codex], architect: [claude] },
+    }).personaRoutes;
+    const off = on(['claude']).personaRoutes;
+    expect(off.coder).toEqual([claude]);
+    updateFactorySettings(t.db, { theme: 'light' });
+    // The settings page sends every role, as it shows them.
+    updateFactorySettings(t.db, { personaRoutes: { ...off, architect: [{ ...claude, model: 'sonnet' }] } });
+    const after = on(['claude', 'codex']).personaRoutes;
+    expect(after.coder).toEqual(before.coder);
+    expect(after.ui_ux).toEqual(before.ui_ux);
+    expect(after.architect).toEqual([{ ...claude, model: 'sonnet' }]);
+  });
+
   it('keeps an Antigravity credits route and a Claude api_key route without a stored key', () => {
     updateFactorySettings(t.db, {
       enabledProviders: ['claude', 'antigravity'],

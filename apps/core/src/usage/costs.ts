@@ -87,6 +87,20 @@ export function monthEnd(month: string, timeZone: string): Date {
   return new Date(wallClockToInstant(wall, timeZone) ?? wallClockToInstant(wall + 3_600_000, timeZone)!);
 }
 
+/** `monthOf` for many moments of a few months: asking the calendar each time is what takes long. */
+export function monthFinder(timeZone: string): (ms: number) => string {
+  const known: { month: string; from: number; to: number }[] = [];
+  return (ms) => {
+    const found = known.find(({ from, to }) => ms >= from && ms < to);
+    if (found) return found.month;
+    const month = monthOf(ms, timeZone);
+    const same = known.find((each) => each.month === month);
+    if (same) same.from = ms;
+    else known.push({ month, from: ms, to: monthEnd(month, timeZone).getTime() });
+    return month;
+  };
+}
+
 /** What is known of a paid run at work. */
 interface Watched {
   steps: number;
@@ -414,8 +428,9 @@ export class CostService {
       const turns = (await this.logs.turns(run, now))?.filter((turn) => turn.ts >= from);
       if (this.stopped) return;
       const months = new Map<string, { usd: number; unpriced: boolean }>();
+      const monthAt = monthFinder(this.options.timeZone);
       const add = (at: number, usd: number | null) => {
-        const month = monthOf(at, this.options.timeZone);
+        const month = monthAt(at);
         const sum = months.get(month) ?? { usd: 0, unpriced: false };
         months.set(month, { usd: sum.usd + (usd ?? 0), unpriced: sum.unpriced || usd === null });
       };

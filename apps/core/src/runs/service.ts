@@ -589,6 +589,8 @@ export const MANUAL_GC_ARCHIVE_BUDGET_MS = 60_000;
 
 /** 409 `session_closing`: a one-shot CLI is in its turn or exiting after it; a prompt respawns it once gone. */
 const SESSION_CLOSING = 'The agent is finishing its turn; try again in a moment.';
+/** 409 `worktree_missing`. */
+const WORKTREE_GONE = "this run's worktree was removed; start a new run";
 /** 409 `already_continuing`: another request, such as one from a second device, came first. */
 const ALREADY_CONTINUING = 'The agent is being continued already.';
 /** 409 `agent_removed`: the run's agent is gone from Emberline; only a handoff carries its work on. */
@@ -1248,12 +1250,17 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   /** The runs that go on and the newest others, newest first and without their telemetry. */
   recent(max: number): Run[] {
     const newest = this.db.select({ id: runs.id }).from(runs).orderBy(desc(runs.createdAt)).limit(max);
-    const rows = this.db
-      .select()
-      .from(runs)
-      .where(or(isNull(runs.endedAt), inArray(runs.id, newest)))
-      .orderBy(desc(runs.createdAt))
-      .all();
+    return this.plain(or(isNull(runs.endedAt), inArray(runs.id, newest)));
+  }
+
+  /** The runs whose title has these words, newest first and without their telemetry. */
+  titled(words: string): Run[] {
+    return this.plain(sql`instr(${runs.title}, ${words}) > 0`);
+  }
+
+  /** Without their telemetry, which takes longer to count than all the rest. */
+  plain(which?: SQL): Run[] {
+    const rows = this.db.select().from(runs).where(which).orderBy(desc(runs.createdAt)).all();
     return this.withAttention(rows.map((row) => toRun(row)));
   }
 
@@ -2295,8 +2302,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const blocked = handoffBlocker(row, continuesHeld());
     if (blocked) throw conflict(blocked);
     this.refuseWhileCleared(row);
-    if (row.worktreePath && !existsSync(row.worktreePath))
-      throw conflict("this run's worktree was removed; start a new run", 'worktree_missing');
+    if (row.worktreePath && !existsSync(row.worktreePath)) throw conflict(WORKTREE_GONE, 'worktree_missing');
     // Gemini CLI is gone: a successor cannot run there (it would wait in the queue for ever), and a
     // step on it in the predecessor's chain is not carried over.
     refuseRemovedAgent(route);
@@ -3636,6 +3642,10 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       await this.points.settled(id);
       const row = this.row(id);
       refuseRemovedAgent(row);
+      // Its session can still be open while its folder is removed, or after that.
+      this.refuseWhileCleared(row);
+      if (row.worktreePath && !existsSync(row.worktreePath))
+        throw conflict(WORKTREE_GONE, 'worktree_missing');
       // Emberline's own prompts go in: the run is then paused with them, and goes on with them.
       if (!opts.automatic) refuseAtCostLimit(this.db, { ...row, model: runModel(row) }, row.projectId);
       if (!row.ptydSessionId || row.endedAt) throw conflict('the agent session has ended; start a new run');
@@ -4004,6 +4014,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     }
   }
 
+  /** Whether an agent in this folder is being continued, or got a prompt it has not begun with yet. */
+  private async someoneGoesOnIn(worktreePath: string): Promise<boolean> {
+    const open = () => this.db.select().from(runs).where(eq(runs.worktreePath, worktreePath)).all();
+    // A prompt being typed now is recorded first; the next one is refused (see `pruning`).
+    for (const { id, endedAt } of open()) if (!endedAt) await this.sessionLock.run(id, async () => undefined);
+    return open().some(
+      (run) =>
+        this.resuming.has(run.id) ||
+        (!run.endedAt && this.promptSentSince(run.id, latestDoneEventId(this.db, run.id)) !== undefined),
+    );
+  }
+
   private async pruneWorktreeNow(id: string, force: boolean): Promise<PruneWorktreeResponse> {
     let row = this.row(id);
     // A prune that goes on in the background records its outcome after this event (`since`).
@@ -4026,12 +4048,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     // Only a sharer that is still active blocks a manual prune; two ended runs must not lock each other out.
     const shared = worktreeSharedWith(this.db, row, { stillRunning: true });
     if (shared) throw conflict(`run ${shared.id.slice(0, 8)} still works in this worktree`);
-    const goesOn = this.db
-      .select({ id: runs.id })
-      .from(runs)
-      .where(eq(runs.worktreePath, row.worktreePath))
-      .all()
-      .some((run) => this.resuming.has(run.id));
+    const goesOn = await this.someoneGoesOnIn(row.worktreePath);
     if (goesOn || this.beingHandedOver(row.worktreePath))
       throw conflict('another agent is about to go on in this worktree');
     const project = this.db.select().from(projects).where(eq(projects.id, row.projectId)).get();

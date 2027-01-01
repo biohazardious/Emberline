@@ -27,6 +27,7 @@ import { getSetting, openDb, type OpenedDb, setSetting } from './db/index.js';
 import {
   assistantRequests,
   deployments,
+  deployServers,
   projects,
   runEvents,
   runs,
@@ -329,6 +330,39 @@ describe('restoring', () => {
     expect(live.db.select().from(sessions).all()).toMatchObject([{ id: 'today' }]);
     expect(service.get().schedule.every).toBe('day');
     expect(getSetting(live.db, AWAY_KEY)).toEqual({ activeAt: 2, away: null });
+  });
+
+  it('keeps the server of the second place, as it is now', async () => {
+    const server = { id: 'nas', name: 'NAS', host: 'nas', port: 22, user: 'me', publicKey: 'p' };
+    const add = (row: object) =>
+      live.db
+        .insert(deployServers)
+        .values({ ...server, privateKey: 'old key', createdAt: new Date(), ...row } as never)
+        .run();
+    add({ id: 'other', name: 'Other' });
+    await service.create();
+    add({});
+    const second = { place: { kind: 'server', serverId: 'nas', folder: '/b' }, copied: [], lastAt: null };
+    setSetting(live.db, 'backups.second', { ...second, lastError: null });
+    await service.restore(service.get().backups.at(-1)!.name);
+    reopen();
+    const servers = live.db.select().from(deployServers).all();
+    expect(servers.map((s) => s.id).sort()).toEqual(['nas', 'other']);
+
+    // One that the backup has too comes with the key it has today.
+    await service.create();
+    const [newest] = service.get().backups;
+    live.db
+      .update(deployServers)
+      .set({ privateKey: 'new key', hostKey: 'h' })
+      .where(eq(deployServers.id, 'nas'))
+      .run();
+    await service.restore(newest!.name);
+    reopen();
+    expect(live.db.select().from(deployServers).where(eq(deployServers.id, 'nas')).get()).toMatchObject({
+      privateKey: 'new key',
+      hostKey: 'h',
+    });
   });
 
   it('starts nothing that was under way when the backup was made', async () => {

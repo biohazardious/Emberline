@@ -40,11 +40,14 @@ interface Stored {
 
 const stored = (db: Db): Stored | null => getSetting<Stored | false>(db, SECOND_PLACE_KEY) || null;
 
-/** Whether the backups go to this server. */
-export function keepsBackups(db: Db, serverId: string): boolean {
+/** The server the backups go to; null when they go to a folder or nowhere. */
+export function secondPlaceServer(db: Db): string | null {
   const place = stored(db)?.place;
-  return place?.kind === 'server' && place.serverId === serverId;
+  return place?.kind === 'server' ? place.serverId : null;
 }
+
+/** Whether the backups go to this server. */
+export const keepsBackups = (db: Db, serverId: string): boolean => secondPlaceServer(db) === serverId;
 
 export const secondPlaceFails = (db: Db): boolean => Boolean(stored(db)?.lastError);
 

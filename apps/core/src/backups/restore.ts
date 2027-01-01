@@ -18,6 +18,7 @@ import {
   analyses,
   assistantRequests,
   deployments,
+  deployServers,
   projects,
   runs,
   scheduledJobs,
@@ -34,7 +35,7 @@ import { assertSecretsReadable, encryptStoredSecrets } from '../secrets/startup.
 import { ACTIVE_CHAINS_KEY, AUTO_START_KEY, SIGN_IN_PAUSES_KEY } from '../tickets/service.js';
 import { START_LISTS_KEY } from '../tickets/start-list.js';
 import { ASSISTANT_FILES_DIR } from '../assistant/files.js';
-import { SECOND_PLACE_KEY } from './second-place.js';
+import { SECOND_PLACE_KEY, secondPlaceServer } from './second-place.js';
 import { chatFilesOf, DATABASE_FILE, LAST_RESTORE_KEY, linkFolder } from './files.js';
 
 export const PENDING_FILE = `${DATABASE_FILE}.restore`;
@@ -155,7 +156,17 @@ function keepFromLive(db: Db, live: Db): void {
   const remove = db.$client.prepare('delete from settings where key = ?');
   const insert = db.$client.prepare('insert into settings (key, value) values (?, ?)');
   const signedIn = live.select().from(sessions).all();
+  const placeServer = secondPlaceServer(live);
+  const server = placeServer
+    ? live.select().from(deployServers).where(eq(deployServers.id, placeServer)).get()
+    : undefined;
   db.$client.transaction(() => {
+    // The second place is kept, so the server it names is too, with the key it has now.
+    if (server)
+      db.insert(deployServers)
+        .values(server)
+        .onConflictDoUpdate({ target: deployServers.id, set: server })
+        .run();
     for (const key of KEPT_SETTINGS) {
       remove.run(key);
       const row = read.get(key) as { value: string } | undefined;

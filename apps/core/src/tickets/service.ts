@@ -1712,18 +1712,22 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   /** Tasks whose time has come. What keeps one from starting now does not cost it its start. */
   async startDue(now = new Date()): Promise<void> {
     const due = this.db.select().from(tickets).where(lte(tickets.startAt, now)).all();
-    const ids = new Map<string, string[]>();
+    const projectIds = new Set<string>();
     for (const row of due) {
       // It starts once the project is back.
       if (this.project(row.projectId).archivedAt) continue;
+      // All are on the lasting list before the first one starts, and each is there before its time goes:
+      // neither a restart nor a task deleted meanwhile costs one its start.
+      if (row.status === 'backlog') this.update(row.id, { status: 'ready' });
+      if (row.status === 'backlog' || row.status === 'ready') this.startList.add(row.projectId, [row.id]);
       this.publish(
         this.db.update(tickets).set({ startAt: null }).where(eq(tickets.id, row.id)).returning().get(),
       );
-      ids.set(row.projectId, [...(ids.get(row.projectId) ?? []), row.id]);
+      projectIds.add(row.projectId);
     }
-    for (const [projectId, mine] of ids)
+    for (const projectId of projectIds)
       // The list keeps it and tries again, and the board says why it did not start.
-      await this.startTogether(projectId, mine).catch(() => undefined);
+      await this.startList.goOn(projectId).catch(() => undefined);
   }
 
   /** The tasks of {@link startTogether} that wait for their turn. */
@@ -1981,15 +1985,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   ): Promise<Run> {
     this.project(projectId);
     const existing = this.runs
-      .list()
-      .find(
-        (r) =>
-          r.projectId === projectId &&
-          !r.endedAt &&
-          r.state !== 'done' &&
-          r.state !== 'failed' &&
-          Boolean(r.title?.includes('[Brainstorm]')),
-      );
+      .titled('[Brainstorm]')
+      .find((r) => r.projectId === projectId && !r.endedAt && r.state !== 'done' && r.state !== 'failed');
     if (existing) {
       return existing;
     }
@@ -2316,9 +2313,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /** Those that finished before Emberline closed them by itself, or whose pass a restart cut off. */
   private async closePlanningRuns(): Promise<void> {
-    for (const run of this.runs.list())
-      if (run.title?.includes('[Brainstorm]') && !this.passGoingOn(run.id))
-        await this.closePlanningRun(run.id);
+    for (const run of this.runs.titled('[Brainstorm]'))
+      if (!this.passGoingOn(run.id)) await this.closePlanningRun(run.id);
   }
 
   /**

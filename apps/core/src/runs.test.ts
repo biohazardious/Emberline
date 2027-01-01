@@ -2463,6 +2463,39 @@ describe('build output archive', () => {
     expect(during).toBe(409);
   });
 
+  it('an open agent gets no message while its folder is removed or once it is gone', async () => {
+    const project = await createProject('Prune open', true);
+    const openRun = async () => {
+      const run: Run = (await api('POST', '/api/runs', { projectId: project.id })).json();
+      const token = await tokenFor(run.id);
+      for (const event of ['SessionStart', 'UserPromptSubmit', 'Stop']) await hook(run.id, event, token);
+      expect(t.runs.getRun(run.id)).toMatchObject({ state: 'done', endedAt: null });
+      const say = async () => (await api('POST', `/api/runs/${run.id}/prompt`, { text: 'more' })).json();
+      const prune = () => api('POST', `/api/runs/${run.id}/worktree/prune`, { force: true });
+      return { run, say, prune };
+    };
+
+    // One that was asked for more a moment ago keeps its folder.
+    const asked = await openRun();
+    const [, refused] = await Promise.all([asked.say(), asked.prune()]);
+    expect(refused.statusCode).toBe(409);
+    expect(existsSync(asked.run.worktreePath)).toBe(true);
+
+    const { say, prune } = await openRun();
+    let during: unknown;
+    const spy = vi.spyOn(t.runs.outputs, 'archiveBeforePrune').mockImplementation(async () => {
+      during = await say();
+      return 'archived';
+    });
+    try {
+      expect((await prune()).json()).toMatchObject({ removed: true });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(during).toMatchObject({ error: 'run_removing' });
+    expect(await say()).toMatchObject({ error: 'worktree_missing' });
+  });
+
   it('a folder is not removed while its run is being continued', async () => {
     const { stale, kept } = await staleRunForAutoGc('Prune resumed');
     const resuming = (t.runs as unknown as { resuming: Set<string> }).resuming;

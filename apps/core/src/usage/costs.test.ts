@@ -11,7 +11,7 @@ import { createTestApp, type TestApp } from '../test-utils.js';
 import { startCheck } from '../tickets/start-check.js';
 import { noteAnswerCost } from './answer-costs.js';
 import { costHold, holdForCosts, waitsForCosts } from './cost-hold.js';
-import { type CostNews, CostService, monthEnd, monthOf } from './costs.js';
+import { type CostNews, CostService, monthEnd, monthFinder, monthOf } from './costs.js';
 import { StepWatch } from './step-watch.js';
 
 /** A step of 1M tokens read costs $4 with this model. */
@@ -43,6 +43,20 @@ describe('a calendar month', () => {
   it('begins and ends by the clock on the wall', () => {
     expect(monthOf(Date.parse('2026-12-31T21:30:00Z'), 'Europe/Istanbul')).toBe('2027-01');
     expect(monthOf(Date.parse('2026-12-31T21:30:00Z'), 'UTC')).toBe('2026-12');
+    const monthAt = monthFinder('Europe/Istanbul');
+    const moments = [
+      '2026-12-05T10:00:00Z',
+      '2026-12-31T20:59:59Z',
+      '2026-12-31T21:00:00Z',
+      '2026-12-01T00:00:00Z',
+    ];
+    expect(moments.map((at) => monthAt(Date.parse(at)))).toEqual([
+      '2026-12',
+      '2026-12',
+      '2027-01',
+      '2026-12',
+    ]);
+    expect(monthAt(Date.parse('2026-11-30T20:59:59Z'))).toBe('2026-11');
     expect(monthEnd('2026-12', 'Europe/Istanbul').toISOString()).toBe('2026-12-31T21:00:00.000Z');
     expect(monthEnd('2027-03', 'Europe/Berlin').toISOString()).toBe('2027-03-31T22:00:00.000Z');
   });
