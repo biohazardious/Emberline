@@ -4,6 +4,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.27.3] - 2027-01-01
+
 ### Changed
 
 - What was done can be taken back for 15 seconds instead of 8, and with **Ctrl+Z** or **⌘Z**.
@@ -20,7 +22,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - A long item of a checklist in PROJECT.md is taken into the plan only once.
 - A request for a plan or for ideas says so when an agent is already working on another one.
 - What you choose or type in a card of the assistant stays when the chat is closed, until the page is loaded again. Tokens and passwords do not.
-- An error is shown where you pressed: in a task, on the release page and at comments on the changes.
+- An error in a task, on the release page or with a comment on the changes is in sight also when the page is scrolled.
 - What **Stop here** does, and what an answer to an agent's question needs, is written under the button instead of only in a tooltip.
 - Choices of which one is taken are a single stop of the Tab key, and the arrow keys go through them.
 - A page that takes a moment to open says that it is loading.
@@ -1718,7 +1720,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.27.2...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.27.3...HEAD
+[0.27.3]: https://github.com/biohazardious/emberline/compare/v0.27.2...v0.27.3
 [0.27.2]: https://github.com/biohazardious/emberline/compare/v0.27.1...v0.27.2
 [0.27.1]: https://github.com/biohazardious/emberline/compare/v0.27.0...v0.27.1
 [0.27.0]: https://github.com/biohazardious/emberline/compare/v0.26.0...v0.27.0
