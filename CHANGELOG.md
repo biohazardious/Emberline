@@ -4,6 +4,32 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.27.4] - 2027-01-01
+
+### Added
+
+- **Push from the Git page**: a button beside **Pull** sends the working branch to origin and counts the commits that wait. It needs no release and never forces.
+- **See what a push does**: a small output shows each step, how far the upload is and how it ended, on the Git page and in **Project settings → Repository**, also after the page is loaded again. The percentage and speed need a Git account or an SSH key set in Emberline; otherwise it shows the size and the seconds so far.
+
+### Changed
+
+- A Git server that cannot be reached ends a push after about 15 seconds, and one that stops in the middle ends it after a few minutes. A push that moves on may take up to an hour.
+- A push or **Refresh** that waits for another Git operation of the project says so, and gives up after a while instead of waiting without end.
+
+### Fixed
+
+- **Mark done** in the plan asks first when the task has work that is not in the project yet, and is refused while an agent works on it.
+- The permission you choose in a task also counts when you start it by choosing another column.
+- A task that you remove from the plan does not come back, and the question says that it stays on the board.
+- An agent that was asked for a plan or for ideas and wrote none is told to you. A plan that it wrote in its own folder is taken in.
+- Messages and errors of the plan stay in sight when the page is scrolled.
+- Tabs are a single stop of the Tab key, and the arrow keys, Home and End go through them.
+- What a persona does, and what **Restart** does, is written on the page instead of only in a tooltip.
+- The usage and budget of a project say so when they could not be loaded, with a button to try again.
+- The steps of a release are read out in your language, and the texts of a page that could not be shown are plainer.
+- The Git page no longer speaks of a push when a pull waits for the runner.
+- Some errors that name a server are translated into Turkish as a whole.
+
 ## [0.27.3] - 2027-01-01
 
 ### Changed
@@ -1720,7 +1746,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.27.3...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.27.4...HEAD
+[0.27.4]: https://github.com/biohazardious/emberline/compare/v0.27.3...v0.27.4
 [0.27.3]: https://github.com/biohazardious/emberline/compare/v0.27.2...v0.27.3
 [0.27.2]: https://github.com/biohazardious/emberline/compare/v0.27.1...v0.27.2
 [0.27.1]: https://github.com/biohazardious/emberline/compare/v0.27.0...v0.27.1
