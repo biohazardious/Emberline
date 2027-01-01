@@ -275,8 +275,25 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
 
   // Beside the buttons: those of a release that goes on are at the top, the one that starts it is at the end.
   const banner = problem && <GitProblemBanner projectId={projectId} problem={problem} />;
+  const step = job?.state === 'running' && job.steps.find((s) => s.status === 'running');
+  const jobTitle =
+    job && (job.mode === 'publish' ? t('Release {version}', { version: job.version ?? '' }) : t('Promote'));
   return (
     <div className="git-release">
+      {/* Always there: a screen reader reads only what comes into a region it knows. */}
+      <p className="sr-only" role="status">
+        {step
+          ? releaseStepText(step.name, status, job.version, job.working)
+          : job?.state === 'done' && `${jobTitle}: ${t('done')}`}
+      </p>
+      <p className="sr-only" role="status">
+        {separateMode === 'publish' &&
+          (drafting
+            ? t('Drafting…')
+            : newDraft
+              ? t('A new draft is ready.')
+              : draft?.status === 'ready' && t('The draft is in the release notes.'))}
+      </p>
       {jobOpen && banner}
       {jobPanel}
       {!jobOpen && (

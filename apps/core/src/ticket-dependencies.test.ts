@@ -2255,6 +2255,64 @@ describe('factory chain robustness', () => {
     });
   });
 
+  describe('a run that a schedule started', () => {
+    /** Its agent added a package to build, and was never asked to say that it is done. */
+    async function scheduled(edit = true) {
+      const sent = recordPrompts();
+      const project = await createProject();
+      const job = (
+        await api('POST', '/api/cron', {
+          projectId: project.id,
+          name: 'Nightly',
+          cronExpr: '0 3 * * *',
+          prompt: 'Update the packages',
+        })
+      ).json() as { id: string };
+      const passes = trackPipelines();
+      const { run } = (await api('POST', `/api/cron/${job.id}/trigger`, {})).json() as { run: Run };
+      const token = await waitFile(`token-${run.id}`);
+      const { worktreePath } = t.runs.getRun(run.id);
+      if (edit) {
+        writeFileSync(
+          path.join(worktreePath, 'package.json'),
+          JSON.stringify({ scripts: { build: 'true' } }),
+        );
+        wgit(worktreePath, 'add', '-A');
+        wgit(worktreePath, 'commit', '-q', '-m', 'build');
+      }
+      await hook(run.id, 'SessionStart', token, { session_id: `s-${run.id}` });
+      await hook(run.id, 'UserPromptSubmit', token);
+      await hook(run.id, 'Stop', token);
+      await expect.poll(() => passes.length, { timeout: 10_000 }).toBe(1);
+      await Promise.all(passes);
+      return { sent, project, run };
+    }
+
+    it('is built and tested, and its merge stays with the person', async () => {
+      build.result = { ok: true, output: '' };
+      const { sent, project, run } = await scheduled();
+      expect(build.calls).toBe(1);
+      expect(sent).toEqual([]);
+      expect(await noteOf(run, 'build_gate_checked')).toEqual([{ ran: true }]);
+      expect(await eventTypes(run)).not.toContain('merged_to_main');
+      await settle(project.id);
+    });
+
+    it('goes back to its agent when the build fails', async () => {
+      build.result = { ok: false, output: 'boom' };
+      const { sent, project } = await scheduled();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain('boom');
+      await settle(project.id);
+    });
+
+    it('is not built when it changed nothing', async () => {
+      const { project } = await scheduled(false);
+      expect(build.calls).toBe(0);
+      await settle(project.id);
+    });
+  });
+
   it('the critic reviews the fix turn; once it passes, the ticket is merged', async () => {
     await api('PATCH', '/api/factory/settings', { crossProviderCritic: true });
     critic.result = { verdict: 'NEEDS_FIX', followUpPrompt: 'Fix the findings of the review.' };

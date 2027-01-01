@@ -32,7 +32,7 @@ export const EVENT_LABEL: Record<string, string> = {
   slop_guard_blocked: t('held: slop check'),
   critic_blocked: t('held: code audit'),
   critic_reviewed: t('code audit run'),
-  started_by_hand: t('you merge this task'),
+  started_by_hand: t('you merge this work'),
   build_gate_checked: t('build checks done'),
   checks_rerun: t('checks run again'),
   checks_retry: t('checks tried again soon'),

@@ -2675,6 +2675,8 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (!isFactoryRun) {
       if (ticketRow && ticketRow.status !== 'done' && !browserCheck)
         await this.checkByHandRun(run, projectRow.path, ticketRow, fSettings, stale);
+      else if (!run.ticketId && this.runs.unattendedOrigin(run.id) === 'cron')
+        await this.checkByHandRun(run, projectRow.path, undefined, fSettings, stale);
       return;
     }
 
@@ -2901,22 +2903,27 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   }
 
   /**
-   * Builds and tests the finished work of a task a person started outside the factory, when the
-   * project's settings ask for it. The agent gets a failure to fix, like in a factory step; the merge
-   * and Done stay with the person. A stop in the middle of a conversation (an agent that can say it is
-   * done, and did not) and a turn without changes are not checked.
+   * Builds and tests the finished work of a task a person started outside the factory, or of a schedule
+   * (no `ticket`), when the project's settings ask for it. The agent gets a failure to fix, like in a
+   * factory step; the merge and Done stay with the person. A stop in the middle of a task's
+   * conversation (an agent that can say it is done, and did not) and a turn without changes are not
+   * checked.
    */
   private async checkByHandRun(
     run: Run,
     projectPath: string,
-    ticket: typeof tickets.$inferSelect,
+    ticket: typeof tickets.$inferSelect | undefined,
     settings: FactorySettings,
     stale: () => boolean,
   ): Promise<void> {
     const recheck = this.recheckAsked(run.id);
     if (!run.worktreePath || run.worktreePath === projectPath) return;
     if (!settings.selfHealingBuildGate && !recheck) return;
-    if (!recheck && !this.saidFinished(run, settings)) return;
+    // Nobody asked an agent without a task to say that it is done: only its blockers count.
+    const finished = ticket
+      ? this.saidFinished(run, settings)
+      : !this.runs.latestCompletion(run.id)?.blockers.length;
+    if (!recheck && !finished) return;
     if (!(await runProducedChanges(run.worktreePath, projectPath)) || stale()) return;
     if (!this.runs.hasEvent(run.id, STARTED_BY_HAND_EVENT)) this.runs.note(run.id, STARTED_BY_HAND_EVENT, {});
     const gate = await buildGate({

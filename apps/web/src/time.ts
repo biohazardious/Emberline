@@ -78,3 +78,7 @@ export function formatCountdown(target: string, now: number): string {
   if (m > 0) return t('{m}m {s}s', { m, s: s.toString().padStart(2, '0') });
   return t('{n}s', { n: s });
 }
+
+/** A date of core's calendar, read as noon so that no time zone moves it. */
+export const dayText = (date: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString(dateLocale, options);

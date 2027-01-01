@@ -13,7 +13,7 @@ import { Link } from 'wouter';
 import { useApi } from '../../hooks/useApi';
 import { dateLocale, t } from '../../i18n';
 import { costText, dollars } from '../../money';
-import { shortResetText } from '../../time';
+import { dayText, shortResetText } from '../../time';
 import { ProviderMark } from '../ProviderMark';
 import { formatClaudePlanLabel, formatTokensCompact, QuotaMeterBar } from '../quota/QuotaUsageDetails';
 import { settingsPath } from '../settings/sections';
@@ -74,10 +74,6 @@ const onDay = (tokens: ProviderTokenTelemetry, date: string) =>
   tokens.days?.find((d) => d.date === date)?.totalTokens ?? 0;
 const speedText = (n: number) =>
   t('{n} tokens/s', { n: n.toLocaleString(dateLocale, { maximumFractionDigits: n < 10 ? 1 : 0 }) });
-/** A date of core's calendar, read as noon so that no time zone moves it. */
-const dayText = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Date(`${date}T12:00:00`).toLocaleDateString(dateLocale, options);
-
 function Figure({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="home-usage-figure">

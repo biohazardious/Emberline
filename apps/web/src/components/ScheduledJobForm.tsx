@@ -236,7 +236,7 @@ export function ScheduledJobForm({
             </label>
           </>
         )}
-        <label title={personaMeta(persona).hint}>
+        <label>
           {t('Persona')}
           <Select
             className="input"
@@ -249,6 +249,7 @@ export function ScheduledJobForm({
               </option>
             ))}
           </Select>
+          {personaMeta(persona).hint && <span className="muted small">{personaMeta(persona).hint}</span>}
         </label>
         <AgentModelFields
           value={{ agent, model }}

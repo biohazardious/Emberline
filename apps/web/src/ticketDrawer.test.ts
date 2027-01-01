@@ -403,6 +403,17 @@ describe('what was typed in a task', () => {
     await waitFor(() => expect(onMove.mock.calls).toEqual([['in_progress', 'default']]));
   });
 
+  it('saves the permission as soon as it is chosen, for a start from the board', async () => {
+    await renderDom(drawer('ready'));
+    await click(getButton('Options'));
+    const ask = MODES.find((m) => m.value === 'default')!.label;
+    await click(
+      [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === ask)!,
+    );
+    await waitFor(() => expect(saved).toEqual([{ permissionMode: 'default' }]));
+    expect(getButton('Save').disabled).toBe(true);
+  });
+
   it('asks before a link loses attached files', async () => {
     const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await renderDom(drawer('review', finished));

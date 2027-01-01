@@ -104,3 +104,7 @@
 .run-facts dd.mono {
   font-size: var(--text-xs);
 }
+
+.run-facts-hint {
+  display: block;
+}

@@ -127,9 +127,11 @@ function Copies() {
         ))}
       </ul>
       {failed && (
-        <p className="form-error" role="alert">
-          {failed}
-        </p>
+        <div className="said">
+          <p className="form-error" role="alert">
+            {failed}
+          </p>
+        </div>
       )}
       {working === null && last?.error && (
         <p className="form-error" role="alert">

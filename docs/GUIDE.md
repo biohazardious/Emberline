@@ -22,7 +22,7 @@ Each project's navigation has **Git**. A strip at the top shows the working bran
 
 ## Checks before a merge
 
-With **Build and test before a merge** on (the default), Emberline builds and tests a task's work in its own folder when its agent says it is done. A failure goes back to the agent once; if it fails again, the task waits for you.
+With **Build and test before a merge** on (the default), Emberline builds and tests a task's work in its own folder when its agent says it is done. A failure goes back to the agent once; if it fails again, the task waits for you. What a schedule changed is checked the same way.
 
 What happens after that depends on who started the task:
 

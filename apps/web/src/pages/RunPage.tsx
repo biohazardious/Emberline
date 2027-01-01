@@ -146,6 +146,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
   const [error, setError] = useState<string>();
   const [handoff, setHandoff] = useState(false);
   const [undoOpen, setUndoOpen] = useState(false);
+  const [aboutPersona, setAboutPersona] = useState(false);
   const [prepared, setPrepared] = useState<{ text: string }>();
   const merge = useRunMerge(run, (text) => {
     setPrepared({ text });
@@ -288,7 +289,18 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
             )}
             <span>{statusLine(run.status, now)}</span>
             {narrow && taskLink}
-            <span title={persona.hint}>{persona.label}</span>
+            {persona.hint && !facts ? (
+              <button
+                type="button"
+                className="link-btn"
+                aria-expanded={aboutPersona}
+                onClick={() => setAboutPersona((open) => !open)}
+              >
+                {persona.label}
+              </button>
+            ) : (
+              <span>{persona.label}</span>
+            )}
             <span>{runsOn(run)}</span>
             {!narrow && taskLink}
             {/* On a phone the project's own pages stand above. */}
@@ -312,6 +324,11 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
         {error && (
           <p className="form-error" role="alert">
             {error}
+          </p>
+        )}
+        {aboutPersona && !facts && (
+          <p className="muted small">
+            {persona.label}: {persona.hint}
           </p>
         )}
         {undoOpen && (

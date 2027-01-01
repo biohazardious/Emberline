@@ -268,3 +268,25 @@
     max-width: 130px;
   }
 }
+
+/* What happened to a press, in sight wherever in a long list the pressed button is. */
+.said {
+  position: sticky;
+  /* Under the page's own bar, which stays too. */
+  top: var(--bar-height);
+  bottom: 0;
+  z-index: 2;
+  padding: 8px 0;
+  background: var(--sheet);
+}
+
+.said:empty {
+  padding: 0;
+}
+
+@media (max-width: 820px) {
+  /* Over the room `.content` leaves at its top, where a project's page has its tabs above instead of a bar. */
+  .workbench:has(.phone-project) .said {
+    top: -14px;
+  }
+}

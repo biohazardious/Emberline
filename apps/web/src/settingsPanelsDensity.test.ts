@@ -353,6 +353,32 @@ describe('Settings panels interactive actions and disclosures', () => {
     expect(text).toContain('Tokens: 1.3K in 24 hours, 1.3K in 7 days');
   });
 
+  it('keeps its figures up to date after a refresh by hand', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let percent = 10;
+      installBaseRoutes({
+        'GET /api/factory/claude-usage': () => ({
+          ...claudeUsageFixture,
+          fiveHour: { ...claudeUsageFixture.fiveHour, utilizationPercent: percent },
+        }),
+        'GET /api/factory/claude-usage?refresh=1': () => ({
+          ...claudeUsageFixture,
+          fiveHour: { ...claudeUsageFixture.fiveHour, utilizationPercent: 20 },
+        }),
+      });
+      const view = await renderDom(createElement(QuotaPanel));
+      await waitFor(() => expect(view.container.textContent).toContain('5 hours 10%'));
+      percent = 30;
+      await click(getButton('Refresh usage', view.container));
+      await waitFor(() => expect(view.container.textContent).toContain('5 hours 20%'));
+      await vi.advanceTimersByTimeAsync(31_000);
+      await waitFor(() => expect(view.container.textContent).toContain('5 hours 30%'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says what Antigravity needs while it reports no limits', async () => {
     const view = await renderDom(createElement(QuotaPanel));
     await waitFor(() => expect(view.container.textContent).toContain('Unknown'));

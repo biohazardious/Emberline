@@ -5,6 +5,7 @@ import { SectionState } from './SectionState';
 import { HelpHint } from './ui/HelpHint';
 import '../pages/dashboard-ux.css';
 import { t } from '../i18n';
+import { dayText } from '../time';
 
 const formatDuration = (sec: number) =>
   sec >= 3600 ? `${(sec / 3600).toFixed(1)}h` : sec >= 60 ? `${Math.round(sec / 60)}m` : `${sec}s`;
@@ -82,22 +83,28 @@ export function BudgetPanel({ project }: { project: Project }) {
           )}
         </p>
       )}
-      <div className="usage-bars" role="list">
+      <p className="muted small usage-bars-about" id="usage-bars-about">
+        {t('Tokens used and runs started on each day. The bar shows the tokens.')}
+      </p>
+      <div className="usage-bars" role="list" aria-labelledby="usage-bars-about">
         {data.days.map((d) => {
           const tokens = d.inputTokens + d.outputTokens;
           const pct = Math.round((tokens / maxTokens) * 100);
           return (
             <div key={d.date} className="usage-day" role="listitem">
-              <div className="usage-bar-track">
+              <div className="usage-bar-track" aria-hidden>
                 <div
                   className="usage-bar"
                   ref={(el) => {
-                    if (el) el.style.height = `${pct}%`;
+                    if (el) el.style.setProperty('--share', `${pct}%`);
                   }}
                 />
               </div>
-              <span className="usage-day-label mono">{d.date.slice(5)}</span>
-              <span className="usage-day-runs muted mono">{d.runs}</span>
+              <span className="usage-day-label">{dayText(d.date, { day: 'numeric', month: 'short' })}</span>
+              <span className="usage-day-label">{t('{n} tokens', { n: formatTokensCompact(tokens) })}</span>
+              <span className="usage-day-label muted">
+                {d.runs === 1 ? t('1 run') : t('{n} runs', { n: d.runs })}
+              </span>
             </div>
           );
         })}

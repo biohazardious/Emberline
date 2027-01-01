@@ -104,7 +104,10 @@ export function RunFacts({
         <h2 id="run-facts-run">{t('Details')}</h2>
         <dl>
           <dt>{t('Persona')}</dt>
-          <dd title={persona.hint}>{persona.label}</dd>
+          <dd>
+            {persona.label}
+            {persona.hint && <span className="muted small run-facts-hint">{persona.hint}</span>}
+          </dd>
           <dt>{t('Agent')}</dt>
           <dd>{runsOn(run)}</dd>
           {worked > 0 && (

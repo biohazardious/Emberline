@@ -105,7 +105,7 @@ export function PlanPage({ projectId }: { projectId: string }) {
         </p>
       )}
       {(plan.notice || plan.error) && (
-        <div className="plan-said">
+        <div className="said">
           {plan.notice && (
             <p className="plan-notice" role="status">
               {plan.notice}

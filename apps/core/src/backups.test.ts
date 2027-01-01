@@ -664,6 +664,29 @@ describe('the second place', () => {
     mkdirSync(place);
   });
 
+  it('gets again what somebody deleted there', async () => {
+    const repo = path.join(dir, 'shop');
+    mkdirSync(repo);
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+    execFileSync(
+      'git',
+      ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'one'],
+      { cwd: repo },
+    );
+    addProject('shop', { path: repo });
+    await service.create();
+    await service.setSecondPlace({ place: { kind: 'folder', path: place } });
+    await copied();
+    const before = names();
+    expect(before).toHaveLength(2);
+    for (const name of before) rmSync(path.join(place, name));
+    await service.create();
+    await copied();
+    expect(names()).toEqual(expect.arrayContaining(before));
+    expect(names()).toHaveLength(3);
+    expect(service.get().second).toMatchObject({ copies: 2, codeCopies: 1, lastError: null });
+  });
+
   it('gets the next backup also when one round could not even begin', async () => {
     await service.setSecondPlace({ place: { kind: 'folder', path: place } });
     await copied();

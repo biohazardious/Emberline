@@ -115,8 +115,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.usage-day-label,
-.usage-day-runs {
+.usage-day-label {
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }

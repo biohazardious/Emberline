@@ -13,23 +13,6 @@
   font-size: var(--text-sm);
 }
 
-/* In sight wherever the pressed button is in a long plan. */
-.plan-said {
-  position: sticky;
-  /* Under the page's own bar, which stays too. */
-  top: var(--bar-height);
-  z-index: 2;
-  padding: 8px 0;
-  background: var(--sheet);
-}
-
-@media (max-width: 820px) {
-  .plan-said {
-    /* Over the room `.content` leaves at its top. */
-    top: -14px;
-  }
-}
-
 .plan-add-any,
 .plan-ideas-form,
 .plan-add {

@@ -27,7 +27,7 @@ interface Copied {
 }
 interface Stored {
   place: BackupPlace;
-  /** Newest first: what Emberline put there and has not deleted. */
+  /** Newest first: what Emberline put there and has not deleted, as far as the last round saw. */
   copied: Copied[];
   /** The folder is on another file system than the data: without its mount it is only an empty folder. */
   mounted?: boolean;
@@ -282,7 +282,9 @@ export class SecondPlace {
       const wanted = Object.entries(keep).flatMap(([kind, count]) =>
         backups.filter((b) => b.kind === kind).slice(0, count),
       );
-      if (now.moved && wanted.length > 0) await this.lookUp(now.moved, place, await open());
+      // Somebody may have deleted copies there, or put in another disk: what is gone is copied again.
+      const known = now.moved || now.copied.length > 0 || Object.keys(now.bundles ?? {}).length > 0;
+      if (known && (wanted.length > 0 || now.code)) await this.lookUp(now.moved, place, await open());
       const there = stored(this.db)?.copied ?? [];
       const missing = wanted.filter((b) => !there.some((c) => c.name === b.name));
       if (missing.length > 0) {
@@ -323,8 +325,8 @@ export class SecondPlace {
     }
   }
 
-  /** Forgets the copies that are not on the server as it is now. */
-  private async lookUp(moved: string, place: BackupPlace, way: Way): Promise<void> {
+  /** Forgets the copies that are not in the place as it is now. */
+  private async lookUp(moved: string | undefined, place: BackupPlace, way: Way): Promise<void> {
     const names = await way.names();
     this.change(place, ({ moved: latest, ...s }) => ({
       ...s,

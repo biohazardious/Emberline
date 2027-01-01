@@ -363,7 +363,11 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
         </button>
       </form>
 
-      {problem && <GitProblemBanner projectId={projectId} problem={problem} />}
+      {problem && (
+        <div className="said">
+          <GitProblemBanner projectId={projectId} problem={problem} />
+        </div>
+      )}
 
       <div className="git-branch-table-card">
         <table className="git-branch-table">

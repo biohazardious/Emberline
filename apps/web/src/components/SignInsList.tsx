@@ -70,9 +70,11 @@ export function SignInsList() {
         );
       })}
       {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
+        <div className="said">
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        </div>
       )}
     </div>
   );

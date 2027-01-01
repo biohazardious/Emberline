@@ -80,6 +80,14 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
     const typed = jobs.find((job) => isKept(jobForm(projects, job.id)));
     if (typed) setEditing((now) => now ?? typed);
   }, [jobs, projects]);
+
+  /** What an earlier press came to would stay in sight over the form's fields. */
+  const openForm = (what: ScheduledJob | 'new') => {
+    setNotice(null);
+    setError(null);
+    setEditing(what);
+  };
+
   const closeForm = () => {
     if (editing) keep(jobForm(projects, editing === 'new' ? undefined : editing.id), null);
     setEditing(null);
@@ -178,7 +186,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => (editing ? closeForm() : setEditing('new'))}
+            onClick={() => (editing ? closeForm() : openForm('new'))}
             disabled={projects.length === 0}
           >
             {editing ? t('Cancel') : t('Add schedule')}
@@ -196,11 +204,15 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
       )}
 
       {/* Always there: a screen reader reads only what comes into a region it knows. */}
-      <div role="status">{notice && <p className="muted mono scheduled-job-notice">{notice}</p>}</div>
+      <div role="status" className="said">
+        {notice && <p className="muted mono scheduled-job-notice">{notice}</p>}
+      </div>
       {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
+        <div className="said">
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        </div>
       )}
 
       {!loaded && visibleJobs.length === 0 ? (
@@ -275,10 +287,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                   className="btn btn-sm btn-ghost"
                   aria-label={t('Edit the job {name}', { name: job.name })}
                   disabled={busyId === job.id}
-                  onClick={() => {
-                    setNotice(null);
-                    setEditing(job);
-                  }}
+                  onClick={() => openForm(job)}
                 >
                   {t('Edit')}
                 </button>

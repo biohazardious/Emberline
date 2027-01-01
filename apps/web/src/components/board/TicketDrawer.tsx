@@ -87,6 +87,20 @@ export function TicketDrawer({
   const [files, setFiles] = useState<WizardMaterial[]>([]);
   const [problems, setProblems] = useState<AnswerProblem[]>([]);
   const [mode, setMode] = useState<PermissionMode>(ticket.permissionMode ?? 'auto');
+  const savingMode = useRef(Promise.resolve());
+  /** Saved at once: a start from the board must not give the agent more freedom than was chosen here. */
+  const chooseMode = (next: PermissionMode) => {
+    setMode(next);
+    setError(undefined);
+    savingMode.current = savingMode.current.then(async () => {
+      try {
+        onChanged(await api<Ticket>(`/api/tickets/${ticket.id}`, 'PATCH', { permissionMode: next }));
+      } catch (e) {
+        setMode(ticket.permissionMode ?? 'auto');
+        setError(errorMessage(e));
+      }
+    });
+  };
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -343,7 +357,7 @@ export function TicketDrawer({
             persona={persona}
             onPersona={(persona) => form.set({ persona })}
             permissionMode={mode}
-            onPermissionMode={setMode}
+            onPermissionMode={chooseMode}
             confirming={confirmStart}
             busy={busy === 'start'}
             disabled={Boolean(busy) || !title.trim()}

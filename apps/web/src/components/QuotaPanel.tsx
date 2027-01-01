@@ -74,13 +74,12 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   const { runs } = useRuns();
   const usagePoll = useApi<ClaudeUsageTelemetry>('/api/factory/claude-usage', 30_000);
   const settingsPoll = useApi<FactorySettings>('/api/factory/settings', TOLD_MS);
-  const [manualUsage, setManualUsage] = useState<ClaudeUsageTelemetry | null>(null);
   const [refreshingUsage, setRefreshingUsage] = useState(false);
   const now = useNow(1_000);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  const usage = manualUsage ?? usagePoll.data ?? null;
+  const usage = usagePoll.data ?? null;
 
   const providerTelemetry = useMemo((): ProviderTelemetryItem[] => {
     const enabled: AgentId[] = settingsPoll.data?.enabledProviders?.length
@@ -136,8 +135,7 @@ export function QuotaPanel({ compact = false }: { compact?: boolean }) {
   const handleRefreshUsage = async () => {
     setRefreshingUsage(true);
     try {
-      const fresh = await api<ClaudeUsageTelemetry>('/api/factory/claude-usage?refresh=1');
-      setManualUsage(fresh);
+      usagePoll.setData(await api<ClaudeUsageTelemetry>('/api/factory/claude-usage?refresh=1'));
       await settingsPoll.refresh();
     } catch (e) {
       setError(errorMessage(e));

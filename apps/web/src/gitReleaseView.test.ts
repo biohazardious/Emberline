@@ -293,6 +293,22 @@ describe('the release tab', () => {
     expect(container.querySelector<HTMLInputElement>('input[aria-label="Version"]')!.value).toBe('nine');
   });
 
+  it('tells a screen reader the step that runs', async () => {
+    const { container, rerender } = await show(status());
+    const told = () => [...container.querySelectorAll('[role="status"]')].map((e) => e.textContent).join('|');
+    const before = told();
+    const regions = container.querySelectorAll('[role="status"]').length;
+    await rerender(
+      createElement(GitReleaseTab, {
+        projectId: 'p1',
+        status: status({ releaseJob: job({ state: 'running' }, { promote: 'running' }) }),
+      }),
+    );
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(regions);
+    expect(before).not.toMatch(/main/);
+    expect(told()).toMatch(/main/);
+  });
+
   it('offers no draft and no new-draft line for a promote only', async () => {
     const { container, rerender } = await show(status());
     // Edited notes: the draft that finishes later waits behind "Use the new draft".

@@ -253,8 +253,10 @@ export function BuildsView({ projectId }: { projectId: string }) {
         <ViewErrorBanner label={t('Could not load the builds')} error={loadError} onRetry={refresh} />
       )}
       {error && (
-        <div className="banner banner-error" role="alert">
-          {error}
+        <div className="said">
+          <div className="banner banner-error" role="alert">
+            {error}
+          </div>
         </div>
       )}
 
