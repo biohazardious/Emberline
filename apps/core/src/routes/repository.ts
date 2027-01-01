@@ -1,4 +1,4 @@
-import type { RepositoryStatus } from '@emberline/protocol';
+import type { PushLog, RepositoryStatus } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { RepositoryService } from '../repository/service.js';
 
@@ -20,6 +20,9 @@ export function registerRepositoryRoutes(app: FastifyInstance, repository: Repos
   app.post<P>('/api/projects/:id/repository/push-main', async (r): Promise<RepositoryStatus> =>
     repository.pushMain(r.params.id),
   );
+  app.get<P>('/api/projects/:id/repository/push-log', async (r): Promise<{ log: PushLog | null }> => ({
+    log: repository.pushLogs.of(r.params.id),
+  }));
   app.patch<P>('/api/projects/:id/repository', async (r): Promise<RepositoryStatus> =>
     repository.update(r.params.id, r.body),
   );

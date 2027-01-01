@@ -56,7 +56,7 @@ describe('ErrorBoundary and async view primitives', () => {
       }),
     );
 
-    expect(document.body.textContent).toContain('Could not load this view bundle');
+    expect(document.body.textContent).toContain('This view could not be loaded');
 
     await rerender(
       createElement(ErrorBoundary, {

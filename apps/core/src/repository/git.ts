@@ -15,10 +15,15 @@ import {
   gatewayRemoteBranches,
   gatewayRemoteRef,
   gatewayRemoteRefs,
+  originHas,
+  pushMs,
+  pushSize,
   parseRemoteRefs,
   refKind,
   type RemoteRef,
+  tellingPush,
 } from '../git-gateway/remote-git.js';
+import { type PushTeller, sendingText } from './push-log.js';
 
 export const MAIN_MOVED_MESSAGE =
   "Main's latest commit is not this merge, so Keep main pushed did not push it. Check main, then push it from Project settings → Repository.";
@@ -520,13 +525,27 @@ export async function pushBranch(
   access: RemoteAccess,
   branch: string,
   oid: string,
+  tell?: PushTeller,
 ): Promise<'pushed' | 'rejected'> {
   const ref = `refs/heads/${branch}`;
   if (!access.remote) assertSupportedRemote(access.url);
+  let clock: NodeJS.Timeout | undefined;
   try {
-    if (access.remote) return await gatewayPushBranch(access.remote, mainPath, branch, oid);
-    await execGitFile(
+    if (access.remote) return await gatewayPushBranch(access.remote, mainPath, branch, oid, tell);
+    if (tell) {
+      // A server that is not there shows in seconds here, and only after a minute in the push.
+      tell.line(`$ git ls-remote origin ${branch}`);
+      const head = await remoteBranchHead(mainPath, access, branch);
+      tell.line(originHas(branch, head));
+      tell.line(`$ git push origin ${branch}`);
+      const size = await pushSize(mainPath, oid, head);
+      const started = Date.now();
+      clock = setInterval(() => tell.live(sendingText(size, Date.now() - started)), 1_000);
+    }
+    await tellingPush(
       [
+        // A server that moves nothing for two minutes is gone; a slow one may go on.
+        ...(tell ? ['-c', 'http.lowSpeedLimit=1', '-c', 'http.lowSpeedTime=120'] : []),
         ...NO_SUBMODULES,
         'push',
         '--porcelain',
@@ -536,11 +555,14 @@ export async function pushBranch(
         access.url,
         `${oid}:${ref}`,
       ],
-      { cwd: mainPath, timeout: 60_000, remote: true },
+      { cwd: mainPath, timeout: tell ? pushMs(tell) : 60_000, remote: true },
+      tell,
     );
     return 'pushed';
   } catch (error) {
     return pushFailure(error, access);
+  } finally {
+    clearInterval(clock);
   }
 }
 

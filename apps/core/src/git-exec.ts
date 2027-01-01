@@ -27,7 +27,7 @@ import { conflict } from './errors.js';
  * An unknown or changed host key fails instead (known_hosts of the runner's user, plus the runner
  * image's /etc/ssh/ssh_known_hosts with GitHub's, GitLab's and Bitbucket's published keys).
  */
-const SSH_COMMAND = `${RUNNER_BIN.ssh} -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes`;
+const SSH_COMMAND = `${RUNNER_BIN.ssh} -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15`;
 /** The runner image's git-core (`git --exec-path`): root-owned, where git's own helpers live. */
 const GIT_CORE_DIR = '/usr/lib/git-core';
 

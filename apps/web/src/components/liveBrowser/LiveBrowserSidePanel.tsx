@@ -2,6 +2,7 @@ import type { BrowserAgentAction, BrowserConsoleEntry } from '@emberline/protoco
 import { Bot, Monitor, Wrench, X } from 'lucide-react';
 import { browserStepText } from '../../containerPreview';
 import { PersonaBadge } from '../PersonaBadge';
+import { TabList } from '../ui/RadioGroup';
 import { dateLocale, t } from '../../i18n';
 
 export interface LiveBrowserSidePanelProps {
@@ -28,7 +29,7 @@ export function LiveBrowserSidePanel({
   return (
     <div className="live-browser-side-panel">
       <div className="live-browser-side-header">
-        <div className="live-browser-side-tabs" role="tablist" aria-label={t('Browser inspector')}>
+        <TabList className="live-browser-side-tabs" aria-label={t('Browser inspector')}>
           <button
             type="button"
             role="tab"
@@ -52,7 +53,7 @@ export function LiveBrowserSidePanel({
               </span>
             )}
           </button>
-        </div>
+        </TabList>
         <button
           type="button"
           className="btn btn-sm btn-ghost"

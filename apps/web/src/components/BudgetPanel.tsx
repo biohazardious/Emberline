@@ -1,6 +1,7 @@
 import type { Project, ProjectUsageResponse } from '@emberline/protocol';
 import { useApi } from '../hooks/useApi';
 import { formatTokensCompact } from './QuotaPanel';
+import { SectionState } from './SectionState';
 import { HelpHint } from './ui/HelpHint';
 import '../pages/dashboard-ux.css';
 import { t } from '../i18n';
@@ -16,6 +17,14 @@ const formatDuration = (sec: number) =>
 export function BudgetPanel({ project }: { project: Project }) {
   const usage = useApi<ProjectUsageResponse>(`/api/projects/${project.id}/usage?days=7`, 30_000);
   const data = usage.data;
+  if (!data && usage.error)
+    return (
+      <SectionState
+        error={usage.error}
+        onRetry={usage.refresh}
+        errorPrefix={t('Could not load the usage and budget')}
+      />
+    );
   if (!data || !Array.isArray(data.days)) return null;
   const totals = data.days.reduce(
     (acc, d) => ({

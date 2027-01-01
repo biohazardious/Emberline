@@ -42,6 +42,7 @@ import {
   remoteUrlForDisplay,
 } from '../repository/git.js';
 import type { RepositoryService } from '../repository/service.js';
+import type { PushRecord } from '../repository/push-log.js';
 import { withMainWorkspaceLock } from '../factory/merge.js';
 import { pruneWorktree } from '../runs/git.js';
 import type { RunService } from '../runs/service.js';
@@ -266,6 +267,26 @@ export class GitPageService {
     if (opts.auto && (await this.releases.standing(projectId)) === 'running')
       return fetchOrigin(this.syncDeps(), projectId);
     return pull(this.syncDeps(), projectId, opts);
+  }
+
+  /** A person's Push: the working branch to origin's branch of that name, never forced. */
+  async push(projectId: string): Promise<{ branch: string }> {
+    const { defaultBranch } = this.project(projectId);
+    const working = workingBranchOf(readRepositorySettings(this.db, projectId), defaultBranch);
+    // Main is ahead of origin's on purpose until the release's checks passed.
+    if (working === defaultBranch) await this.releases.guard(projectId, `${working} was not pushed`);
+    return this.repository.pushLogs.run(projectId, (record) => this.pushed(projectId, record));
+  }
+
+  private async pushed(projectId: string, record: PushRecord): Promise<{ branch: string }> {
+    const { outcome, branch } = await this.repository.pushWorking(projectId, record);
+    if (outcome === 'pushed') return { branch };
+    // The page then shows what origin has.
+    await fetchOrigin(this.syncDeps(), projectId).catch(() => undefined);
+    throw conflict(
+      `origin's ${branch} has commits that are not here. Pull them in, then push again.`,
+      'push_rejected',
+    );
   }
 
   /**

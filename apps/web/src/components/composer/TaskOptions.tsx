@@ -34,11 +34,12 @@ export function TaskOptions({
   /** The labels in use in the project. */
   knownLabels: readonly string[];
 }) {
+  const persona = personaMeta(value.persona);
   return (
     <div className="task-options">
       <AgentModelFields value={value} onChange={onChange} />
       {!value.plan && !acrossGroup && (
-        <label title={personaMeta(value.persona).hint}>
+        <label>
           {t('Persona')}
           <Select
             className="input"
@@ -67,6 +68,11 @@ export function TaskOptions({
           ))}
         </Select>
       </label>
+      {!value.plan && !acrossGroup && persona.hint && (
+        <p className="muted">
+          {persona.label}: {persona.hint}.
+        </p>
+      )}
       <p className="muted">{modeHint(value.permissionMode)}.</p>
       {!value.plan && !acrossGroup && (
         <LabelField

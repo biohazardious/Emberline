@@ -232,6 +232,26 @@ async function fitsWidth(page, where) {
 const homeRow = (page, title, status) =>
   page.locator(`.home-row[data-status="${status}"]`).filter({ hasText: title });
 
+await scenario('git page: main is pushed without a release, and the page tells how', async (page) => {
+  await page.goto(`${origin(page)}/projects/${project.id}/git`);
+  const push = page.locator('#git-push');
+  await page.locator('#git-push .badge').waitFor(); // how many commits wait
+  await push.click();
+  const output = page.getByRole('region', { name: 'What the push does' });
+  await output.getByText(/^Pushed: main on origin is at [0-9a-f]{7}\.$/).waitFor({ timeout: 60_000 });
+  const said = await output.locator('pre').innerText();
+  assert.match(said, /\$ git push origin main/);
+  assert.doesNotMatch(said, /api\/internal|core:7420/, 'the one-time address shows');
+  const { main } = await (await fetch(`${FORGE}/_e2e/head/e2e/${REPO}`)).json();
+  assert.ok((await output.innerText()).includes(main.slice(0, 7)), 'origin has the commit it names');
+  await page.waitForFunction(() => document.querySelector('#git-push')?.disabled);
+  // Still told after the page is loaded again, and in the project's settings.
+  await page.goto(`${origin(page)}/projects/${project.id}/settings?tab=repository`);
+  await output.getByText(/^Pushed: main/).waitFor();
+  await output.getByRole('button', { name: 'Close the output' }).click();
+  await output.waitFor({ state: 'hidden' });
+});
+
 await scenario('home: a question is answered in one click plus the answer', async (page) => {
   const title = 'Needs an answer [e2e:ask]';
   const card = await addTicket(page, title);

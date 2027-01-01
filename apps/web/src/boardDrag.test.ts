@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
-import { apiRoutes, cleanup, click, deferred, getButton, renderDom, waitFor } from './domRender';
+import { apiRoutes, choose, cleanup, click, deferred, getButton, renderDom, waitFor } from './domRender';
 import { BoardPage } from './pages/BoardPage';
 import { testProject, testRun } from './testRun';
 
@@ -101,6 +101,22 @@ it('starts a task in the mode it was saved with, in one request', async () => {
   const container = await drag('#col-in_progress .board-empty');
   await waitFor(() => expect(container.querySelector('#col-in_progress .card-key')).not.toBeNull());
   expect(sent).toEqual([{ to: 'start', body: { position: expect.any(Number) } }]);
+});
+
+it('starts a task moved in its details with the permission chosen there', async () => {
+  const { container } = await renderDom(createElement(BoardPage, { projectId: 'p1' }), {
+    path: '/projects/p1/tasks',
+  });
+  await waitFor(() => expect(container.querySelector('#ticket-AP-1 button.card-title')).not.toBeNull());
+  await click(container.querySelector('#ticket-AP-1 button.card-title')!);
+  const column = [...document.querySelectorAll('.drawer label')].find((l) =>
+    l.textContent?.startsWith('Column'),
+  )!;
+  await choose(column.querySelector<HTMLButtonElement>('.ui-select')!, 'in_progress');
+  // The task was saved with "plan".
+  await waitFor(() =>
+    expect(sent).toEqual([{ to: 'start', body: { position: expect.any(Number), permissionMode: 'plan' } }]),
+  );
 });
 
 it('leaves a task where it was when no agent could start', async () => {

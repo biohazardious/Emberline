@@ -5,6 +5,7 @@ import { api, ApiRequestError, errorMessage } from '../api';
 import { FORGE_ACCOUNTS_HREF } from '../forgeAccounts';
 import { saySaved } from '../savedNotice';
 import { useApi } from '../hooks/useApi';
+import { usePushLog } from '../hooks/usePushLog';
 import {
   accountText,
   hasWorkingBranch,
@@ -20,6 +21,7 @@ import {
 import { hostKeyOf } from '../sshKeys';
 import { ImportRecovery } from './ImportRecovery';
 import { MissingFolder } from './MissingFolder';
+import { PushOutput } from './PushOutput';
 import { ProjectSshKey } from './ProjectSshKey';
 import './project-settings-ux.css';
 import {
@@ -32,7 +34,7 @@ import { CommitIdentityFields } from './RepositoryCommitIdentity';
 import { PushTargetFields } from './RepositoryPushTarget';
 import { SettingRow } from './ui/SettingRow';
 import { Switch } from './ui/Switch';
-import { t } from '../i18n';
+import { t, tServer } from '../i18n';
 
 /** Project settings → Repository: remote, working branch, push target, commit identity and SSH key. */
 export function RepositoryPanel({ project }: { project: Project }) {
@@ -42,13 +44,13 @@ export function RepositoryPanel({ project }: { project: Project }) {
   const [error, setError] = useState<RepoError | null>(null);
   const [editingRemote, setEditingRemote] = useState(false);
   /** The last operation, to run again once its server's host key is trusted. */
-  const lastAction = useRef<{ key: string; send: (replace: boolean) => Promise<RepositoryStatus> } | null>(
-    null,
-  );
+  const lastAction = useRef<{ key: string; send: (replace: boolean) => Promise<unknown> } | null>(null);
   const s = status.data;
+  const pushed = usePushLog(project.id, () => void status.refresh());
+  const pushing = busy === 'push' || pushed.running;
 
   /** Runs a mutation; on origin_exists asks once and resends with replace. */
-  const act = async (key: string, send: (replace: boolean) => Promise<RepositoryStatus>) => {
+  const act = async (key: string, send: (replace: boolean) => Promise<unknown>) => {
     lastAction.current = { key, send };
     setBusy(key);
     setError(null);
@@ -94,6 +96,8 @@ export function RepositoryPanel({ project }: { project: Project }) {
   const credentials = s ? originCredentialsText(s) : null;
   const tip = s ? mainTipText(s) : null;
   const separate = s ? hasWorkingBranch(s) : false;
+  // The output says itself why a push failed.
+  const told = pushed.log?.state === 'failed' && tServer(pushed.log.reason ?? '') === error?.text;
 
   return (
     <section className="project-settings-section repo-block" aria-labelledby="repository-title">
@@ -150,13 +154,15 @@ export function RepositoryPanel({ project }: { project: Project }) {
                     <button
                       type="button"
                       className="btn btn-sm btn-primary"
-                      disabled={busy !== null || blocked !== null}
+                      disabled={busy !== null || pushing || blocked !== null}
                       aria-describedby={error?.form === 'actions' ? 'repo-actions-error' : undefined}
                       onClick={() =>
-                        void act('push', () => api<RepositoryStatus>(`${base}/push-main`, 'POST'))
+                        void act('push', () =>
+                          pushed.watch(() => api<RepositoryStatus>(`${base}/push-main`, 'POST')),
+                        )
                       }
                     >
-                      {busy === 'push' ? t('Pushing…') : t('Push main')}
+                      {pushing ? t('Pushing…') : t('Push main')}
                     </button>
                   )}
                   {s.isGitRepo && s.originUrl && (
@@ -185,6 +191,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
                 </>
               }
             />
+            <PushOutput log={pushed.log} onClose={pushed.close} />
             {s.isGitRepo && editingRemote && (
               <RepositoryRemoteForms
                 project={project}
@@ -261,7 +268,7 @@ export function RepositoryPanel({ project }: { project: Project }) {
               {lastPush}
             </p>
           )}
-          {error?.form === 'actions' && (
+          {error?.form === 'actions' && !told && (
             <p className="banner banner-error" role="alert" id="repo-actions-error">
               {error.text}
             </p>

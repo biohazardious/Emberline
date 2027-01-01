@@ -1,0 +1,45 @@
+.push-output {
+  overflow: hidden;
+  margin: 8px 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm, 6px);
+}
+
+.push-output-lines {
+  overflow: auto;
+  max-height: 14rem;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.push-output-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+
+.push-output-lines + .push-output-end {
+  border-top: 1px solid var(--border);
+}
+
+.push-output-end > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.push-output-done .push-output-end > .icon {
+  color: var(--ok);
+}
+
+.push-output-failed .push-output-end > .icon {
+  color: var(--bad);
+}

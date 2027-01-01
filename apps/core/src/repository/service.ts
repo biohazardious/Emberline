@@ -29,7 +29,7 @@ import { remoteCompareKey } from '../forge/hosts.js';
 import { secretDigest } from '../secrets/box.js';
 import { parseForgeRemote } from '../forge/service.js';
 import { describeGitError, type GitGateway, type KnownSecrets } from '../git-gateway/gateway.js';
-import { KeyedMutex } from '../keyed-mutex.js';
+import { KeyedMutex, type Patience } from '../keyed-mutex.js';
 import { gatewayRemoteFor } from '../ssh-keys/remote.js';
 import {
   accessSecrets,
@@ -57,7 +57,18 @@ import {
   workingDivergedMessage,
   workingMovedMessage,
 } from './git.js';
+import { PushLogs, type PushRecord } from './push-log.js';
 import { bringOriginObjects, type OriginObjects, writeOriginRefs } from './origin-refs.js';
+
+/** How long a person's push or refresh waits for what else works in the project, before it says so and ends. */
+const PATIENCE: Patience = {
+  ms: 30_000,
+  error: () =>
+    conflict(
+      'Another Git operation or a merge of this project is still running. Try again when it has ended.',
+      'git_busy',
+    ),
+};
 
 const isGitRepo = (dir: string) =>
   lstat(path.join(dir, '.git')).then(
@@ -149,6 +160,8 @@ export class RepositoryService {
    * main-workspace lock, so a merge never waits on the forge.
    */
   private readonly remoteOps = new KeyedMutex();
+  /** What the pushes a person asked for did, for the page. */
+  readonly pushLogs = new PushLogs();
 
   constructor(
     private readonly db: Db,
@@ -262,8 +275,10 @@ export class RepositoryService {
   }
 
   async refresh(projectId: string): Promise<RepositoryStatus> {
-    await this.remoteOps.run(projectId, async () =>
-      this.readOrigin(projectId, await this.snapshot(projectId)),
+    await this.remoteOps.run(
+      projectId,
+      async () => this.readOrigin(projectId, await this.snapshot(projectId, PATIENCE)),
+      PATIENCE,
     );
     return this.status(projectId);
   }
@@ -279,11 +294,15 @@ export class RepositoryService {
   }
 
   /** The workspace and origin, read under the main-workspace lock (local only). */
-  private async snapshot(projectId: string): Promise<Snapshot> {
-    return withMainWorkspaceLock(this.project(projectId).path, async () => {
-      const ws = await this.workspace(projectId);
-      return { ...ws, ...(await this.access(projectId, ws.path)) };
-    });
+  private async snapshot(projectId: string, patience?: Patience): Promise<Snapshot> {
+    return withMainWorkspaceLock(
+      this.project(projectId).path,
+      async () => {
+        const ws = await this.workspace(projectId);
+        return { ...ws, ...(await this.access(projectId, ws.path)) };
+      },
+      patience,
+    );
   }
 
   /** Under the lock: origin and projects.repoUrl still name what the network call used. */
@@ -347,10 +366,26 @@ export class RepositoryService {
 
   /** A person's click: the tip of the default branch, which must be the branch checked out. */
   async pushMain(projectId: string): Promise<RepositoryStatus> {
-    const result = await this.push(projectId, { mergeOid: undefined });
-    if (result.outcome === 'rejected') throw new HttpError(409, 'main_diverged', DIVERGED_MESSAGE);
+    await this.pushLogs.run(projectId, async (record) => {
+      const result = await this.push(projectId, { mergeOid: undefined, record });
+      if (result.outcome === 'rejected') throw new HttpError(409, 'main_diverged', DIVERGED_MESSAGE);
+    });
     writeRepositorySettings(this.db, projectId, { lastMainPushError: null });
     return this.status(projectId);
+  }
+
+  /**
+   * A person's push on the Git page: the tip of the working branch to its own name on origin, whatever
+   * is checked out. `rejected`: origin's branch has commits that are not here.
+   */
+  async pushWorking(
+    projectId: string,
+    record: PushRecord,
+  ): Promise<{ outcome: 'pushed' | 'rejected'; branch: string }> {
+    const { outcome, branch } = await this.push(projectId, { mergeOid: undefined, working: true, record });
+    if (outcome !== 'pushed') return { outcome: 'rejected', branch };
+    writeRepositorySettings(this.db, projectId, { lastMainPushError: null });
+    return { outcome, branch };
   }
 
   /**
@@ -433,7 +468,7 @@ export class RepositoryService {
    * names by then); under the lock again, the tracking ref and the read of origin are recorded, if
    * origin is still the one pushed to. A rejected push reads origin again so status shows why.
    * `mergeOid` undefined: a person's Push main (the tip, with the default branch checked out, to the
-   * default branch); otherwise Keep main pushed (the merge's commit, only while it is still the tip;
+   * default branch, or with `working` the working branch's tip to its own name); otherwise Keep main pushed (the merge's commit, only while it is still the tip;
    * `superseded`: the tip is a later Emberline merge, whose own push publishes it), to the branch its
    * push target names. An integration branch is Emberline's own: it is fast-forwarded like main and
    * never forced, and a push someone made to it rejects Emberline's like a remote main that moved on.
@@ -443,86 +478,116 @@ export class RepositoryService {
    */
   private async push(
     projectId: string,
-    { mergeOid, to }: { mergeOid: string | null | undefined; to?: string },
+    {
+      mergeOid,
+      to,
+      working: own,
+      record,
+    }: { mergeOid: string | null | undefined; to?: string; working?: boolean; record?: PushRecord },
   ): Promise<{
     outcome: 'pushed' | 'rejected' | 'superseded';
     branch: string;
     defaultBranch: string;
     onWorking: boolean;
   }> {
-    return this.remoteOps.run(projectId, async () => {
-      const plan = await withMainWorkspaceLock(this.project(projectId).path, async () => {
-        const ws = await this.workspace(projectId);
-        const settings = readRepositorySettings(this.db, projectId);
-        const working = workingBranchOf(settings, ws.defaultBranch);
-        // Keep pushed with a working branch of its own, checked out: the factory merges into it, so
-        // it is what is pushed, to its own name on origin. Main is pushed by Promote and Release.
-        const onWorking = mergeOid !== undefined && working !== ws.defaultBranch && ws.branch === working;
-        const local = onWorking ? working : ws.defaultBranch;
-        const tip = await branchTip(ws.path, local);
-        const branch =
-          mergeOid === undefined
-            ? ws.defaultBranch
-            : onWorking
-              ? working
-              : (to ?? keepPushedBranch(settings, ws.defaultBranch));
-        // What a person agreed to push is on the working branch only while that one is checked out.
-        if (to !== undefined && !onWorking && working !== ws.defaultBranch)
-          throw conflict(`The main workspace is on ${ws.branch}, not ${working}.`, 'branch_differs');
-        const movedMessage = onWorking ? workingMovedMessage(working) : MAIN_MOVED_MESSAGE;
-        if (mergeOid === undefined) {
-          if (ws.branch !== ws.defaultBranch) {
-            throw conflict(
-              `The main workspace is on ${ws.branch}, not ${ws.defaultBranch}.`,
-              'branch_differs',
-            );
-          }
-          if (!tip) throw conflict('Main has no commits yet.', 'no_commits');
-        } else {
-          // A full id compared as is: a prefix is never resolved (an agent can plant a commit that matches it).
-          const full = mergeOid !== null && FULL_OID.test(mergeOid) ? mergeOid : null;
-          if (!full || !tip) throw conflict(movedMessage, 'main_moved');
-          if (tip.sha !== full) {
-            // A later Emberline merge on top of this one: its own push publishes both. A rewind to an
-            // older merge (this one not in the tip's history) is "moved".
-            if (isEmberlineMergeCommit(ws.path, tip.sha) && (await isAncestorCommit(ws.path, full, tip.sha)))
-              return { superseded: true as const, branch, defaultBranch: ws.defaultBranch, onWorking };
-            // The merge went into the branch checked out instead (it never was on the default branch).
-            if (
-              !onWorking &&
-              ws.branch !== ws.defaultBranch &&
-              (await isAncestorCommit(ws.path, full, `refs/heads/${ws.branch}`)) &&
-              !(await isAncestorCommit(ws.path, full, `refs/heads/${ws.defaultBranch}`))
-            )
-              throw conflict(
-                working === ws.defaultBranch
-                  ? `The merge went into ${ws.branch}, which is checked out in the main workspace; Keep main pushed pushes only ${ws.defaultBranch}.`
-                  : `The merge went into ${ws.branch}, which is checked out in the main workspace; Keep pushed pushes only ${working}, the working branch.`,
-                'merged_elsewhere',
-              );
-            throw conflict(movedMessage, 'main_moved');
-          }
-        }
-        return {
-          superseded: false as const,
-          onWorking,
-          ...ws,
+    // A person waits for this one: it does not stand in line without an end.
+    const patience = record ? PATIENCE : undefined;
+    if (this.remoteOps.isLocked(projectId))
+      record?.line("Waiting for this project's other Git operation to end…");
+    return this.remoteOps.run(
+      projectId,
+      async () => {
+        const plan = await withMainWorkspaceLock(
+          this.project(projectId).path,
+          async () => {
+            const ws = await this.workspace(projectId);
+            const settings = readRepositorySettings(this.db, projectId);
+            const working = workingBranchOf(settings, ws.defaultBranch);
+            // Keep pushed with a working branch of its own, checked out: the factory merges into it, so
+            // it is what is pushed, to its own name on origin. Main is pushed by Promote and Release.
+            const onWorking = mergeOid !== undefined && working !== ws.defaultBranch && ws.branch === working;
+            const local = onWorking || own ? working : ws.defaultBranch;
+            const tip = await branchTip(ws.path, local);
+            const branch =
+              mergeOid === undefined
+                ? local
+                : onWorking
+                  ? working
+                  : (to ?? keepPushedBranch(settings, ws.defaultBranch));
+            // What a person agreed to push is on the working branch only while that one is checked out.
+            if (to !== undefined && !onWorking && working !== ws.defaultBranch)
+              throw conflict(`The main workspace is on ${ws.branch}, not ${working}.`, 'branch_differs');
+            const movedMessage = onWorking ? workingMovedMessage(working) : MAIN_MOVED_MESSAGE;
+            if (mergeOid === undefined) {
+              if (!own && ws.branch !== ws.defaultBranch) {
+                throw conflict(
+                  `The main workspace is on ${ws.branch}, not ${ws.defaultBranch}.`,
+                  'branch_differs',
+                );
+              }
+              if (!tip)
+                throw conflict(
+                  own ? `${local} has no commits here.` : 'Main has no commits yet.',
+                  'no_commits',
+                );
+            } else {
+              // A full id compared as is: a prefix is never resolved (an agent can plant a commit that matches it).
+              const full = mergeOid !== null && FULL_OID.test(mergeOid) ? mergeOid : null;
+              if (!full || !tip) throw conflict(movedMessage, 'main_moved');
+              if (tip.sha !== full) {
+                // A later Emberline merge on top of this one: its own push publishes both. A rewind to an
+                // older merge (this one not in the tip's history) is "moved".
+                if (
+                  isEmberlineMergeCommit(ws.path, tip.sha) &&
+                  (await isAncestorCommit(ws.path, full, tip.sha))
+                )
+                  return { superseded: true as const, branch, defaultBranch: ws.defaultBranch, onWorking };
+                // The merge went into the branch checked out instead (it never was on the default branch).
+                if (
+                  !onWorking &&
+                  ws.branch !== ws.defaultBranch &&
+                  (await isAncestorCommit(ws.path, full, `refs/heads/${ws.branch}`)) &&
+                  !(await isAncestorCommit(ws.path, full, `refs/heads/${ws.defaultBranch}`))
+                )
+                  throw conflict(
+                    working === ws.defaultBranch
+                      ? `The merge went into ${ws.branch}, which is checked out in the main workspace; Keep main pushed pushes only ${ws.defaultBranch}.`
+                      : `The merge went into ${ws.branch}, which is checked out in the main workspace; Keep pushed pushes only ${working}, the working branch.`,
+                    'merged_elsewhere',
+                  );
+                throw conflict(movedMessage, 'main_moved');
+              }
+            }
+            return {
+              superseded: false as const,
+              onWorking,
+              ...ws,
+              branch,
+              oid: tip.sha,
+              ...(await this.access(projectId, ws.path)),
+            };
+          },
+          patience,
+        );
+        const { branch, defaultBranch, onWorking } = plan;
+        if (plan.superseded) return { outcome: 'superseded', branch, defaultBranch, onWorking };
+        record?.about({
           branch,
-          oid: tip.sha,
-          ...(await this.access(projectId, ws.path)),
-        };
-      });
-      const { branch, defaultBranch, onWorking } = plan;
-      if (plan.superseded) return { outcome: 'superseded', branch, defaultBranch, onWorking };
-      const result = await pushBranch(plan.path, plan.access, branch, plan.oid);
-      if (result === 'rejected') {
-        // Only the default branch's read shows in status (main against origin's main).
-        if (branch === defaultBranch) await this.readOrigin(projectId, plan);
+          commit: plan.oid,
+          origin: remoteUrlForDisplay(plan.origin).display,
+          known: accessSecrets(plan.access, [plan.origin]),
+        });
+        const result = await pushBranch(plan.path, plan.access, branch, plan.oid, record);
+        if (result === 'rejected') {
+          // Only the default branch's read shows in status (main against origin's main).
+          if (branch === defaultBranch) await this.readOrigin(projectId, plan);
+          return { outcome: result, branch, defaultBranch, onWorking };
+        }
+        await this.recordPush(projectId, plan, branch, plan.oid);
         return { outcome: result, branch, defaultBranch, onWorking };
-      }
-      await this.recordPush(projectId, plan, branch, plan.oid);
-      return { outcome: result, branch, defaultBranch, onWorking };
-    });
+      },
+      patience,
+    );
   }
 
   /**

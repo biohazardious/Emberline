@@ -10,7 +10,13 @@
  */
 import { isRunnerUnavailable } from '../command-exec.js';
 import { withMainWorkspaceLock } from '../factory/merge.js';
-import { execGitFile, HARDENED_GIT_ARGS, NO_SUBMODULES, REMOTE_HTTP_ARGS } from '../git-exec.js';
+import {
+  execGitFile,
+  type ExecGitOptions,
+  HARDENED_GIT_ARGS,
+  NO_SUBMODULES,
+  REMOTE_HTTP_ARGS,
+} from '../git-exec.js';
 import type { GitHttpCredential } from '../git-credentials.js';
 import {
   CAPABILITY_ROUTE_PREFIX,
@@ -20,8 +26,14 @@ import {
 } from './gateway.js';
 import { oldValueRefusal, type PushPlan } from './receive-pack.js';
 import { GitGatewayError } from './upstream.js';
+import { type PushTeller, sentText, withoutProgress } from '../repository/push-log.js';
 
 const MINUTE = 60_000;
+/**
+ * How long a push may take. One a person watches goes on as long as it moves: a server that stops
+ * answering ends it much earlier (the gateway's idle limit, or git's own without the gateway).
+ */
+export const pushMs = (tell: PushTeller | undefined) => (tell ? 60 : 10) * MINUTE;
 const FULL_OID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 /** A remote core's git reaches through the gateway: with a forge account (http) or an SSH key (ssh). */
@@ -326,6 +338,7 @@ export async function gatewayPushBranch(
   repoPath: string,
   branch: string,
   oid?: string,
+  tell?: PushTeller,
 ): Promise<'pushed' | 'rejected'> {
   const ref = `refs/heads/${branch}`;
   // A shallow repository's history is cut off (`.git/shallow`): it cannot show a fast-forward.
@@ -338,15 +351,60 @@ export async function gatewayPushBranch(
   const newOid = (
     await planGit(['rev-parse', '--verify', '--quiet', `${oid ?? ref}^{commit}`], repoPath)
   ).stdout.trim();
+  tell?.line(`$ git ls-remote origin ${branch}`);
   const remoteOid = await gatewayRemoteHead(r, repoPath, branch);
-  if (remoteOid === newOid) return 'pushed';
+  tell?.line(originHas(branch, remoteOid));
+  if (remoteOid === newOid) {
+    tell?.line(`origin's ${branch} has everything already.`);
+    return 'pushed';
+  }
   if (remoteOid) {
     if (!(await hasCommit(repoPath, remoteOid))) await gatewayFetchBranchObjects(r, repoPath, branch);
     // Still missing: the remote moved on since; not a fast-forward of what was checked.
     if (!(await hasCommit(repoPath, remoteOid)) || !(await isAncestor(repoPath, remoteOid, newOid)))
       return 'rejected';
   }
-  return gatewayPushRef(r, repoPath, { ref, newOid, oldOid: remoteOid ?? '0'.repeat(newOid.length) });
+  tell?.line(`$ git push origin ${branch}`);
+  const size = tell ? await pushSize(repoPath, newOid, remoteOid) : null;
+  return gatewayPushRef(
+    r,
+    repoPath,
+    { ref, newOid, oldOid: remoteOid ?? '0'.repeat(newOid.length) },
+    tell,
+    size,
+  );
+}
+
+/** What origin's branch names before a push, in the push's own lines. */
+export const originHas = (branch: string, oid: string | null): string =>
+  oid ? `origin's ${branch} is at ${oid.slice(0, 7)}.` : `origin has no ${branch} yet.`;
+
+/**
+ * About how many bytes a push of `oid` sends to an origin that has `known`: what its objects take on
+ * disk here. Null when git cannot tell, or not soon.
+ */
+export const pushSize = (repoPath: string, oid: string, known: string | null): Promise<number | null> =>
+  planGit(['rev-list', '--disk-usage', '--objects', oid, ...(known ? [`^${known}`] : [])], repoPath).then(
+    (out) => Number(out.stdout.trim()) || null,
+    () => null,
+  );
+
+/** Runs a push and tells what git printed. Its progress is told only, never read as the reason of a failure. */
+export async function tellingPush(
+  args: string[],
+  options: ExecGitOptions,
+  tell: PushTeller | undefined,
+): Promise<void> {
+  if (!tell) return void (await execGitFile(args, options));
+  const at = args.indexOf('push') + 1;
+  try {
+    tell.git(await execGitFile([...args.slice(0, at), '--progress', ...args.slice(at)], options));
+  } catch (error) {
+    const said = error as { stdout?: unknown; stderr?: unknown };
+    tell.git(said);
+    if (typeof said.stderr === 'string') said.stderr = withoutProgress(said.stderr);
+    throw error;
+  }
 }
 
 /**
@@ -360,37 +418,49 @@ export async function gatewayPushRef(
   r: GatewayRemote,
   repoPath: string,
   plan: PushPlan,
+  tell?: PushTeller,
+  size: number | null = null,
 ): Promise<'pushed' | 'rejected'> {
   if (!refKind(plan.ref)) throw refRefused(plan.ref);
+  const started = Date.now();
   const refspec = /^0+$/.test(plan.newOid) ? `:${plan.ref}` : `${plan.newOid}:${plan.ref}`;
   try {
-    return await r.gateway.run(grant(r, { service: 'git-receive-pack', push: plan }), async (url) => {
-      try {
-        await execGitFile(
-          [
-            ...gatewayGitArgs(r.gateway),
-            'push',
-            '--porcelain',
-            '--no-recurse-submodules',
-            '--no-follow-tags',
-            '--',
-            url,
-            refspec,
-          ],
-          { cwd: repoPath, timeout: 10 * MINUTE, remote: 'gateway' },
-        );
-        return 'pushed' as const;
-      } catch (error) {
-        const out = `${String((error as { stdout?: unknown }).stdout ?? '')}\n${String((error as { stderr?: unknown }).stderr ?? '')}`;
-        const refusal = forgeRefusal(out);
-        if (refusal) throw new GitGatewayError('git_failed', `The forge refused the push: ${refusal}`);
-        if (/\[rejected\]|non-fast-forward|fetch first/.test(out)) return 'rejected' as const;
-        // An older git refuses itself to delete a branch origin no longer has; a newer one sends the
-        // delete from the zero id, which the plan refuses as a moved remote (below). Both: gone since.
-        if (refspec.startsWith(':') && /remote ref does not exist/.test(out)) return 'rejected' as const;
-        throw error;
-      }
-    });
+    return await r.gateway.run(
+      grant(r, {
+        service: 'git-receive-pack',
+        push: plan,
+        operationMs: pushMs(tell),
+        ...(tell && { onSent: (bytes: number) => tell.live(sentText(bytes, size, Date.now() - started)) }),
+      }),
+      async (url) => {
+        try {
+          await tellingPush(
+            [
+              ...gatewayGitArgs(r.gateway),
+              'push',
+              '--porcelain',
+              '--no-recurse-submodules',
+              '--no-follow-tags',
+              '--',
+              url,
+              refspec,
+            ],
+            { cwd: repoPath, timeout: pushMs(tell), remote: 'gateway' },
+            tell,
+          );
+          return 'pushed' as const;
+        } catch (error) {
+          const out = `${String((error as { stdout?: unknown }).stdout ?? '')}\n${String((error as { stderr?: unknown }).stderr ?? '')}`;
+          const refusal = forgeRefusal(out);
+          if (refusal) throw new GitGatewayError('git_failed', `The forge refused the push: ${refusal}`);
+          if (/\[rejected\]|non-fast-forward|fetch first/.test(out)) return 'rejected' as const;
+          // An older git refuses itself to delete a branch origin no longer has; a newer one sends the
+          // delete from the zero id, which the plan refuses as a moved remote (below). Both: gone since.
+          if (refspec.startsWith(':') && /remote ref does not exist/.test(out)) return 'rejected' as const;
+          throw error;
+        }
+      },
+    );
   } catch (error) {
     // The remote moved between the check and the push: the same answer as a remote that is ahead.
     if (

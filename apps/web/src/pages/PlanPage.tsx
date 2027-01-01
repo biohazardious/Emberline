@@ -104,14 +104,18 @@ export function PlanPage({ projectId }: { projectId: string }) {
           <Link href={runPath(plan.planningRun.id)}>{t('Open its run')}</Link>
         </p>
       )}
-      {plan.notice && (
-        <p className="plan-notice" role="status">
-          {plan.notice}
-        </p>
-      )}
-      {plan.error && (
-        <div className="banner banner-error" role="alert">
-          {plan.error}
+      {(plan.notice || plan.error) && (
+        <div className="plan-said">
+          {plan.notice && (
+            <p className="plan-notice" role="status">
+              {plan.notice}
+            </p>
+          )}
+          {plan.error && (
+            <div className="banner banner-error" role="alert">
+              {plan.error}
+            </div>
+          )}
         </div>
       )}
 

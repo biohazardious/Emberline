@@ -5,7 +5,7 @@ import { type CommitIdentity, type SyncWorktreeResponse } from '@emberline/proto
 import { execFileChecked, isRunnerUnavailable, RUNNER_BIN, systemCommand } from '../command-exec.js';
 import { HttpError } from '../errors.js';
 import { checkedOutBranch, execGitFile, runGit } from '../git-exec.js';
-import { KeyedMutex } from '../keyed-mutex.js';
+import { KeyedMutex, type Patience } from '../keyed-mutex.js';
 import { gitIdentityArgs, runOutputSubject } from './commit-identity.js';
 
 /**
@@ -373,8 +373,12 @@ async function verifiedMergeCommit(cwd: string, before: string, tip: string): Pr
 }
 
 /** Runs `fn` while no merge (or other locked change) touches this main workspace. */
-export function withMainWorkspaceLock<T>(mainWorkspacePath: string, fn: () => Promise<T>): Promise<T> {
-  return mainWorkspaceLock.run(path.resolve(mainWorkspacePath), fn);
+export function withMainWorkspaceLock<T>(
+  mainWorkspacePath: string,
+  fn: () => Promise<T>,
+  patience?: Patience,
+): Promise<T> {
+  return mainWorkspaceLock.run(path.resolve(mainWorkspacePath), fn, patience);
 }
 
 /** The runs whose merge into each main workspace is waiting for its lock or running, by path. */

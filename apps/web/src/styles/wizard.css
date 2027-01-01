@@ -4,6 +4,10 @@
    Mobile first: a full-screen sheet with a top bar (step x of n, close) and a bottom bar
    (Back / Next / Create) that stay put while the step scrolls. From 900 px: a centred dialog,
    max 960 px, with a step rail on the left. */
+.wizard-backdrop.wizard-loading {
+  align-items: center;
+}
+
 .wizard-backdrop {
   position: fixed;
   inset: 0;

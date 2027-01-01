@@ -18,6 +18,7 @@ import { createGunzip } from 'node:zlib';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ContainerAddresses } from '../auth/container-addresses.js';
 import type { Db } from '../db/index.js';
+import { CommandFailedError } from '../command-exec.js';
 import { HttpError } from '../errors.js';
 import { addressSecrets } from '../forge/hosts.js';
 import { type GitHttpCredential, redactCredential, urlUnderServer } from '../git-credentials.js';
@@ -52,6 +53,8 @@ export interface GatewayGrant {
   push?: PushPlan;
   firstUseMs?: number;
   operationMs?: number;
+  /** Told how many bytes of a push went out so far. */
+  onSent?: (bytes: number) => void;
 }
 export interface GatewayOutcome {
   code: GitGatewayErrorCode;
@@ -75,6 +78,8 @@ interface Capability extends GatewayGrant {
 }
 
 const MINUTE = 60_000;
+/** A server takes a connection within this, or it is not there. */
+const CONNECT_MS = 15_000;
 const GB = 1024 ** 3;
 const MAX_REQUESTS = 100;
 /** How long an expired capability's outcome waits for its `release` before it is dropped. */
@@ -176,6 +181,8 @@ export function redactGitText(text: string, known?: KnownSecrets): string {
 export function describeGitError(error: unknown, known?: KnownSecrets): string {
   if (error instanceof GitGatewayError || error instanceof HttpError)
     return redactGitText(error.message, known).slice(0, 300);
+  if (error instanceof CommandFailedError && error.result.timedOut)
+    return 'The Git server did not answer in time.';
   const stderr = (error as { stderr?: unknown }).stderr;
   const raw =
     typeof stderr === 'string' && stderr.trim()
@@ -434,7 +441,8 @@ export class GitGateway {
   }
 
   /** Counts bytes in both directions against the operation's cap. */
-  private meter(cap: Capability, source: Readable): Readable {
+  private meter(cap: Capability, source: Readable, onBytes?: (bytes: number) => void): Readable {
+    let own = 0;
     const counter = new Transform({
       transform: (chunk: Buffer, _encoding, done) => {
         cap.bytes += chunk.length;
@@ -444,6 +452,7 @@ export class GitGateway {
           done(new GitGatewayError('too_large', message));
           return;
         }
+        onBytes?.((own += chunk.length));
         done(null, chunk);
       },
     });
@@ -532,7 +541,7 @@ export class GitGateway {
             .type('application/x-git-receive-pack-result')
             .send('');
         }
-        body = this.meter(cap, pushed);
+        body = this.meter(cap, pushed, cap.onSent);
       } else if (cap.credential.kind === 'ssh') {
         // git gzips a large upload-pack request; ssh carries git's own bytes.
         if (typeof encoding === 'string' && GZIP.has(encoding))
@@ -576,6 +585,7 @@ export class GitGateway {
         agents: this.agents,
         signal,
         idleTimeoutMs: this.idleTimeoutMs,
+        connectTimeoutMs: CONNECT_MS,
       });
     } catch (error) {
       const e =

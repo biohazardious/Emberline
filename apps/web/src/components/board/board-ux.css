@@ -190,6 +190,10 @@
   overflow-wrap: anywhere;
 }
 
+.drawer-fact-hint {
+  display: block;
+}
+
 .drawer-grid-row {
   display: flex;
   flex-wrap: wrap;

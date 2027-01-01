@@ -14,7 +14,7 @@ import {
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { projects } from '../db/schema.js';
-import { badRequest, notFound } from '../errors.js';
+import { badRequest, HttpError, notFound } from '../errors.js';
 import {
   addRoadmapItem,
   addRoadmapMilestone,
@@ -115,6 +115,7 @@ export function registerRoadmapRoutes(app: FastifyInstance, { db, tickets }: Cor
       try {
         return await updateRoadmapItem(toProject(row), tickets, request.params.itemId, body);
       } catch (err) {
+        if (err instanceof HttpError) throw err;
         throw notFound((err as Error).message);
       }
     },

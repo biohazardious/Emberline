@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from 'react';
 import { afterEach, expect, it } from 'vitest';
-import { RadioGroup } from './components/ui/RadioGroup';
+import { RadioGroup, TabList } from './components/ui/RadioGroup';
 import { cleanup, renderDom } from './domRender';
 
 afterEach(cleanup);
@@ -53,4 +53,43 @@ it('only moves where a choice does more than show something', async () => {
   buttons()[1]!.focus();
   await press('ArrowRight');
   expect([chosen(), document.activeElement?.textContent]).toEqual(['b', 'd']);
+});
+
+it('goes through tabs with left, right, Home and End, and leaves up and down to the page', async () => {
+  const Tabs = () => {
+    const [value, setValue] = useState('a');
+    return createElement(
+      TabList,
+      { 'aria-label': 'Views' },
+      ['a', 'b', 'c'].map((id) =>
+        createElement(
+          'button',
+          {
+            key: id,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': value === id,
+            onClick: () => setValue(id),
+          },
+          id,
+        ),
+      ),
+    );
+  };
+  await renderDom(createElement(Tabs));
+  const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const open = () =>
+    tabs().flatMap((b) => (b.getAttribute('aria-selected') === 'true' ? [b.textContent] : []));
+  tabs()[0]!.focus();
+  for (const [key, shown] of [
+    ['ArrowLeft', 'c'],
+    ['Home', 'a'],
+    ['ArrowDown', 'a'],
+    ['ArrowRight', 'b'],
+    ['End', 'c'],
+  ] as const) {
+    await press(key);
+    expect([open(), document.activeElement?.textContent]).toEqual([[shown], shown]);
+  }
+  expect(tabs().map((b) => b.tabIndex)).toEqual([-1, -1, 0]);
 });

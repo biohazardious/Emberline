@@ -93,6 +93,7 @@ export interface UpstreamRequest {
   agents: UpstreamAgents;
   signal: AbortSignal;
   idleTimeoutMs: number;
+  connectTimeoutMs: number;
   maxRedirects?: number;
 }
 
@@ -111,6 +112,20 @@ function send(url: URL, r: UpstreamRequest, authorization: string): Promise<http
       timeout: r.idleTimeoutMs,
     });
     req.on('timeout', () => req.destroy(new GitGatewayError('timeout', `${url.host} stopped answering.`)));
+    // The idle limit is for a server at work; one that does not even take the connection is not there.
+    const unanswered = setTimeout(
+      () =>
+        req.destroy(
+          new GitGatewayError('timeout', `${url.host} did not answer within ${r.connectTimeoutMs / 1000} s.`),
+        ),
+      r.connectTimeoutMs,
+    );
+    const connected = () => clearTimeout(unanswered);
+    req.on('close', connected);
+    req.on('socket', (socket) => {
+      if (socket.connecting) socket.once(secure ? 'secureConnect' : 'connect', connected);
+      else connected();
+    });
     req.on('response', (res) => {
       res.setTimeout(r.idleTimeoutMs, () =>
         res.destroy(new GitGatewayError('timeout', `${url.host} stopped sending.`)),

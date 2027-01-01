@@ -1,5 +1,6 @@
 import {
   type BulkTicketResult,
+  type PermissionMode,
   type Run,
   RUN_STATUS_KINDS,
   type Ticket,
@@ -167,7 +168,11 @@ export function BoardPage({ projectId }: { projectId: string }) {
   const move = async (
     ticket: Ticket,
     target: DropTarget,
-    { skipMerge = false, ...consent }: MergeConsent & { skipMerge?: boolean } = {},
+    {
+      skipMerge = false,
+      permissionMode,
+      ...consent
+    }: MergeConsent & { skipMerge?: boolean; permissionMode?: PermissionMode } = {},
   ) => {
     const column = (allColumns.get(target.status) ?? []).filter((x) => x.id !== ticket.id);
     const position = slotPosition(column, target.beforeId);
@@ -218,9 +223,10 @@ export function BoardPage({ projectId }: { projectId: string }) {
     patchLocal({ ...ticket, status: target.status, position });
     try {
       if (dropAction === 'start') {
-        // One request: the server moves the task only once its agent was accepted, in the task's own mode.
+        // One request: the server moves the task only once its agent was accepted, in the task's own mode unless one is given.
         const started = await api<{ ticket: Ticket; run: Run }>(`/api/tickets/${ticket.id}/start`, 'POST', {
           position,
+          ...(permissionMode ? { permissionMode } : {}),
         });
         patchLocal(started.ticket);
         return;
@@ -309,12 +315,12 @@ export function BoardPage({ projectId }: { projectId: string }) {
           }}
           onChanged={patchLocal}
           armStart={armedStart?.id === open.id ? armedStart.nonce : 0}
-          onMove={(status) => {
+          onMove={(status, permissionMode) => {
             if (status === open.status) return;
             // What a merge answers shows on the board, behind this.
             if (status === 'done') closeTicket();
             setMovedInDrawer(open.id);
-            void move(open, { status, beforeId: status === 'done' ? topOfDone() : null });
+            void move(open, { status, beforeId: status === 'done' ? topOfDone() : null }, { permissionMode });
           }}
           onStep={(by) => {
             const column = allColumns.get(open.status) ?? [];

@@ -178,6 +178,60 @@ afterEach(async () => {
   await t.close();
 });
 
+describe('push to origin', () => {
+  const push = () => send('POST', gitUrl('/push'));
+  const pushLog = async () =>
+    (await send('GET', `/api/projects/${projectId}/repository/push-log`)).json().log;
+  const onOrigin = (branch: string) => has(bare, `refs/heads/${branch}`);
+
+  it('sends the working branch to its own name, also one that is not checked out', async () => {
+    const mine = commit(projectPath, 'b.txt');
+    await send('POST', gitUrl('/fetch'));
+    expect((await send('GET', gitUrl())).json()).toMatchObject({
+      working: 'ahead',
+      workingCounts: { ahead: 1, behind: 0 },
+    });
+    expect((await push()).json()).toEqual({ branch: 'main' });
+    expect(onOrigin('main')).toBe(mine);
+    expect((await send('GET', gitUrl())).json()).toMatchObject({ working: 'up_to_date' });
+
+    git(projectPath, 'branch', 'develop');
+    await send('POST', gitUrl('/working-branch'), { branch: 'develop' });
+    git(projectPath, 'checkout', '-q', 'main');
+    const next = commitOn('develop', 'c.txt');
+    expect((await push()).json()).toEqual({ branch: 'develop' });
+    expect([onOrigin('develop'), onOrigin('main')]).toEqual([next, mine]);
+  });
+
+  it("never forces: origin's own commits stay, and the page then shows them", async () => {
+    const elsewhere = cloneOf(bare);
+    const theirs = commit(elsewhere, 'x.txt');
+    git(elsewhere, 'push', '-q', 'origin', 'main');
+    commit(projectPath, 'b.txt');
+    const res = await push();
+    expect([res.statusCode, res.json().error]).toEqual([409, 'push_rejected']);
+    expect(onOrigin('main')).toBe(theirs);
+    expect((await send('GET', gitUrl())).json()).toMatchObject({ working: 'diverged' });
+    const log = await pushLog();
+    expect(log).toMatchObject({ state: 'failed', branch: 'main' });
+    expect(log.reason).toContain('has commits that are not here');
+  });
+
+  it('tells step by step what it does and how it ended', async () => {
+    expect(await pushLog()).toBeNull();
+    const mine = commit(projectPath, 'b.txt');
+    await push();
+    const log = await pushLog();
+    expect(log).toMatchObject({ state: 'done', branch: 'main', commit: mine.slice(0, 7), reason: null });
+    const text = log.lines.join('\n');
+    expect(text).toMatch(
+      /^\$ git ls-remote origin main\norigin's main is at \w{7}\.\n\$ git push origin main\n/,
+    );
+    expect(text).toMatch(/Writing objects: 100%/);
+    expect(text).toMatch(/refs\/heads\/main/);
+  });
+});
+
 describe('pull from origin', () => {
   it('fast-forwards a push from elsewhere into the working branch and marks those commits as from origin', async () => {
     const elsewhere = cloneOf(bare);

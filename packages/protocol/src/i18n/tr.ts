@@ -638,6 +638,22 @@ const tr: Catalog = {
   'The git request could not be read.': 'Git isteği okunamadı.',
   'The git operation with {host} ran out of time or was stopped.':
     '{host} ile git işleminin süresi doldu ya da işlem durduruldu.',
+  '{host} did not answer within {value} s.': '{host} {value} saniye içinde yanıt vermedi.',
+  'The Git server did not answer in time.': 'Git sunucusu zamanında yanıt vermedi.',
+  'Another Git operation or a merge of this project is still running. Try again when it has ended.':
+    'Bu projede başka bir Git işlemi ya da birleştirme hâlâ sürüyor. Bitince yeniden deneyin.',
+  'A push of this project is already running.': 'Bu projede zaten bir push sürüyor.',
+  "Waiting for this project's other Git operation to end…":
+    'Bu projenin diğer Git işleminin bitmesi bekleniyor…',
+  "origin's {branch} is at {oid}.": "origin'deki {branch} şu an {oid} commit'inde.",
+  'origin has no {branch} yet.': "origin'de henüz {branch} yok.",
+  "origin's {branch} has everything already.": "origin'deki {branch} zaten güncel.",
+  'Sent {size} MB of about {whole} MB ({percent}%), {speed} MB/s':
+    'Yaklaşık {whole} MB içinden {size} MB gönderildi (%{percent}), {speed} MB/sn',
+  'Sent {size} MB, {speed} MB/s': '{size} MB gönderildi, {speed} MB/sn',
+  'Sending about {size} MB, {seconds} s so far':
+    'Yaklaşık {size} MB gönderiliyor, {seconds} saniyedir sürüyor',
+  'Sending, {seconds} s so far': 'Gönderiliyor, {seconds} saniyedir sürüyor',
   '{host} stopped answering.': '{host} yanıt vermeyi bıraktı.',
   '{host} stopped sending.': '{host} veri göndermeyi bıraktı.',
   "{host} redirected to another address; Emberline does not follow it with the account's token.":
@@ -3419,6 +3435,13 @@ const tr: Catalog = {
     'Bu projenin aylık maliyet sınırına ulaşıldı, bu yüzden projede şu an API anahtarıyla hiçbir şey çalışmıyor. Sınırı proje ayarlarında, Kullanım altında yükseltin ya da başka bir ajanla devam edin.',
   'The monthly cost limit is reached, so nothing works on an API key now. Raise the limit in Settings, under Usage limits, or continue with another agent.':
     "Aylık maliyet sınırına ulaşıldı, bu yüzden şu an API anahtarıyla hiçbir şey çalışmıyor. Sınırı Ayarlar'da, Kullanım limitleri altında yükseltin ya da başka bir ajanla devam edin.",
+  '{key} may hold work that is not in the project yet.':
+    '{key} görevinde henüz projeye eklenmemiş iş olabilir.',
+  'An agent is still working on {key}. Stop it first.':
+    '{key} üzerinde hâlâ bir ajan çalışıyor. Önce onu durdurun.',
+  "origin's {branch} has commits that are not here. Pull them in, then push again.":
+    "origin'deki {branch} dalında burada olmayan commit'ler var. Önce onları çekin, sonra yeniden gönderin.",
+  '{local} has no commits here.': '{local} dalında burada hiç commit yok.',
 };
 
 export default tr;

@@ -13,7 +13,7 @@ import { type AgentModel, AgentModelFields } from '../composer/AgentModelFields'
 import { StartNotice, useStartCheck } from '../composer/StartNotice';
 import { TestAccountField } from '../composer/TestAccountField';
 import { modeHint, PermissionModePicker } from '../PermissionModePicker';
-import { PersonaPicker } from '../PersonaBadge';
+import { personaMeta, PersonaPicker } from '../PersonaBadge';
 import { fieldTime, nextNight, startMoment, StartTimeField } from '../StartTime';
 import { Disclosure } from '../ui/Disclosure';
 import { TwoAgentsStart } from './TwoAgentsStart';
@@ -84,6 +84,7 @@ export function DrawerStartSection({
           </div>
           <span className="drawer-label">{t('Persona')}</span>
           <PersonaPicker value={persona} onChange={onPersona} />
+          <p className="muted small">{personaMeta(persona).hint}</p>
           <span className="drawer-label">{t('Permission mode')}</span>
           <PermissionModePicker value={permissionMode} onChange={onPermissionMode} />
           <p className="muted small">{modeHint(permissionMode)}</p>

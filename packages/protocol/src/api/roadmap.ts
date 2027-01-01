@@ -114,6 +114,8 @@ export const UpdateRoadmapItemBody = z
     preferredModel: AgentModelId,
     priority: TicketPriority,
     status: RoadmapItemStatus,
+    /** Done although its task has work on a branch: that work stays out of the project. */
+    withoutMerging: z.boolean(),
   })
   .partial();
 export type UpdateRoadmapItemBody = z.input<typeof UpdateRoadmapItemBody>;

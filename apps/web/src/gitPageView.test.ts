@@ -121,6 +121,30 @@ describe('Git page', () => {
     expect(strip).not.toContain('behind main');
   });
 
+  it('pushes the working branch, and says how many commits wait', async () => {
+    serve(status({ working: 'ahead', workingCounts: { ahead: 3, behind: 0 } }), {
+      'POST /api/projects/p1/git/push': () => ({ branch: 'develop' }),
+    });
+    const view = await open();
+    const button = () => view.container.querySelector<HTMLButtonElement>('#git-push');
+    await waitFor(() => expect(button()?.textContent).toContain('Push develop3'));
+    await click(button()!);
+    await waitFor(() => expect(calls).toContain('POST /api/projects/p1/git/push null'));
+  });
+
+  it('has nothing to push once origin has it all, and offers no push while the branches differ', async () => {
+    serve(status());
+    const view = await open();
+    await waitFor(() =>
+      expect(view.container.querySelector<HTMLButtonElement>('#git-push')?.disabled).toBe(true),
+    );
+    await cleanup();
+    serve(status({ working: 'diverged', sync: sync({ state: 'diverged' }) }));
+    const other = await open();
+    await waitFor(() => expect(other.container.textContent).toContain('Match origin'));
+    expect(other.container.querySelector('#git-push')).toBeNull();
+  });
+
   it('shows the status strip with a tab skeleton', async () => {
     serve(status());
     const view = await open();

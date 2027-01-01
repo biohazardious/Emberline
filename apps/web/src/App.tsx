@@ -351,7 +351,7 @@ function Shell() {
 
         {wizardUsed && (
           <ErrorBoundary resetKey={wizardOpen ? 'open' : 'closed'}>
-            <Suspense>
+            <Suspense fallback={wizardOpen && <PageLoading className="wizard-backdrop wizard-loading" />}>
               <ProjectWizard
                 open={wizardOpen}
                 runnerDown={system.data?.ptyd !== 'connected'}

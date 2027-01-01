@@ -71,7 +71,7 @@ import { isArchived } from '../project-archive.js';
 import type { AgentFileRejection } from '../factory/agent-files.js';
 import type { HealFailure } from '../factory/conflict-heal.js';
 import { runCommit } from '../factory/commit-identity.js';
-import { BRAINSTORM_OUT_REL_PATH, bringBrainstormIdeas } from '../factory/roadmap.js';
+import { BRAINSTORM_OUT_REL_PATH, bringPlanningFiles } from '../factory/roadmap.js';
 import { checkMustNotChange } from './browser-check.js';
 import { hasTwoVersions } from '../runs/branching.js';
 import { EXISTING_TICKETS_MAX, existingTicketsSection } from './existing-tickets.js';
@@ -110,7 +110,7 @@ import {
   type TicketsFileHooks,
 } from '../factory/service.js';
 import { assertTestAccountChoice } from '../test-accounts/store.js';
-import { applyBulkTicketAction, liveRun } from './bulk.js';
+import { applyBulkTicketAction, liveRun, runFacts } from './bulk.js';
 import { ConflictLadder } from './conflict-ladder.js';
 import { TaskContenders } from './contenders.js';
 import { buildTicketExport } from './export.js';
@@ -2374,17 +2374,26 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       return;
     }
 
-    // 0. If this was a standalone Brainstorming run, bring its ideas to main,
+    // 0. If this was a standalone Brainstorming run, bring its plan or ideas to main,
     //    close the idle CLI process, and return immediately without triggering Kanban ticket pipelines.
     if (run.title?.includes('[Brainstorm]')) {
       if (run.worktreePath && run.worktreePath !== projectRow.path) {
-        await bringBrainstormIdeas(toProject(projectRow), run.worktreePath, this).catch((error: unknown) =>
+        try {
+          const since = Date.parse(run.createdAt);
+          const found = await bringPlanningFiles(toProject(projectRow), run.worktreePath, this, since);
+          if (!found && !stale())
+            this.emit('notice', {
+              kind: 'plan_unwritten',
+              projectId: projectRow.id,
+              at: new Date().toISOString(),
+            });
+        } catch (error) {
           this.noticeProject(projectRow.id, {
             file: BRAINSTORM_OUT_REL_PATH,
             rejectedAs: path.join(run.worktreePath, BRAINSTORM_OUT_REL_PATH),
             issue: (error as Error).message.slice(0, 500),
-          }),
-        );
+          });
+        }
       }
       if (!run.endedAt) {
         // Not stopped: a stopped run asks nobody to look at what it changed, and cannot go on.
@@ -3605,6 +3614,18 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (changed.length === 0) return [];
     this.publishTickets(changed);
     return changed.map((id) => this.get(id));
+  }
+
+  /**
+   * Done from outside the board, where nothing merges: refused while an agent works on the task, and
+   * while a run of it has a branch unless the person wants that work left out.
+   */
+  refuseUnmergedDone(ticket: Ticket, withoutMerging = false): void {
+    const facts = runFacts(this.db, [ticket.id]).get(ticket.id);
+    if (facts?.live)
+      throw conflict(`An agent is still working on ${ticket.key}. Stop it first.`, 'run_active');
+    if (facts?.branch && !withoutMerging)
+      throw conflict(`${ticket.key} may hold work that is not in the project yet.`, 'merge_required');
   }
 
   /**

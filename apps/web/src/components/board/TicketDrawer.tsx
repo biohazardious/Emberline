@@ -59,7 +59,8 @@ export function TicketDrawer({
   onChanged: (ticket: Ticket) => void;
   /** Changes (non-zero) when a drop asks this drawer to confirm starting a blocked ticket. */
   armStart: number;
-  onMove: (status: TicketStatus) => void;
+  /** `mode`: what is chosen here, for a move that starts an agent. */
+  onMove: (status: TicketStatus, mode: PermissionMode) => void;
   /** One place up (-1) or down (1) in its column. */
   onStep: (by: -1 | 1) => void;
   place: { first: boolean; last: boolean };
@@ -91,10 +92,7 @@ export function TicketDrawer({
 
   const [confirmStart, setConfirmStart] = useState(armStart > 0);
   useEffect(() => {
-    if (armStart > 0) {
-      setConfirmStart(true);
-      setMode('auto');
-    }
+    if (armStart > 0) setConfirmStart(true);
   }, [armStart]);
 
   const blockerKey = ticket.blockedBy.map((b) => b.id).join(',');
@@ -233,11 +231,12 @@ export function TicketDrawer({
   /** What an agent starts on, and what is merged, is what stands here. Done closes the task. */
   const moveTo = (status: TicketStatus) => {
     if (status === ticket.status) return;
-    if (!dirty || !(status === 'done' || (status === 'in_progress' && startsAgent))) return onMove(status);
+    if (!dirty || !(status === 'done' || (status === 'in_progress' && startsAgent)))
+      return onMove(status, mode);
     if (!title.trim()) return setError(t('The task needs a title.'));
     void act('save', async () => {
       await saveTyped();
-      onMove(status);
+      onMove(status, mode);
     });
   };
 

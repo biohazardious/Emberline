@@ -13,6 +13,7 @@ import {
   type RunDetail,
   type RunRecovery,
   type Ticket,
+  type ProjectRoadmapState,
 } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
@@ -747,6 +748,35 @@ describe('gate re-prompts and the completion tool', () => {
       /already working on the plan or its ideas/,
     );
     await t.runs.stop(run.id);
+  });
+
+  it('takes the plan a run wrote in its own folder, and says so when there is none', async () => {
+    const project = await createProject();
+    const kinds: string[] = [];
+    t.tickets.on('notice', (notice) => kinds.push(notice.kind));
+    const finish = async (write: boolean) => {
+      const run = await t.tickets.startBrainstormRun(project.id, { prompt: '[Roadmap] plan' });
+      await begin(run);
+      if (write) {
+        mkdirSync(path.join(run.worktreePath, '.emberline'), { recursive: true });
+        writeFileSync(
+          path.join(run.worktreePath, '.emberline', 'roadmap-generated.json'),
+          JSON.stringify({ milestones: [{ code: 'M1', title: 'Shop', items: [{ title: 'Basket' }] }] }),
+        );
+      }
+      const passes = trackPipelines();
+      await stop(run);
+      await settled(passes, 1);
+    };
+    await finish(true);
+    expect(kinds).toEqual([]);
+    const state = (await api('GET', `/api/projects/${project.id}/roadmap`)).json() as ProjectRoadmapState;
+    expect(state.milestones.map((m) => [m.title, m.items.map((i) => i.title)])).toContainEqual([
+      'Shop',
+      ['Basket'],
+    ]);
+    await finish(false);
+    expect(kinds).toEqual(['plan_unwritten']);
   });
 
   it('keeps the ideas of two brainstorm runs when nobody looked at the plan between them', async () => {

@@ -70,7 +70,9 @@ export function PlanItemRow({
       onSelect: () => {
         if (
           window.confirm(
-            t('Remove “{title}” from the plan? It cannot be brought back.', { title: item.title }),
+            item.ticketId
+              ? t('Remove “{title}” from the plan? Its task stays on the board.', { title: item.title })
+              : t('Remove “{title}” from the plan? It cannot be brought back.', { title: item.title }),
           )
         )
           void plan.removeItem(item.id);

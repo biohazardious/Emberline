@@ -287,12 +287,12 @@ const tr: Catalog = {
     'Kopyalama burada engellenmiş. Seçip kopyalayın ({what}):',
   '{what}{what2} to copy': 'Kopyalanacak metin: {what}{what2}',
   Close: 'Kapat',
-  'Could not load this view bundle': 'Bu görünümün paketi yüklenemedi',
-  'This view ran into an unexpected error': 'Bu görünüm beklenmedik bir hatayla karşılaştı',
-  'A newer Emberline build may be live or the connection dropped while loading this module.':
-    'Yeni bir Emberline sürümü yayında olabilir ya da bu modül yüklenirken bağlantı kesilmiş olabilir.',
-  'The rest of Emberline is unaffected. You can retry rendering this view or reload the app.':
-    "Emberline'ın geri kalanı etkilenmedi. Bu görünümü yeniden deneyebilir ya da uygulamayı yenileyebilirsiniz.",
+  'This view could not be loaded': 'Bu görünüm yüklenemedi',
+  'This view has a problem': 'Bu görünümde bir sorun çıktı',
+  'Emberline may have been updated, or the connection was lost. Reload the page to go on.':
+    'Emberline güncellenmiş ya da bağlantı kesilmiş olabilir. Devam etmek için sayfayı yenileyin.',
+  'The rest of Emberline still works. Try again, or reload the page.':
+    "Emberline'ın geri kalanı çalışıyor. Yeniden deneyin ya da sayfayı yenileyin.",
   'Reload page': 'Sayfayı yenile',
   'Retrying…': 'Yeniden deneniyor…',
   Retry: 'Yeniden dene',
@@ -530,6 +530,12 @@ const tr: Catalog = {
   Remote: 'Uzak depo',
   'No remote yet': 'Henüz uzak depo yok',
   'Pushing…': 'Push ediliyor…',
+  'Pushing {branch}…': '{branch} push ediliyor…',
+  'Pushed: {branch} on origin is at {commit}.':
+    "Gönderildi: origin'deki {branch} artık {commit} commit'inde.",
+  'Not pushed: {reason}': 'Gönderilemedi: {reason}',
+  'What the push does': "Push'un yaptıkları",
+  'Close the output': 'Çıktıyı kapat',
   'Push main': "main'i push et",
   Refresh: 'Yenile',
   'Edit remote': 'Uzak depoyu düzenle',
@@ -2869,10 +2875,6 @@ const tr: Catalog = {
   'Restart all': 'Hepsini yeniden başlat',
   'Restart {name}': 'Yeniden başlat: {name}',
   'Open {name}': 'Aç: {name}',
-  'Stops it and starts it again with the files as they are now':
-    'Durdurur ve dosyaların şimdiki haliyle yeniden başlatır',
-  'Restarts this app and the projects it uses with their files as they are now':
-    'Bu uygulamayı ve kullandığı projeleri dosyalarının şimdiki haliyle yeniden başlatır',
   'They run from main, with edits that are not committed yet. Restart one to take later edits in.':
     "main'den, henüz commit edilmemiş değişikliklerle birlikte çalışırlar. Sonraki değişiklikleri almak için projeyi yeniden başlatın.",
   'The variable that holds its address': 'Adresini tutan değişken',
@@ -5672,6 +5674,21 @@ const tr: Catalog = {
   'Edit planned task': 'Planlanan görevi düzenle',
   '“{title}” is on the board already. Its text is changed there.':
     '“{title}” zaten panoda. Metni orada değiştirilir.',
+  'The agent finished without writing a plan or ideas. Its run says why.':
+    'Ajan plan ya da fikir yazmadan bitirdi. Nedeni çalışmasında yazıyor.',
+  '{key} has work that may not be in the project yet. Mark it done without merging that work? To merge it, cancel and move the task to Done on the board.':
+    '{key} görevinde henüz projeye eklenmemiş iş olabilir. Bu işi birleştirmeden bitti sayılsın mı? Birleştirmek için vazgeçip görevi panoda Bitti sütununa taşıyın.',
+  'Remove “{title}” from the plan? Its task stays on the board.':
+    '“{title}” plandan kaldırılsın mı? Görevi panoda kalır.',
+  restarting: 'yeniden başlatma',
+  'Restart stops the app and starts it again with the files as they are now.':
+    'Yeniden başlat, uygulamayı durdurur ve dosyaların şimdiki haliyle yeniden başlatır.',
+  'Restart all does the same for the projects it uses too.':
+    'Hepsini yeniden başlat, aynısını kullandığı projeler için de yapar.',
+  'Could not load the usage and budget': 'Kullanım ve bütçe yüklenemedi',
+  'not started': 'başlamadı',
+  skipped: 'atlandı',
+  'Push {branch}': '{branch} dalını push et',
 };
 
 export default tr;

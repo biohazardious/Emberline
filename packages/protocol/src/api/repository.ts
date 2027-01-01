@@ -88,6 +88,21 @@ export const RepositoryStatus = z.object({
 });
 export type RepositoryStatus = z.infer<typeof RepositoryStatus>;
 
+/** A push a person asked for, step by step: what ran, what git said and how it ended. Never a token. */
+export const PushLog = z.object({
+  id: z.string(),
+  state: z.enum(['running', 'done', 'failed']),
+  branch: z.string().nullable(),
+  /** The commit it sends, short. */
+  commit: z.string().nullable(),
+  /** Why it failed. */
+  reason: z.string().nullable(),
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+  lines: z.array(z.string()),
+});
+export type PushLog = z.infer<typeof PushLog>;
+
 export const ConnectRepositoryBody = z.object({
   url: z.string().trim().min(1).max(1000),
   replace: z.boolean().default(false),

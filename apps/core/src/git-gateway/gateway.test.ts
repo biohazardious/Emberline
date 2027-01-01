@@ -19,6 +19,7 @@ import {
   gatewayRemoteBranches,
   type GatewayRemote,
 } from './remote-git.js';
+import { PushRecord } from '../repository/push-log.js';
 import { rmTemp } from '../test-rm.js';
 
 const TOKEN = 'gateway-secret-token';
@@ -117,6 +118,33 @@ describe('the git gateway', () => {
     expect(logs.join('')).not.toMatch(/\/api\/internal\/git\/[A-Za-z0-9_-]{43}/);
     expect(gitIn(repo, 'config', '--get-regexp', '.')).not.toContain('/api/internal/git/');
     expectNoToken();
+  });
+
+  it('tells how far the upload of a watched push is, with no address of its own', async () => {
+    writeFileSync(path.join(repo, 'big.bin'), randomBytes(3 * 1024 ** 2));
+    gitIn(repo, 'add', 'big.bin');
+    commit(repo, 'b.txt');
+    const record = new PushRecord();
+    const told: string[] = [];
+    const live = record.live.bind(record);
+    record.live = (text) => {
+      told.push(text);
+      live(text);
+    };
+    record.about({
+      branch: 'main',
+      commit: gitIn(repo, 'rev-parse', 'HEAD'),
+      origin: `${a.url}/alice/app.git`,
+      known: { credential: cred() },
+    });
+    expect(await gatewayPushBranch(remote(), repo, 'main', undefined, record)).toBe('pushed');
+    expect(told.length).toBeGreaterThan(3);
+    expect(told[0]).toMatch(/^Sent 0\.\d+ MB of about 3\.0 MB \(\d+%\), /);
+    expect(told.at(-1)).toMatch(/^Sent 3\.0 MB of about 3\.0 MB \(99%\), /);
+    const text = record.log.lines.join('\n');
+    expect(text).toContain(`To ${a.url}/alice/app.git`);
+    expect(text).not.toContain('/api/internal/');
+    expect(text.match(/^Sent/gm)).toHaveLength(1);
   });
 
   it('a capability works for one operation: refused after release and after expiry, without reaching the forge', async () => {

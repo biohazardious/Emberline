@@ -84,19 +84,9 @@ export function personaMeta(id: AgentPersona): PersonaMeta {
   return persona ? metaOf(persona) : { id, label: id, shortLabel: id.slice(0, 4).toUpperCase(), hint: '' };
 }
 
-export function PersonaBadge({
-  persona,
-  showFull = false,
-}: {
-  persona: AgentPersona | undefined;
-  showFull?: boolean;
-}) {
+export function PersonaBadge({ persona }: { persona: AgentPersona | undefined }) {
   const meta = personaMeta(persona ?? 'coder');
-  return (
-    <span className={`badge persona-badge persona-${meta.id} mono`} title={meta.hint}>
-      {showFull ? meta.label : meta.shortLabel}
-    </span>
-  );
+  return <span className={`badge persona-badge persona-${meta.id}`}>{meta.label}</span>;
 }
 
 export function PersonaPicker({

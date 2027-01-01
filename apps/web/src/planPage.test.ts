@@ -2,7 +2,7 @@
 import { FactorySettings, type ProjectRoadmapState } from '@emberline/protocol';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from './api';
+import { api, ApiRequestError } from './api';
 import type * as ApiModule from './api';
 import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
 import { PlanPage } from './pages/PlanPage';
@@ -316,6 +316,26 @@ describe('the Plan', () => {
       { status: 'done' },
       'removed',
     ]);
+  });
+
+  it('asks before a task with unmerged work is marked done', async () => {
+    const sent: unknown[] = [];
+    mock({
+      'PATCH /api/projects/p1/roadmap/items/c': (body) => {
+        sent.push(body);
+        if (!(body as { withoutMerging?: boolean }).withoutMerging)
+          throw new ApiRequestError(409, 'merge_required', 'EL-3 may hold work.');
+        return clonePlan();
+      },
+    });
+    const container = await open();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await pick(container, 'More for Score counter', 'Mark done');
+    expect(sent).toEqual([{ status: 'done' }]);
+    expect(container.querySelector('.plan-said')).toBeNull();
+    await pick(container, 'More for Score counter', 'Mark done');
+    expect(ask.mock.calls[1]![0]).toContain('without merging');
+    expect(sent.slice(1)).toEqual([{ status: 'done' }, { status: 'done', withoutMerging: true }]);
   });
 
   it('writes the plan at once or with an agent, and leads to the agent while it works', async () => {

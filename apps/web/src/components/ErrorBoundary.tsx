@@ -65,8 +65,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     const chunkError = isChunkLoadError(error);
     const heading =
-      this.props.title ??
-      (chunkError ? t('Could not load this view bundle') : t('This view ran into an unexpected error'));
+      this.props.title ?? (chunkError ? t('This view could not be loaded') : t('This view has a problem'));
     const detail = errorMessage(error);
 
     return (
@@ -85,11 +84,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <p className="muted small error-boundary-sub">
                 {chunkError
                   ? t(
-                      'A newer Emberline build may be live or the connection dropped while loading this module.',
+                      'Emberline may have been updated, or the connection was lost. Reload the page to go on.',
                     )
-                  : t(
-                      'The rest of Emberline is unaffected. You can retry rendering this view or reload the app.',
-                    )}
+                  : t('The rest of Emberline still works. Try again, or reload the page.')}
               </p>
             </div>
           </div>

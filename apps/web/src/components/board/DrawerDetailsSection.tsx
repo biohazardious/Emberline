@@ -114,7 +114,10 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
       <IssueChips external={ticket.external} />
       <dl className="drawer-facts">
         <dt>{t('Persona')}</dt>
-        <dd title={persona.hint}>{persona.label}</dd>
+        <dd>
+          {persona.label}
+          {persona.hint && <span className="muted small drawer-fact-hint">{persona.hint}</span>}
+        </dd>
         {/* Two agents on one task stand side by side further down. */}
         {run && !run.contender && (
           <>

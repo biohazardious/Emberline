@@ -38,7 +38,7 @@ const boardOrder = (a: Ticket, b: Ticket) =>
  */
 export const liveRun = () => and(runStillActive(), notInArray(runs.state, ['done', 'failed']));
 
-function runFacts(db: Db, ticketIds: string[]): Map<string, RunFacts> {
+export function runFacts(db: Db, ticketIds: string[]): Map<string, RunFacts> {
   const facts = new Map<string, RunFacts>();
   if (ticketIds.length === 0) return facts;
   const rows = db

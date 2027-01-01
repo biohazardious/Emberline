@@ -18,6 +18,7 @@ import {
 } from './domRender';
 import { isKept } from './keptDrafts';
 import { TicketDrawer } from './components/board/TicketDrawer';
+import { MODES } from './components/PermissionModePicker';
 import { testRun } from './testRun';
 
 // Nothing the drawer reads on its own matters here; every read fails as a 404.
@@ -187,10 +188,10 @@ describe('TicketDrawer', () => {
     const facts = () =>
       [...document.querySelectorAll('.drawer-facts :is(dt, dd)')].map((el) => el.textContent);
     await renderDom(drawer('ready', undefined, { persona: 'architect' }));
-    expect(facts()).toEqual(['Persona', 'Architect']);
+    expect(facts()).toEqual(['Persona', expect.stringMatching(/^Architect.*repo structure$/)]);
     await cleanup();
     await renderDom(drawer('in_progress', testRun('r1', { persona: 'qa', agent: 'claude', model: 'opus' })));
-    expect(facts()).toEqual(['Persona', 'QA', 'Agent', 'Claude, opus']);
+    expect(facts()).toEqual(['Persona', expect.stringMatching(/^QA/), 'Agent', 'Claude, opus']);
   });
 
   it('offers no start while the agent works', async () => {
@@ -374,12 +375,32 @@ describe('what was typed in a task', () => {
     await move('ready');
     expect(saved).toEqual([]);
     await move('done');
-    await waitFor(() => expect(onMove.mock.calls).toEqual([['ready'], ['done']]));
+    await waitFor(() =>
+      expect(onMove.mock.calls).toEqual([
+        ['ready', 'auto'],
+        ['done', 'auto'],
+      ]),
+    );
     expect(saved).toEqual([expect.objectContaining({ attachments: [expect.anything()] })]);
     await typeInto(document.querySelector<HTMLTextAreaElement>('.drawer textarea')!, 'Do it well');
     await move('in_progress');
     await waitFor(() => expect(onMove).toHaveBeenCalledTimes(3));
     expect(saved[1]).toMatchObject({ body: 'Do it well' });
+  });
+
+  it('hands over the permission chosen for a move that starts an agent', async () => {
+    onMove.mockClear();
+    await renderDom(drawer('ready'));
+    await click(getButton('Options'));
+    const ask = MODES.find((m) => m.value === 'default')!.label;
+    await click(
+      [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === ask)!,
+    );
+    const column = [...document.querySelectorAll('.drawer label')].find((l) =>
+      l.textContent?.startsWith('Column'),
+    )!;
+    await choose(column.querySelector<HTMLButtonElement>('.ui-select')!, 'in_progress');
+    await waitFor(() => expect(onMove.mock.calls).toEqual([['in_progress', 'default']]));
   });
 
   it('asks before a link loses attached files', async () => {

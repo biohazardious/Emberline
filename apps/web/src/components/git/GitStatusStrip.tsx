@@ -12,10 +12,13 @@ import {
   tagsDifferText,
   tagsLikeBranchesText,
 } from '../../gitPage';
+import { usePushLog } from '../../hooks/usePushLog';
 import { NARROW, useMediaQuery } from '../../hooks/mediaQuery';
 import { taskPath } from '../../projectPaths';
 import { projectSettingsPath } from '../../projectSettingsSections';
+import { commits } from '../../repository';
 import { timeAgo } from '../../time';
+import { PushOutput } from '../PushOutput';
 import { HelpHint, MoreMenu, Switch } from '../ui';
 import {
   BlockingRuns,
@@ -27,11 +30,11 @@ import {
   setAsideNoteText,
 } from './MatchOriginDialog';
 import { Select } from '../ui/Select';
-import { t, tx } from '../../i18n';
+import { t, tServer, tx } from '../../i18n';
 
 export { BlockingRuns, type BlockingRun, GitProblemBanner, type Problem, problemOf, setAsideNoteText };
 
-type Action = 'branch' | 'autopull' | 'fetch' | 'pull' | 'match' | 'ticket';
+type Action = 'branch' | 'autopull' | 'fetch' | 'pull' | 'push' | 'match' | 'ticket';
 
 /** The strip at the top of the Git page: working branch, sync status, auto-pull switch and contextual action. */
 export function GitStatusStrip({
@@ -52,6 +55,7 @@ export function GitStatusStrip({
   const [confirmMatch, setConfirmMatch] = useState(false);
   const [matchBlocked, setMatchBlocked] = useState<Problem | null>(null);
   const [allFiles, setAllFiles] = useState(false);
+  const pushed = usePushLog(projectId, () => void client.invalidateQueries({ queryKey: ['git', projectId] }));
 
   const branches = useQuery({
     queryKey: ['git', projectId, 'branches'],
@@ -124,7 +128,22 @@ export function GitStatusStrip({
     status.sync.state === 'diverged' ||
     (status.sync.state === 'conflict' && (matchState === 'diverged' || matchState === 'rewritten'));
   const hasBannerAction = offerMatch || status.sync.state === 'conflict';
-  const anyBusy = busy !== null;
+  const pushing = busy === 'push' || pushed.running;
+  const anyBusy = busy !== null || pushing;
+  const waiting = status.working === 'ahead' ? (status.workingCounts?.ahead ?? 0) : 0;
+  const pushWorks = ['ahead', 'unpublished', 'unknown'].includes(status.working);
+  const push = () =>
+    run('push', async () => {
+      try {
+        await pushed.watch(() => api(`${base}/push`, 'POST'));
+      } catch (e) {
+        // origin was read again: the strip shows what it has.
+        void refresh();
+        throw e;
+      }
+    });
+  // The output says itself why a push failed.
+  const told = pushed.log?.state === 'failed' && tServer(pushed.log.reason ?? '') === problem?.text;
 
   return (
     <section className="panel git-strip" aria-label={t('Git status')}>
@@ -203,6 +222,25 @@ export function GitStatusStrip({
               onClick={() => void run('pull', () => api(`${base}/pull`, 'POST'))}
             >
               {t('Pull')}
+            </button>
+          )}
+          {!hasBannerAction && status.hasOrigin && (
+            <button
+              id="git-push"
+              type="button"
+              className="btn btn-sm git-push"
+              disabled={anyBusy || !pushWorks}
+              onClick={() => void push()}
+            >
+              <span className="git-push-name">
+                {pushing ? t('Pushing…') : t('Push {branch}', { branch: status.workingBranch })}
+              </span>
+              {waiting > 0 && !pushing && <span className="badge mono">{waiting}</span>}
+              {waiting > 0 && (
+                <span className="sr-only">
+                  {t('{commits} not on origin yet', { commits: commits(waiting) })}
+                </span>
+              )}
             </button>
           )}
           <MoreMenu
@@ -346,7 +384,8 @@ export function GitStatusStrip({
         </div>
       )}
 
-      {problem && <GitProblemBanner projectId={projectId} problem={problem} />}
+      <PushOutput log={pushed.log} onClose={pushed.close} />
+      {problem && !told && <GitProblemBanner projectId={projectId} problem={problem} />}
 
       {confirmMatch && (
         <MatchOriginDialog

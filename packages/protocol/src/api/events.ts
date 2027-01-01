@@ -7,7 +7,7 @@ import { SchedulerState } from './scheduler.js';
 import { Ticket } from './tickets.js';
 
 /** An agent wrote a factory file core could not use; it is kept as `rejectedAs` for a look. */
-export const ProjectNotice = z.object({
+export const AgentFileRejected = z.object({
   kind: z.literal('agent_file_rejected'),
   projectId: z.string(),
   /** Workspace-relative path the agent wrote, e.g. `.emberline/roadmap-generated.json`. */
@@ -17,6 +17,16 @@ export const ProjectNotice = z.object({
   issue: z.string(),
   at: z.string(),
 });
+export type AgentFileRejected = z.infer<typeof AgentFileRejected>;
+
+/** An agent asked for a plan or for ideas finished without writing any. */
+export const PlanUnwritten = z.object({
+  kind: z.literal('plan_unwritten'),
+  projectId: z.string(),
+  at: z.string(),
+});
+
+export const ProjectNotice = z.discriminatedUnion('kind', [AgentFileRejected, PlanUnwritten]);
 export type ProjectNotice = z.infer<typeof ProjectNotice>;
 
 /** Core -> browser push channel. */

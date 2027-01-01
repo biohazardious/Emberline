@@ -1,3 +1,4 @@
+import net from 'node:net';
 import { execFile } from 'node:child_process';
 import { createServer, type IncomingMessage, type RequestListener, type Server } from 'node:http';
 import { Readable } from 'node:stream';
@@ -29,6 +30,7 @@ const request = (url: string, extra: Partial<UpstreamRequest> = {}): UpstreamReq
   agents,
   signal: AbortSignal.timeout(10_000),
   idleTimeoutMs: 5_000,
+  connectTimeoutMs: 5_000,
   ...extra,
 });
 const drain = async (res: IncomingMessage) => {
@@ -55,6 +57,23 @@ afterEach(async () => {
 });
 
 describe('openUpstream', () => {
+  it('gives up in seconds on a server that does not take the connection', async () => {
+    const silent = net.createServer(); // never answers the TLS handshake
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const host = `https://127.0.0.1:${(silent.address() as net.AddressInfo).port}`;
+    const asked = openUpstream(
+      request(`${host}/alice/app.git/info/refs?service=git-upload-pack`, {
+        connectTimeoutMs: 200,
+        credential: { serverUrl: host, username: 'alice', token: TOKEN },
+      }),
+    );
+    await expect(asked).rejects.toMatchObject({
+      code: 'timeout',
+      message: expect.stringMatching(/did not answer within/),
+    });
+    silent.close();
+  });
+
   it('sends only its own Authorization, and refuses a URL outside the account server before sending', async () => {
     const res = await openUpstream(
       request(`${a.url}/alice/app.git/info/refs?service=git-upload-pack`, {
@@ -86,7 +105,7 @@ describe('openUpstream', () => {
       const viaGlobal = await new Promise((resolve, reject) =>
         http.get(url, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject));
       const agents = new UpstreamAgents();
-      const res = await openUpstream({ url: new URL(process.env.EMB_URL), method: 'GET', headers: {}, credential: JSON.parse(process.env.EMB_CRED), agents, signal: AbortSignal.timeout(10_000), idleTimeoutMs: 5_000 });
+      const res = await openUpstream({ url: new URL(process.env.EMB_URL), method: 'GET', headers: {}, credential: JSON.parse(process.env.EMB_CRED), agents, signal: AbortSignal.timeout(10_000), idleTimeoutMs: 5_000, connectTimeoutMs: 5_000 });
       res.resume();
       agents.destroy();
       console.log(JSON.stringify({ viaGlobal, own: res.statusCode }));

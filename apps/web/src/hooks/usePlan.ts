@@ -13,7 +13,7 @@ import type {
   UpdateRoadmapItemBody,
 } from '@emberline/protocol';
 import { useEffect, useRef, useState } from 'react';
-import { api, errorMessage } from '../api';
+import { api, ApiRequestError, errorMessage } from '../api';
 import { useRuns, useTickets } from './liveData';
 import { TOLD_MS, useApi } from './useApi';
 import { milestoneTitle } from '../planFilter';
@@ -127,7 +127,19 @@ export function usePlan(projectId: string) {
       act(id, () => change(`items/${id}`, 'PATCH', body)),
     removeItem: (id: string) => act(id, () => change(`items/${id}`, 'DELETE')),
     setDone: (item: RoadmapItem, done: boolean) =>
-      act(item.id, () => change(`items/${item.id}`, 'PATCH', { status: done ? 'done' : 'planned' })),
+      act(item.id, async () => {
+        const path = `items/${item.id}`;
+        try {
+          await change(path, 'PATCH', { status: done ? 'done' : 'planned' });
+        } catch (e) {
+          if (!(e instanceof ApiRequestError && e.code === 'merge_required')) throw e;
+          const question = t(
+            '{key} has work that may not be in the project yet. Mark it done without merging that work? To merge it, cancel and move the task to Done on the board.',
+            { key: item.ticketKey ?? item.title },
+          );
+          if (window.confirm(question)) await change(path, 'PATCH', { status: 'done', withoutMerging: true });
+        }
+      }),
     setAgent: (id: string, preferredAgent: AgentId, preferredModel: AgentModelId) =>
       act(id, () => change(`items/${id}`, 'PATCH', { preferredAgent, preferredModel })),
     /** Puts items on the board, and starts them when asked to. */

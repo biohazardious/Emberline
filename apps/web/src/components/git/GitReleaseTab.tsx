@@ -31,6 +31,15 @@ const STEP_ICON = {
   failed: X,
 } as const;
 
+/** The same for who cannot see the icon. */
+const STEP_STATUS = {
+  pending: t('not started'),
+  running: t('running'),
+  done: t('done'),
+  skipped: t('skipped'),
+  failed: t('failed'),
+} as const;
+
 /** A job's steps with their statuses and details, in the order they run. */
 function JobSteps({ job, status }: { job: ReleaseJob; status: GitPageStatus }) {
   return (
@@ -42,7 +51,7 @@ function JobSteps({ job, status }: { job: ReleaseJob; status: GitPageStatus }) {
             <Icon className={`icon${step.status === 'running' ? ' icon-spin' : ''}`} aria-hidden />
             <span>
               {releaseStepText(step.name, status, job.version, job.working)}
-              <span className="sr-only"> ({step.status})</span>
+              <span className="sr-only"> ({STEP_STATUS[step.status]})</span>
               {step.detail && <span className="muted small"> {tServer(step.detail)}</span>}
             </span>
           </li>

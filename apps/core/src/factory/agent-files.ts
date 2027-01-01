@@ -1,6 +1,6 @@
 import { rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { firstZodIssue, type ProjectNotice } from '@emberline/protocol';
+import { firstZodIssue, type AgentFileRejected } from '@emberline/protocol';
 import type { z } from 'zod';
 import { readProjectText } from './project-text.js';
 
@@ -38,7 +38,7 @@ export function rejectedPathOf(relPath: string): string {
 }
 
 /** A rejected agent file: what was written, where it was kept, and why. */
-export type AgentFileRejection = Pick<ProjectNotice, 'file' | 'rejectedAs' | 'issue'>;
+export type AgentFileRejection = Pick<AgentFileRejected, 'file' | 'rejectedAs' | 'issue'>;
 
 /**
  * Moves a rejected agent file aside (replacing an older rejection of the same file), so it is not

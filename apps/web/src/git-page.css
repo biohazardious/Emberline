@@ -36,6 +36,12 @@
   margin-left: auto;
 }
 
+.git-push-name {
+  overflow: hidden;
+  max-width: 200px;
+  text-overflow: ellipsis;
+}
+
 .git-branch-select {
   max-width: 240px;
 }

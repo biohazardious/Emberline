@@ -5,6 +5,7 @@ import { useModalFocus } from '../hooks/useModalFocus';
 import { IssueImportTab } from './issueImport/IssueImportTab';
 import { IssueSyncTab } from './issueImport/IssueSyncTab';
 import './board/board-ux.css';
+import { TabList } from './ui/RadioGroup';
 import { t } from '../i18n';
 
 type Tab = 'import' | 'sync';
@@ -49,7 +50,7 @@ export function IssueImportDialog({
             <X className="icon" aria-hidden />
           </button>
         </header>
-        <div className="segmented" role="tablist" aria-label={t('Issue import')}>
+        <TabList className="segmented" aria-label={t('Issue import')}>
           {(['import', 'sync'] as const).map((id) => (
             <button
               key={id}
@@ -62,7 +63,7 @@ export function IssueImportDialog({
               {id === 'import' ? t('Import') : t('Sync')}
             </button>
           ))}
-        </div>
+        </TabList>
         {tab === 'import' ? (
           <IssueImportTab projectId={projectId} onImported={onImported} />
         ) : (

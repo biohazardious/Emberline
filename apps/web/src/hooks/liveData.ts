@@ -190,6 +190,10 @@ export function LiveEvents(): null {
           void invalidateModelCatalog(client);
           break;
         case 'project_notice':
+          if (event.notice.kind === 'plan_unwritten') {
+            toastError(t('The agent finished without writing a plan or ideas. Its run says why.'));
+            break;
+          }
           toastError(
             t("An agent's {file} was ignored ({issue}). It is kept as {rejectedAs}.", {
               file: event.notice.file,

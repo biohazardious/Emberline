@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { ProjectNotice, ProjectRoadmapState, Run } from '@emberline/protocol';
+import type { AgentFileRejected, ProjectRoadmapState, Run, Ticket } from '@emberline/protocol';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runs } from './db/schema.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 let t: TestApp;
@@ -22,6 +24,12 @@ const api = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?:
 async function createProject(): Promise<{ id: string; path: string }> {
   return (await api('POST', '/api/projects', { name: 'Roadmap App' })).json().project;
 }
+
+const createTask = async (projectId: string, title: string): Promise<Ticket> =>
+  (await api('POST', `/api/projects/${projectId}/tickets`, { title })).json();
+
+const planOf = async (projectId: string): Promise<ProjectRoadmapState> =>
+  (await api('GET', `/api/projects/${projectId}/roadmap`)).json();
 
 const itemTitles = (state: ProjectRoadmapState) =>
   state.milestones.flatMap((m) => m.items.map((i) => i.title));
@@ -314,8 +322,8 @@ describe('roadmap-generated.json from an agent', () => {
   async function readWith(content: string) {
     const project = await createProject();
     await api('GET', `/api/projects/${project.id}/roadmap`);
-    const notices: ProjectNotice[] = [];
-    t.tickets.on('notice', (n) => notices.push(n));
+    const notices: AgentFileRejected[] = [];
+    t.tickets.on('notice', (n) => n.kind === 'agent_file_rejected' && notices.push(n));
     mkdirSync(path.join(project.path, '.emberline'), { recursive: true });
     writeFileSync(path.join(project.path, GENERATED), content);
     const res = await api('GET', `/api/projects/${project.id}/roadmap`);
@@ -425,6 +433,55 @@ describe('changing the plan by hand', () => {
     expect(moved).toMatchObject([{ id: item.id, title: 'Take cards', description: 'And cash.' }]);
   });
 
+  it('marks a task done without merging its work only when asked to', async () => {
+    const project = await createProject();
+    const task = await createTask(project.id, 'Checkout');
+    const item = async () =>
+      (await planOf(project.id)).milestones.flatMap((m) => m.items).find((i) => i.title === 'Checkout')!;
+    const url = `/api/projects/${project.id}/roadmap/items/${(await item()).id}`;
+    const setRun = (state: string) =>
+      t.db.update(runs).set({ state, stateChangedAt: new Date() }).where(eq(runs.id, 'work')).run();
+    t.db
+      .insert(runs)
+      .values({
+        id: 'work',
+        projectId: project.id,
+        ticketId: task.id,
+        agent: 'claude',
+        state: 'working',
+        worktreePath: path.join(t.dir, 'wt-work'),
+        branch: 'emberline/work',
+        hookTokenHash: 'h',
+        stateChangedAt: new Date(),
+        createdAt: new Date(),
+      })
+      .run();
+
+    const busy = await api('PATCH', url, { status: 'done', withoutMerging: true });
+    expect([busy.statusCode, busy.json().error]).toEqual([409, 'run_active']);
+    setRun('done');
+    const refused = await api('PATCH', url, { status: 'done' });
+    expect([refused.statusCode, refused.json().error]).toEqual([409, 'merge_required']);
+    expect(t.tickets.get(task.id).status).not.toBe('done');
+    expect((await item()).status).not.toBe('done');
+
+    expect((await api('PATCH', url, { status: 'done', withoutMerging: true })).statusCode).toBe(200);
+    expect(t.tickets.get(task.id).status).toBe('done');
+    expect((await item()).status).toBe('done');
+  });
+
+  it('keeps a task of the board out of the plan once it was removed from it', async () => {
+    const project = await createProject();
+    const task = await createTask(project.id, 'Checkout');
+    await createTask(project.id, 'Search');
+    const item = (await planOf(project.id)).milestones
+      .flatMap((m) => m.items)
+      .find((i) => i.title === 'Checkout')!;
+    await api('DELETE', `/api/projects/${project.id}/roadmap/items/${item.id}`);
+    expect(itemTitles(await planOf(project.id))).toEqual(['Search']);
+    expect(t.tickets.find(task.id)).toBeDefined();
+  });
+
   it('suggests ideas without removing the ones that are there', async () => {
     const project = await createProject();
     mkdirSync(path.join(project.path, '.emberline'), { recursive: true });
@@ -450,8 +507,8 @@ describe('brainstorm-suggestions.json from an agent', () => {
   it('rejects an unknown persona and keeps the file', async () => {
     const project = await createProject();
     await api('GET', `/api/projects/${project.id}/roadmap`);
-    const notices: ProjectNotice[] = [];
-    t.tickets.on('notice', (n) => notices.push(n));
+    const notices: AgentFileRejected[] = [];
+    t.tickets.on('notice', (n) => n.kind === 'agent_file_rejected' && notices.push(n));
     writeFileSync(
       path.join(project.path, '.emberline', 'brainstorm-suggestions.json'),
       JSON.stringify({ suggestions: [{ title: 'Dark mode', persona: 'designer' }] }),

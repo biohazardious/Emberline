@@ -44,6 +44,8 @@ import { DEMO_IFRAME_SANDBOX } from '../sandbox';
 import { PreviewPageBar } from './PreviewPageBar';
 import { Disclosure } from './ui/Disclosure';
 import './projectStatus/project-status.css';
+import { HelpHint } from './ui/HelpHint';
+import { TabList } from './ui/RadioGroup';
 import { t, tServer } from '../i18n';
 
 type PreviewStatus = RunPreviewStatus | MainPreviewStatus;
@@ -147,7 +149,7 @@ export function PreviewAndBuildView({
     <div className="preview-build">
       {hint}
       <div className="preview-build-switch">
-        <div className="segmented" role="tablist" aria-label={t('Preview view')}>
+        <TabList className="segmented" aria-label={t('Preview view')}>
           <button
             type="button"
             role="tab"
@@ -167,7 +169,7 @@ export function PreviewAndBuildView({
           >
             <Package className="icon" aria-hidden /> {t('Static build')}
           </button>
-        </div>
+        </TabList>
         {/* The static view shows its own freshness line in its header. */}
         {!showStatic && freshness}
       </div>
@@ -310,11 +312,17 @@ function ContainerPreview({
               type="button"
               className="btn btn-sm"
               disabled={busy}
-              title={t('Stops it and starts it again with the files as they are now')}
               onClick={() => void act('start', again)}
             >
               <RefreshCw className="icon" aria-hidden /> {t('Restart')}
             </button>
+          )}
+          {status.status === 'running' && (
+            <HelpHint topic={t('restarting')}>
+              {t('Restart stops the app and starts it again with the files as they are now.')}
+              {status.uses?.some((u) => !u.leftOut) &&
+                ` ${t('Restart all does the same for the projects it uses too.')}`}
+            </HelpHint>
           )}
           {status.status === 'running' && status.url && (
             <>
@@ -480,7 +488,6 @@ function UsedProjects({
           type="button"
           className="btn btn-sm container-preview-restart-all"
           disabled={busy}
-          title={t('Restarts this app and the projects it uses with their files as they are now')}
           onClick={onRestartAll}
         >
           <RefreshCw className="icon" aria-hidden /> {t('Restart all')}

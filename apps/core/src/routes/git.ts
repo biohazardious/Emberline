@@ -37,6 +37,7 @@ export function registerGitRoutes(app: FastifyInstance, git: GitPageService): vo
   app.patch<P>('/api/projects/:id/git', async (r) => git.updateSettings(r.params.id, r.body));
   app.post<P>('/api/projects/:id/git/fetch', async (r) => git.fetch(r.params.id));
   app.post<P>('/api/projects/:id/git/pull', async (r) => git.pull(r.params.id, { auto: false }));
+  app.post<P>('/api/projects/:id/git/push', async (r) => git.push(r.params.id));
   app.post<P>('/api/projects/:id/git/pull/ticket', async (r) => git.pullTicket(r.params.id));
   app.get<P>('/api/projects/:id/git', async (r) => git.status(r.params.id));
   app.post<P>('/api/projects/:id/git/release/draft', async (r) => git.draftRelease(r.params.id));

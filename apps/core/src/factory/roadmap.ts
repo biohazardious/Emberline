@@ -50,6 +50,8 @@ interface StoredRoadmapFile {
   suggestions: BrainstormSuggestion[];
   /** Titles of the ideas a person dismissed or made tasks of: an agent's file does not bring them back. */
   decidedIdeas?: string[];
+  /** Tasks on the board that a person took out of the plan: reading the board does not bring them back. */
+  removedTickets?: string[];
   updatedAt: string;
 }
 
@@ -63,6 +65,10 @@ function lockedByProject<A extends [Project, ...unknown[]], R>(fn: (...args: A) 
 }
 export const BRAINSTORM_OUT_REL_PATH = '.emberline/brainstorm-suggestions.json';
 const ROADMAP_GEN_OUT_REL_PATH = '.emberline/roadmap-generated.json';
+/** What an agent asked for a plan or for ideas writes. */
+const PLANNING_OUT_REL_PATHS = [ROADMAP_GEN_OUT_REL_PATH, BRAINSTORM_OUT_REL_PATH];
+/** When such a file was last taken into each project's plan. */
+const planningTakenAt = new Map<string, number>();
 
 function defaultRoutingForPersona(
   persona: AgentPersona,
@@ -1053,6 +1059,7 @@ async function readOrInitRoadmapFile(
   const agentRoadmapGenPath = path.join(project.path, ROADMAP_GEN_OUT_REL_PATH);
   const generated = await readAgentFile(project.path, ROADMAP_GEN_OUT_REL_PATH, GeneratedRoadmapFile);
   if (generated) {
+    planningTakenAt.set(project.id, Date.now());
     const read = generated;
     if (!read.ok) {
       ticketService.noticeProject(
@@ -1150,6 +1157,7 @@ async function readOrInitRoadmapFile(
   const agentBrainstormPath = path.join(project.path, BRAINSTORM_OUT_REL_PATH);
   const brainstormed = await readAgentFile(project.path, BRAINSTORM_OUT_REL_PATH, BrainstormSuggestionsFile);
   if (brainstormed) {
+    planningTakenAt.set(project.id, Date.now());
     const read = brainstormed;
     if (!read.ok) {
       ticketService.noticeProject(
@@ -1196,7 +1204,7 @@ async function readOrInitRoadmapFile(
 
   // Sync ticket statuses & auto-import any new tickets created outside the roadmap
   const ticketById = new Map(projectTickets.map((t) => [t.id, t]));
-  const linkedTicketIds = new Set<string>();
+  const linkedTicketIds = new Set<string>(stored.removedTickets);
 
   for (const ms of stored.milestones) {
     // Strip any accidental brainstorm/roadmap meta-tickets that may have been imported earlier
@@ -1351,19 +1359,27 @@ async function getProjectRoadmapUnlocked(
 }
 
 /**
- * Ideas a brainstorm run wrote in its own folder go where the Plan page reads them. Those of a run
+ * The plan or the ideas a run wrote in its own folder go where the Plan page reads them. Those of a run
  * before it that nobody looked at yet are taken into the plan first, so neither takes the other's place.
+ * Says whether anything of the run, started at `since`, is there.
  */
-async function bringBrainstormIdeasUnlocked(
+async function bringPlanningFilesUnlocked(
   project: Project,
   worktreePath: string,
   ticketService: TicketService,
-): Promise<void> {
-  const ideas = await readProjectText(worktreePath, BRAINSTORM_OUT_REL_PATH);
-  if (ideas === null) return;
-  if (existsSync(path.join(project.path, BRAINSTORM_OUT_REL_PATH)))
-    await readOrInitRoadmapFile(project, ticketService);
-  await writeProjectText(project.path, BRAINSTORM_OUT_REL_PATH, ideas);
+  since: number,
+): Promise<boolean> {
+  let found = (planningTakenAt.get(project.id) ?? 0) >= since;
+  for (const file of PLANNING_OUT_REL_PATHS) {
+    const waiting = existsSync(path.join(project.path, file));
+    found ||= waiting;
+    const written = await readProjectText(worktreePath, file);
+    if (written === null) continue;
+    found = true;
+    if (waiting) await readOrInitRoadmapFile(project, ticketService);
+    await writeProjectText(project.path, file, written);
+  }
+  return found;
 }
 
 async function addRoadmapMilestoneUnlocked(
@@ -1490,7 +1506,7 @@ async function autoGenerateProjectRoadmapUnlocked(
       `[Roadmap] Auto-Generate Structured Milestones & Roadmap for **${project.name}**:`,
       focusClause,
       `1. Read \`PROJECT.md\` and inspect the files in \`${project.path}\`.`,
-      `2. Write a comprehensive, project-tailored roadmap JSON file to \`${project.path}/.emberline/roadmap-generated.json\` with the exact structure:`,
+      `2. Write a comprehensive, project-tailored roadmap JSON file to \`${ROADMAP_GEN_OUT_REL_PATH}\` in your working folder with the exact structure:`,
       `{"visionSummary": "1-2 sentence executive summary of ${project.name}", "milestones": [{"code": "M1", "title": "...", "description": "...", "items": [{"title": "...", "description": "Detailed implementation spec", "persona": "${personaChoices()}", "category": "architecture|feature|ui_ux|performance|qa_security", "priority": 2}]}]}`,
       `3. Include 4 clear milestones (M1..M4) with 2-4 concrete, non-duplicate tasks per milestone tailored strictly to **${project.name}**. Do NOT modify application source files in this run.`,
     ].join('\n');
@@ -1612,6 +1628,9 @@ async function updateRoadmapItemUnlocked(
   }
   const destMs = stored.milestones.find((m) => m.id === patch.milestoneId || m.code === patch.milestoneId);
   if (patch.milestoneId !== undefined && !destMs) throw new Error('Milestone not found');
+  const ticket = found.ticketId ? ticketService.find(found.ticketId) : undefined;
+  if (patch.status === 'done' && ticket && ticket.status !== 'done')
+    ticketService.refuseUnmergedDone(ticket, patch.withoutMerging);
 
   if (patch.title !== undefined) found.title = patch.title.trim();
   if (patch.description !== undefined) found.description = patch.description.trim();
@@ -1654,17 +1673,8 @@ async function updateRoadmapItemUnlocked(
 
   if (patch.status !== undefined) {
     found.status = patch.status;
-    if (found.ticketId) {
-      try {
-        if (patch.status === 'done') {
-          ticketService.update(found.ticketId, { status: 'done' });
-        } else if (patch.status === 'planned') {
-          ticketService.update(found.ticketId, { status: 'ready' });
-        }
-      } catch {
-        // Ignore if linked ticket was removed
-      }
-    }
+    if (ticket && patch.status === 'done') ticketService.update(ticket.id, { status: 'done' });
+    if (ticket && patch.status === 'planned') ticketService.update(ticket.id, { status: 'ready' });
   }
 
   if (destMs && destMs !== sourceMs) {
@@ -1690,7 +1700,14 @@ async function deleteRoadmapItemUnlocked(
     return toRoadmapState(project, stored);
   }
   for (const ms of stored.milestones) {
-    ms.items = ms.items.filter((i) => i.id !== itemId);
+    const removed = ms.items.find((i) => i.id === itemId);
+    if (!removed) continue;
+    ms.items = ms.items.filter((i) => i !== removed);
+    if (removed.ticketId) {
+      const onBoard = new Set(ticketService.list(project.id).map((t) => t.id));
+      const ids = [...(stored.removedTickets ?? []), removed.ticketId];
+      stored.removedTickets = ids.filter((id) => onBoard.has(id));
+    }
   }
   // Also allow dismissing a suggestion by ID
   decideIdeas(
@@ -1736,7 +1753,7 @@ async function runProjectBrainstormUnlocked(
       ...(named.length > 0
         ? [`   The milestones: ${named.map((m) => `${m.code} is "${m.title}"`).join(', ')}.`]
         : []),
-      `4. IMPORTANT: Every suggestion MUST be 100% relevant to **${project.name}**. Do NOT modify source files or create \`.emberline/new-tickets.json\`—only write \`${project.path}/.emberline/brainstorm-suggestions.json\`.`,
+      `4. IMPORTANT: Every suggestion MUST be 100% relevant to **${project.name}**. Do NOT modify source files or create \`.emberline/new-tickets.json\`—only write \`${BRAINSTORM_OUT_REL_PATH}\` in your working folder.`,
     ].join('\n');
 
     agentRun = await ticketService.startBrainstormRun(project.id, {
@@ -1884,7 +1901,7 @@ async function dispatchRoadmapItemsUnlocked(
 }
 
 export const getProjectRoadmap = lockedByProject(getProjectRoadmapUnlocked);
-export const bringBrainstormIdeas = lockedByProject(bringBrainstormIdeasUnlocked);
+export const bringPlanningFiles = lockedByProject(bringPlanningFilesUnlocked);
 export const addRoadmapMilestone = lockedByProject(addRoadmapMilestoneUnlocked);
 export const updateRoadmapMilestone = lockedByProject(updateRoadmapMilestoneUnlocked);
 export const deleteRoadmapMilestone = lockedByProject(deleteRoadmapMilestoneUnlocked);
