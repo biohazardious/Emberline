@@ -4,13 +4,25 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.28.0] - 2027-01-02
+
 ### Added
 
 - **Skills for a single project**: under **Project settings → Agents → Skills** you can upload folders with a `SKILL.md`, as groups of projects already could. Every agent in the project is told what each one is for and reads it when a task needs it. A project in a group uses the group's skills too; where both have one with the same name, the project's counts.
+- **Build and tests for scheduled jobs**: what a scheduled job changed is built and tested like the work of a task, when **Build and test before a merge** is on. A failure goes back to its agent once, then the job waits for you. Nothing is merged by itself. When you go on talking to the agent, each stop with changes is checked.
 
 ### Changed
 
 - Uploading a folder with more than 20 skills says so right away, and how to choose a single one.
+- The days under **Usage and budget** show their tokens and runs in words, with a line that says what the bar means.
+- What a persona does is written in a run's details and in the form of a schedule instead of only in a tooltip.
+
+### Fixed
+
+- Copies that somebody deleted from the second place for backups are noticed and made again. A second place that cannot be reached is reported also when there is nothing new to copy.
+- The permission you choose in a task is kept when you close the task without starting it, so a start from the board uses it.
+- Errors and messages of schedules, sign-ins, builds, branches, code copies and local models stay in sight when the page is scrolled.
+- How far a release is, and that its notes are drafted, is read out by screen readers.
 
 ## [0.27.4] - 2027-01-01
 
@@ -1754,7 +1766,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.27.4...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/biohazardious/emberline/compare/v0.27.4...v0.28.0
 [0.27.4]: https://github.com/biohazardious/emberline/compare/v0.27.3...v0.27.4
 [0.27.3]: https://github.com/biohazardious/emberline/compare/v0.27.2...v0.27.3
 [0.27.2]: https://github.com/biohazardious/emberline/compare/v0.27.1...v0.27.2
