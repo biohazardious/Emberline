@@ -186,7 +186,9 @@ export function SettingsCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   // What is typed here outlives the closed chat.
-  const [said, setSaid] = useKept<Record<number, Partial<Yes>>>(message.id, 'said', {});
+  const [said, setSaid] = useKept<Record<number, Omit<Partial<Yes>, 'secrets'>>>(message.id, 'said', {});
+  // A token or password does not.
+  const [secrets, setSecrets] = useState<Record<number, Yes['secrets']>>({});
   /** Pressed on this page: an older card says nothing about the language of today. */
   const [pressed, setPressed] = useState(
     // Without a press, in Half or Full auto, it changed just now.
@@ -199,7 +201,11 @@ export function SettingsCard({
   if (proposal?.kind !== 'settings') return null;
   const { changes, pages } = proposal;
   const isOpen = decision === 'open' && !message.gone;
-  const yesOf = (i: number): Yes => ({ use: true, ...said[i] });
+  const yesOf = (i: number): Yes => ({
+    use: true,
+    ...said[i],
+    ...(secrets[i] && { secrets: secrets[i] }),
+  });
   const chosen = changes.filter((change, i) => change.state === 'open' && yesOf(i).use);
   const ready =
     chosen.length > 0 &&
@@ -217,7 +223,10 @@ export function SettingsCard({
       if (what === 'start') {
         setPressed(true);
         // What was typed is used up; what failed is asked for again by its own fields.
-        if (next.decision === 'started') setSaid({});
+        if (next.decision === 'started') {
+          setSaid({});
+          setSecrets({});
+        }
         // Every page shows the settings as they are now; for another language it offers to reload.
         void client.invalidateQueries();
       }
@@ -245,7 +254,10 @@ export function SettingsCard({
       <ul className="assistant-changes">
         {changes.map((change, i) => {
           const yes = yesOf(i);
-          const set = (patch: Partial<Yes>) => setSaid((all) => ({ ...all, [i]: { ...all[i], ...patch } }));
+          const set = ({ secrets: typed, ...patch }: Partial<Yes>) => {
+            if (typed) setSecrets((all) => ({ ...all, [i]: typed }));
+            else setSaid((all) => ({ ...all, [i]: { ...all[i], ...patch } }));
+          };
           const active = isOpen && change.state === 'open';
           const title = changeTitle(change, projectName);
           const both = change.kind === 'setting' && ASSISTANT_SETTING_SCOPE[change.setting] === 'both';

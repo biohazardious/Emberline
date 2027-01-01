@@ -1023,6 +1023,23 @@ describe('the assistant', () => {
       await waitFor(() => expect(section().textContent).toContain('Fill in every field first.'));
     });
 
+    it('keeps what is ticked while the chat is closed, and never a token', async () => {
+      answer({ [CHAT]: [card([merge, account])] });
+      await show();
+      await open();
+      await waitFor(() => expect(section()).toBeTruthy());
+      const box = () => section().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      const token = () => section().querySelector<HTMLInputElement>('input[type="password"]')!;
+      await click(box());
+      await typeInto(token(), 'tok');
+      await click(document.querySelector('.assistant-panel button[aria-label="Close"]')!);
+      expect(section()).toBeNull();
+      await open();
+      await waitFor(() => expect(section()).toBeTruthy());
+      expect(box().checked).toBe(false);
+      expect(token().value).toBe('');
+    });
+
     it('says what was deleted since, and applies the rest or nothing', async () => {
       const left = { ...merge, state: 'left_out', error: 'This project does not exist any more.' };
       answer({ [CHAT]: [card([merge, left])], 'POST /api/assistant/messages/2/start': card([merge, left]) });
