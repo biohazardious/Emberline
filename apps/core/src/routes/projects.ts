@@ -1324,7 +1324,7 @@ export function registerProjectRoutes(
         runs.gitGateway.forgetClone(projectId);
         // Live runs stop first (a run in setup gets its setup command killed): a teardown must not
         // take services down under a working agent.
-        for (const run of runs.list(projectId)) {
+        for (const run of runs.ofProject(projectId)) {
           if (!run.endedAt) {
             await runs.stop(run.id, { reason: 'project removed' }).catch(() => undefined);
           }
@@ -1345,7 +1345,7 @@ export function registerProjectRoutes(
           // takes them all down itself: not a second time beside it. Only a finished one's failed downs are retried.
           const composeDone = teardown.composeDownDone || !teardown.finished;
           const failedDowns = teardown.finished ? teardown.failedDowns : new Set<string>();
-          for (const run of runs.list(projectId))
+          for (const run of runs.ofProject(projectId))
             await runs.remove(run.id, { composeDone, failedDowns }).catch(() => {});
 
           // A pull's heal or a release's checks a crash left: their teardown and compose project

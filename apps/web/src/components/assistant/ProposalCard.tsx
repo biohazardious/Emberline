@@ -11,11 +11,12 @@ import {
   type ProjectGroup,
 } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { openAssistantChat } from '../../assistantChat';
 import { assistantChatUrl, latestInChatUrl, refreshChat } from '../../hooks/liveData';
+import { forgetKept, useKept } from '../../hooks/useKept';
 import { groupPath, projectPath } from '../../projectPaths';
 import { Markdown } from '../Markdown';
 import { personaMeta } from '../PersonaBadge';
@@ -247,20 +248,30 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
   const id = useId();
   const [busy, setBusy] = useState<'start' | 'dismiss' | 'stop'>();
   const [error, setError] = useState<string>();
-  const [draft, setDraft] = useState<AssistantTask[]>();
-  const [name, setName] = useState<string>();
+  // What is chosen and typed here outlives the closed chat.
+  const [draft, setDraft] = useKept<AssistantTask[] | undefined>(message.id, 'draft', undefined);
+  const [name, setName] = useKept<string | undefined>(message.id, 'name', undefined);
   const queryClient = useQueryClient();
   const { proposal, decision, given, doneBy, request } = message;
   const wanted = proposal?.kind === 'tasks' || proposal?.kind === 'group_tasks' ? proposal : null;
   const single = wanted?.kind === 'tasks' ? wanted : null;
   const several = wanted?.kind === 'group_tasks' ? wanted : null;
   // Until the person ticks or unticks it: what they asked for, or else what the project does.
-  const [mergePicked, setMerge] = useState(wanted?.review ? false : wanted?.merge);
-  const [mergeFor, setMergeFor] = useState<AssistantMergeScope>(wanted?.mergeFor ?? 'request');
-  const [push, setPush] = useState(wanted?.push === true);
-  const [deployIn, setDeployIn] = useState<readonly string[]>(
+  const [mergePicked, setMerge] = useKept(message.id, 'merge', wanted?.review ? false : wanted?.merge);
+  const [mergeFor, setMergeFor] = useKept<AssistantMergeScope>(
+    message.id,
+    'mergeFor',
+    wanted?.mergeFor ?? 'request',
+  );
+  const [push, setPush] = useKept(message.id, 'push', wanted?.push === true);
+  const [deployIn, setDeployIn] = useKept<readonly string[]>(
+    message.id,
+    'deployIn',
     several?.deploy ?? (single?.deploy ? [single.projectId] : []),
   );
+  useEffect(() => {
+    if (decision !== 'open') forgetKept(message.id);
+  }, [decision, message.id]);
   if (!wanted && proposal?.kind !== 'group_plan') return null;
   const original: readonly AssistantTask[] = wanted?.tasks ?? [];
   const tasks = draft ?? original;
@@ -644,12 +655,15 @@ function StepsCard({ message, groups, projects, onChanged }: CardProps) {
           <button
             type="button"
             className="btn btn-sm btn-ghost"
-            title={t('Nothing more starts, is merged or is pushed because of it. A running agent goes on.')}
+            aria-describedby={`${id}-stop`}
             disabled={Boolean(busy)}
             onClick={() => void send('stop')}
           >
             {t('Stop here')}
           </button>
+          <p id={`${id}-stop`} className="muted small">
+            {t('Nothing more starts, is merged or is pushed because of it. A running agent goes on.')}
+          </p>
         </div>
       )}
       {decision === 'started' && proposal?.kind === 'group_plan' && group && (

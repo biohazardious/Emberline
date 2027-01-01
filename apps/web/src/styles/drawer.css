@@ -27,6 +27,18 @@
   width: min(760px, 100%);
 }
 
+/* In sight wherever the pressed button is in the scrolling drawer. */
+.drawer-error {
+  position: sticky;
+  /* The drawer's own padding. */
+  top: -16px;
+  z-index: 2;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
 .drawer-head {
   display: flex;
   flex-wrap: wrap;

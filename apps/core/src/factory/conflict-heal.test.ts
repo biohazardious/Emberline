@@ -317,6 +317,29 @@ describe('healConflicts (real git repos)', () => {
     expect(snapshot(b)).toEqual(before);
   });
 
+  it('keeps what the agent changed while the merge was being made', async () => {
+    const { b } = parallelAppends();
+    const before = git(b, 'rev-parse', 'HEAD');
+    const late = (file: string) => {
+      let calls = 0;
+      return () => {
+        if (++calls < 3) return false;
+        if (calls === 3) append(b, file, '// first change\n');
+        return true;
+      };
+    };
+    expect(await heal(b, { stale: late('app.js') })).toMatchObject({ healed: false, reason: 'turn_moved' });
+    expect(git(b, 'rev-parse', 'HEAD')).toBe(before);
+    expect(git(b, 'status', '--porcelain')).toBe('M app.js');
+    expect(readFileSync(path.join(b, 'app.js'), 'utf8')).toContain('// first change');
+
+    // Also in a file that the merge changed.
+    git(b, 'checkout', '--', 'app.js');
+    await heal(b, { stale: late('Makefile') });
+    expect(git(b, 'rev-parse', 'HEAD')).toBe(before);
+    expect(readFileSync(path.join(b, 'Makefile'), 'utf8')).toContain('// first change');
+  });
+
   it('does not start on a worktree with uncommitted changes', async () => {
     const { b } = parallelAppends();
     append(b, 'app.js', '// wip\n');

@@ -739,6 +739,16 @@ describe('gate re-prompts and the completion tool', () => {
     expect(t.runs.getRun(code).status.kind).toBe('ready');
   });
 
+  it('says so when another request for the plan comes while one is worked on', async () => {
+    const project = await createProject();
+    const run = await t.tickets.startBrainstormRun(project.id, { prompt: 'ideas' });
+    expect((await t.tickets.startBrainstormRun(project.id, { prompt: 'ideas' })).id).toBe(run.id);
+    await expect(t.tickets.startBrainstormRun(project.id, { prompt: 'a plan' })).rejects.toThrow(
+      /already working on the plan or its ideas/,
+    );
+    await t.runs.stop(run.id);
+  });
+
   it('keeps the ideas of two brainstorm runs when nobody looked at the plan between them', async () => {
     const project = await createProject();
     for (const title of ['First idea', 'Second idea']) {

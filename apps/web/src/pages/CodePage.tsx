@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { PageLoading } from '../components/ErrorBoundary';
 import { ProjectShells } from '../components/ProjectShells';
 import { ProjectWorkspaceView } from '../components/projectStatus/ProjectWorkspaceView';
 import { PageFrame } from '../components/ui/PageFrame';
@@ -42,7 +43,7 @@ export function CodePage({ projectId }: { projectId: string }) {
         href: projectPath(projectId, 'code', { view: v.id === 'files' ? null : v.id }),
       }))}
     >
-      <Suspense fallback={<div aria-busy="true" />}>
+      <Suspense fallback={<PageLoading />}>
         {view === 'files' && <CodeExplorerPage projectId={projectId} />}
         {view === 'builds' && <BuildsView projectId={projectId} />}
         {view === 'browser' && <BrowserView projectId={projectId} />}

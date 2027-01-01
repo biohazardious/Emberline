@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import type { Plan } from '../../hooks/usePlan';
 import { t } from '../../i18n';
 import { milestoneTitle } from '../../planFilter';
+import { personaList } from '../PersonaBadge';
 import { Modal } from '../ui/Modal';
 import { Select } from '../ui/Select';
 
@@ -115,11 +116,13 @@ export function EditPlanItem({
   const [from] = useState(() => milestones.find((m) => m.items.some((i) => i.id === item.id))?.id ?? '');
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
+  const [persona, setPersona] = useState(item.persona);
   const [milestoneId, setMilestoneId] = useState(from);
   const onBoard = item.ticketId !== null;
   const body = {
     ...(title.trim() === item.title ? {} : { title: title.trim() }),
     ...(description.trim() === item.description.trim() ? {} : { description: description.trim() }),
+    ...(persona === item.persona ? {} : { persona }),
     ...(milestoneId === from ? {} : { milestoneId }),
   };
   return (
@@ -156,6 +159,21 @@ export function EditPlanItem({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
+          </label>
+          <label className="field">
+            <span>{t('Who does it')}</span>
+            <Select
+              className="input"
+              aria-label={t('Who does it')}
+              value={persona}
+              onChange={(next) => setPersona(next)}
+            >
+              {personaList().map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
           </label>
         </>
       )}

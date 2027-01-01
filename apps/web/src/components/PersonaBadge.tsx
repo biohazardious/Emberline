@@ -6,6 +6,7 @@ import {
   type Persona,
 } from '@emberline/protocol';
 import { t } from '../i18n';
+import { RadioGroup } from './ui/RadioGroup';
 
 export interface PersonaMeta {
   id: AgentPersona;
@@ -108,7 +109,7 @@ export function PersonaPicker({
   compact?: boolean;
 }) {
   return (
-    <div className="segmented segmented-wrap" role="radiogroup" aria-label={t('Agent Persona')}>
+    <RadioGroup className="segmented segmented-wrap" aria-label={t('Agent Persona')}>
       {personaList().map((p) => (
         <button
           key={p.id}
@@ -122,6 +123,6 @@ export function PersonaPicker({
           {compact ? p.shortLabel : p.label}
         </button>
       ))}
-    </div>
+    </RadioGroup>
   );
 }

@@ -21,7 +21,6 @@ import { toastError, toastInfo, toastUndo } from '../../toast';
 import { t } from '../../i18n';
 
 /** So long a deleted comment can be taken back. */
-const UNDO_MS = 8_000;
 
 interface Params {
   run: Run;
@@ -43,7 +42,6 @@ interface Params {
   setFilterMode: (m: ReviewTreeFilterMode) => void;
   shortcutSheetOpen: boolean;
   setShortcutSheetOpen: (open: boolean) => void;
-  setError: (msg: string | null) => void;
 }
 
 export function useReviewCommentsController({
@@ -61,7 +59,6 @@ export function useReviewCommentsController({
   setFilterMode,
   shortcutSheetOpen,
   setShortcutSheetOpen,
-  setError,
 }: Params) {
   const queryClient = useQueryClient();
   const reviewKey = useMemo(() => ['review', run.id] as const, [run.id]);
@@ -106,14 +103,14 @@ export function useReviewCommentsController({
   }, []);
 
   const reviewCall = useCallback(
-    (request: Promise<unknown>, failed: (text: string) => void = setError) => {
+    (request: Promise<unknown>, failed: (text: string) => void = toastError) => {
       setCommentBusy(true);
       return request
         .then(refreshReview)
         .catch((e: unknown) => failed(errorMessage(e)))
         .finally(() => setCommentBusy(false));
     },
-    [refreshReview, setError],
+    [refreshReview],
   );
 
   const handleAddComment = useCallback(
@@ -156,7 +153,6 @@ export function useReviewCommentsController({
               void api(`${url}/restore`, 'POST')
                 .then(refreshReview)
                 .catch((e: unknown) => toastError(errorMessage(e))),
-            UNDO_MS,
           ),
         ),
       );
@@ -173,9 +169,9 @@ export function useReviewCommentsController({
     (f: DiffFile, viewed: boolean) => {
       api(`/api/runs/${run.id}/review/viewed`, 'PUT', { filePath: f.path, signature: f.hash, viewed })
         .then(refreshReview)
-        .catch((e: unknown) => setError(errorMessage(e)));
+        .catch((e: unknown) => toastError(errorMessage(e)));
     },
-    [run.id, refreshReview, setError],
+    [run.id, refreshReview],
   );
 
   const handleRequestChanges = useCallback(

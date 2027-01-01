@@ -48,6 +48,8 @@ interface StoredRoadmapFile {
   visionSummary?: string;
   milestones: StoredMilestone[];
   suggestions: BrainstormSuggestion[];
+  /** Titles of the ideas a person dismissed or made tasks of: an agent's file does not bring them back. */
+  decidedIdeas?: string[];
   updatedAt: string;
 }
 
@@ -333,7 +335,7 @@ export async function synthesizeBrainstormSuggestions(
     const rawLine = (match[1] ?? '').replace(/\*\*/g, '').trim();
     if (rawLine.length < 8 || rawLine.length > 140) continue;
     candidates.push({
-      title: rawLine.slice(0, 96),
+      title: checklistTitle(rawLine),
       rationale: `Uncompleted specification item extracted directly from ${project.name}'s PROJECT.md blueprint.`,
       implementationPrompt: `Read PROJECT.md and implement this pending specification item in ${project.name}: "${rawLine}". Mark it completed when verified.`,
       category: 'feature',
@@ -892,6 +894,18 @@ const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().
 /** The four milestones a new PROJECT.md starts with; they say nothing about this project. */
 const TEMPLATE_CHECKLIST =
   /^M[1-4] — (Foundation & Architecture|Core Domain & Data Layer|User Interface \/ API Surface|QA, Security & Polish):/;
+const DECIDED_IDEAS_KEPT = 500;
+
+const ideaKey = (title: string) => title.trim().toLowerCase();
+
+function decideIdeas(stored: StoredRoadmapFile, ideas: readonly BrainstormSuggestion[]): void {
+  const keys = [...(stored.decidedIdeas ?? []), ...ideas.map((s) => ideaKey(s.title))];
+  stored.decidedIdeas = [...new Set(keys)].slice(-DECIDED_IDEAS_KEPT);
+}
+
+/** An item of a checklist in PROJECT.md as the title of a task, and how it is told apart from the others. */
+const checklistTitle = (text: string) => text.slice(0, 110).trim();
+
 const TEMPLATE_CHECKLIST_HEADING = 'Milestones & Delivery Checklist';
 
 /** Adds the checklists of PROJECT.md, each under a milestone named as the heading above it. */
@@ -915,11 +929,12 @@ function addChecklists(
     }
     const match = /^[\t ]*[-*]\s+\[([ xX])\]\s+(.+)$/.exec(line);
     if (!match) continue;
-    const title = match[2]!.replace(/\*\*/g, '').trim();
-    if (title.length < 6 || title.length > 150 || TEMPLATE_CHECKLIST.test(title)) continue;
+    const text = match[2]!.replace(/\*\*/g, '').trim();
+    if (text.length < 6 || text.length > 150 || TEMPLATE_CHECKLIST.test(text)) continue;
+    const title = checklistTitle(text);
     if (seenTitles.has(title.toLowerCase())) continue;
     seenTitles.add(title.toLowerCase());
-    const inferred = inferPersonaAndCategoryFromText(title);
+    const inferred = inferPersonaAndCategoryFromText(text);
     const ms =
       heading && heading !== TEMPLATE_CHECKLIST_HEADING
         ? (stored.milestones.find((m) => sameTitle(m.title, heading)) ??
@@ -929,8 +944,8 @@ function addChecklists(
     ms.items.push({
       id: `item-${randomUUID().slice(0, 8)}`,
       milestoneId: ms.id,
-      title: title.slice(0, 110),
-      description: `Specification item from PROJECT.md: "${title}". Implement and verify against the project build gate.`,
+      title,
+      description: `Specification item from PROJECT.md: "${text}". Implement and verify against the project build gate.`,
       category: inferred.category,
       persona: inferred.persona,
       preferredAgent: routing.preferredAgent,
@@ -1142,9 +1157,12 @@ async function readOrInitRoadmapFile(
         await keepRejected(project.path, BRAINSTORM_OUT_REL_PATH, read.issue),
       );
     } else {
-      const existingSuggestionTitles = new Set(stored.suggestions.map((s) => s.title.toLowerCase()));
+      const existingSuggestionTitles = new Set([
+        ...(stored.decidedIdeas ?? []),
+        ...stored.suggestions.map((s) => ideaKey(s.title)),
+      ]);
       for (const s of read.data.suggestions) {
-        if (existingSuggestionTitles.has(s.title.toLowerCase())) continue;
+        if (existingSuggestionTitles.has(ideaKey(s.title))) continue;
         const persona: AgentPersona = resolvePersona(s.persona ?? 'coder');
         const routing = defaultRoutingForPersona(persona, fSettings);
         const requestedAgent = s.preferredAgent ?? routing.preferredAgent;
@@ -1169,7 +1187,7 @@ async function readOrInitRoadmapFile(
           preferredModel: validModel,
           suggestedMilestoneCode: s.suggestedMilestoneCode ?? '',
         });
-        existingSuggestionTitles.add(s.title.toLowerCase());
+        existingSuggestionTitles.add(ideaKey(s.title));
         dirty = true;
       }
       await rm(agentBrainstormPath, { force: true });
@@ -1598,7 +1616,12 @@ async function updateRoadmapItemUnlocked(
   if (patch.title !== undefined) found.title = patch.title.trim();
   if (patch.description !== undefined) found.description = patch.description.trim();
   if (patch.category !== undefined) found.category = patch.category;
-  if (patch.persona !== undefined) found.persona = patch.persona;
+  if (patch.persona !== undefined) {
+    found.persona = patch.persona;
+    // The agent and model go with the persona, unless a person chose them.
+    if (!found.routeCustomized)
+      Object.assign(found, defaultRoutingForPersona(found.persona, ticketService.factorySettings()));
+  }
   if (patch.preferredAgent !== undefined) {
     found.preferredAgent = patch.preferredAgent;
     found.routeCustomized = true;
@@ -1661,6 +1684,7 @@ async function deleteRoadmapItemUnlocked(
 ): Promise<ProjectRoadmapState> {
   const stored = await readOrInitRoadmapFile(project, ticketService);
   if (itemId === '__all_suggestions__') {
+    decideIdeas(stored, stored.suggestions);
     stored.suggestions = [];
     await saveRoadmapFile(project, stored);
     return toRoadmapState(project, stored);
@@ -1669,6 +1693,10 @@ async function deleteRoadmapItemUnlocked(
     ms.items = ms.items.filter((i) => i.id !== itemId);
   }
   // Also allow dismissing a suggestion by ID
+  decideIdeas(
+    stored,
+    stored.suggestions.filter((s) => s.id === itemId),
+  );
   stored.suggestions = stored.suggestions.filter((s) => s.id !== itemId);
   await saveRoadmapFile(project, stored);
   return toRoadmapState(project, stored);
@@ -1798,6 +1826,10 @@ async function dispatchRoadmapItemsUnlocked(
       });
       itemIdsToDispatch.add(newItemId);
     }
+    decideIdeas(
+      stored,
+      stored.suggestions.filter((s) => suggestionIds.has(s.id)),
+    );
     stored.suggestions = remainingSuggestions;
   }
 

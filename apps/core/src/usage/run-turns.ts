@@ -117,7 +117,7 @@ export async function runTurns(
   } else if (isLocalModel(run.model)) {
     return null;
   } else if (run.agent === 'codex') {
-    const files = await recentFiles(realHome, await codexSessions(realHome), from);
+    const files = await recentFiles(realHome, await codexSessions(realHome, from), from);
     turns = await turnsOf(
       logs,
       realHome,

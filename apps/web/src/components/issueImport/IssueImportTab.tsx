@@ -19,6 +19,7 @@ import {
 import { timeAgo } from '../../time';
 import { Select } from '../ui/Select';
 import { t, tServer } from '../../i18n';
+import { RadioGroup } from '../ui/RadioGroup';
 
 export type StateFilter = 'open' | 'closed' | 'all';
 
@@ -262,7 +263,7 @@ export function IssueImportTab({
       )}
 
       <footer className="drawer-foot">
-        <div className="segmented" role="radiogroup" aria-label={t('Import as')}>
+        <RadioGroup className="segmented" aria-label={t('Import as')}>
           {(['backlog', 'ready'] as const).map((s) => (
             <button
               key={s}
@@ -275,7 +276,7 @@ export function IssueImportTab({
               {s === 'backlog' ? t('Backlog') : t('Ready')}
             </button>
           ))}
-        </div>
+        </RadioGroup>
         <button
           type="button"
           className="btn btn-sm btn-primary"

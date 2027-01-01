@@ -517,8 +517,10 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     });
     this.upgradeCandidates = this.takeUpgradeCandidates();
     this.contenders = new TaskContenders(db, runs);
-    this.startList = new StartList(db, (projectId, only) =>
-      this.dispatchNextReadyTicket(projectId, { only, chain: false }),
+    this.startList = new StartList(
+      db,
+      (projectId, only) => this.dispatchNextReadyTicket(projectId, { only, chain: false }),
+      () => getFactorySettings(this.db).autoPickupReady,
     );
     // A finished ticket's worktree previews are not needed any more: their stacks go, ports freed.
     this.on('moved', (ticket: Ticket) => {
@@ -1976,7 +1978,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   }
 
   /**
-   * Starts or returns an active single-flight AI Brainstorming run for `projectId`
+   * Starts the run that looks for ideas or writes the plan of `projectId`, one at a time,
    * WITHOUT creating a Kanban ticket or triggering `.emberline/new-tickets.json` creation.
    */
   async startBrainstormRun(
@@ -1988,7 +1990,12 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       .titled('[Brainstorm]')
       .find((r) => r.projectId === projectId && !r.endedAt && r.state !== 'done' && r.state !== 'failed');
     if (existing) {
-      return existing;
+      // The same request again, such as a second click.
+      if (existing.prompt === opts.prompt) return existing;
+      throw conflict(
+        'An agent is already working on the plan or its ideas. Ask again once it is done.',
+        'planning',
+      );
     }
 
     return this.scheduler.submit(
@@ -2056,7 +2063,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /**
    * `ticketIds` may have just lost their last blocker: each starts in its own project (another one of
-   * the group perhaps). A chaining project dispatches its queue, any other starts only those tickets.
+   * the group perhaps). A chaining project dispatches its queue, any other starts only those tickets, as there is room.
    */
   private dispatchUnblocked(ticketIds: string[]): void {
     if (ticketIds.length === 0 || !getFactorySettings(this.db).autoPickupReady) return;
@@ -2073,10 +2080,22 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   }
 
   private dispatchIn(projectId: string, ticketIds: string[]): void {
-    const opts: DispatchOptions = this.autoChainProjects.has(projectId)
-      ? {}
-      : { only: new Set(ticketIds), chain: false };
-    void this.dispatchNextReadyTicket(projectId, opts).catch(() => undefined);
+    if (this.autoChainProjects.has(projectId)) {
+      void this.dispatchNextReadyTicket(projectId).catch(() => undefined);
+      return;
+    }
+    const { autoPickupBacklog } = getFactorySettings(this.db);
+    const free = ticketIds.flatMap((id) => {
+      const ticket = this.find(id);
+      if (!ticket || ticket.blockedBy.length > 0 || ticket.external?.triage || ticket.startAt) return [];
+      if (ticket.status === 'ready') return [id];
+      if (ticket.status !== 'backlog' || !autoPickupBacklog || ticketMergeUndone(this.db, id)) return [];
+      this.update(id, { status: 'ready' });
+      return [id];
+    });
+    // Those that do not fit now start when there is room, also after a restart.
+    this.startList.addFreed(projectId, free);
+    this.goOnWithList(projectId);
   }
 
   /** The tickets of other projects that waited for the run's. */

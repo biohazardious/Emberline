@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { codexSessions } from './claude-usage.js';
 import { StepWatch } from './step-watch.js';
 
 const START = Date.now();
@@ -98,8 +99,9 @@ describe('Claude Code', () => {
 });
 
 describe('Codex', () => {
+  const day = (at: number) => new Date(at).toISOString().slice(0, 10).replaceAll('-', '/');
   const session = (n: number, cwd = '/w/r1') => {
-    const file = `.codex/sessions/2026/12/24/rollout-${n}.jsonl`;
+    const file = `.codex/sessions/${day(START)}/rollout-${n}.jsonl`;
     append(file, { type: 'session_meta', timestamp: new Date(now).toISOString(), payload: { cwd } });
     return file;
   };
@@ -128,6 +130,14 @@ describe('Codex', () => {
     // Its last word.
     append(file, tokens(400));
     expect(await look()).toMatchObject({ steps: 3, between: false });
+  });
+
+  it('leaves the folders of the days before the run alone', async () => {
+    const DAY = 24 * 60 * 60_000;
+    const at = [0, 1, 3, 400].map((days) => `.codex/sessions/${day(START - days * DAY)}/rollout-1.jsonl`);
+    for (const file of at) append(file, {});
+    expect((await codexSessions(home, START)).sort()).toEqual(at.slice(0, 2).sort());
+    expect(await codexSessions(home)).toHaveLength(4);
   });
 });
 

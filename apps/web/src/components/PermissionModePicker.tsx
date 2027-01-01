@@ -1,5 +1,6 @@
 import type { PermissionMode } from '@emberline/protocol';
 import { t } from '../i18n';
+import { RadioGroup } from './ui/RadioGroup';
 
 /** What an agent may do without asking: the one list of names, for tasks and for schedules. */
 export const MODES: { value: PermissionMode; label: string; hint: string }[] = [
@@ -37,7 +38,7 @@ export function PermissionModePicker({
   onChange: (mode: PermissionMode) => void;
 }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={t('Permission mode')}>
+    <RadioGroup className="segmented" aria-label={t('Permission mode')}>
       {MODES.map((m) => (
         <button
           key={m.value}
@@ -51,6 +52,6 @@ export function PermissionModePicker({
           {m.label}
         </button>
       ))}
-    </div>
+    </RadioGroup>
   );
 }

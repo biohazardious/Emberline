@@ -263,13 +263,21 @@ async function worktreeSettled(worktreePath: string): Promise<boolean> {
 
 /**
  * Puts the worktree back at `previous`: an unconcluded merge is aborted, the heal's own commit
- * (`healCommit`) is taken off the branch. A branch the agent moved past it is left alone.
+ * (`healCommit`) is taken off the branch. A branch the agent moved past it is left alone. With
+ * `agentWorks`, an unconcluded merge that cannot be aborted stays: the agent changed the same files.
  */
-async function restore(worktreePath: string, previous: string, healCommit: string | null): Promise<void> {
+async function restore(
+  worktreePath: string,
+  previous: string,
+  healCommit: string | null,
+  agentWorks: boolean,
+): Promise<void> {
   const inWorktree = { cwd: worktreePath };
   if ((await readGitDirFile(worktreePath, 'MERGE_HEAD')) !== null) {
     await execGitFile(['merge', '--abort'], inWorktree).catch(() => undefined);
   }
+  // The abort kept what the agent changed meanwhile; the reset below would not.
+  if (agentWorks && healCommit === null) return;
   const now = await head(worktreePath);
   if (healCommit !== null && now === healCommit) {
     await execGitFile(
@@ -336,7 +344,7 @@ export async function healConflicts(params: HealParams): Promise<HealResult> {
 
   let healCommit: string | null = null;
   const undo = async (result: HealResult): Promise<HealResult> => {
-    await restore(worktreePath, previous, healCommit);
+    await restore(worktreePath, previous, healCommit, stale());
     return result;
   };
   try {
@@ -428,7 +436,7 @@ export async function healConflicts(params: HealParams): Promise<HealResult> {
     return { healed: true, files: conflicts, commitSha, commitOid: commit };
   } catch (error) {
     const result = failed('git_error', `The heal of ${label} failed: ${(error as Error).message}`);
-    return restore(worktreePath, previous, healCommit).then(
+    return restore(worktreePath, previous, healCommit, stale()).then(
       () => result,
       (restoreError: unknown) => ({
         ...result,

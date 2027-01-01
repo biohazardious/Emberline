@@ -15,7 +15,7 @@ import { AuthGate, useAuth } from './auth';
 import { Assistant } from './components/assistant/Assistant';
 import { AppSidebar } from './components/AppSidebar';
 import { CommandPalette } from './components/CommandPalette';
-import { ErrorBoundary, ViewErrorBanner } from './components/ErrorBoundary';
+import { ErrorBoundary, PageLoading, ViewErrorBanner } from './components/ErrorBoundary';
 import { ProjectGate } from './components/ProjectGate';
 import { NewTaskContext, type TaskPreset } from './newTask';
 import { toastError, toastInfo } from './toast';
@@ -70,7 +70,7 @@ const PRELOAD_AFTER_MS = 3_000;
 const COLLAPSED_STORAGE_KEY = 'emberline.sidebarCollapsed';
 
 function PageSuspense({ className = 'page-fill', children }: { className?: string; children: ReactNode }) {
-  return <Suspense fallback={<div className={className} aria-busy="true" />}>{children}</Suspense>;
+  return <Suspense fallback={<PageLoading className={className} />}>{children}</Suspense>;
 }
 
 /** The pages of a project, each at `/projects/<id>/<name>`. */
@@ -270,8 +270,7 @@ function Shell() {
                             onRetry={groups.refresh}
                           />
                         );
-                      if (!groups.data || !projects.data)
-                        return <div className="page-fill" aria-busy="true" />;
+                      if (!groups.data || !projects.data) return <PageLoading className="page-fill" />;
                       return (
                         <div className="empty">
                           <p>{t('This group does not exist any more.')}</p>

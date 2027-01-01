@@ -13,6 +13,7 @@ import { useKeptForm } from '../../../keptDrafts';
 import { personaMeta } from '../../PersonaBadge';
 import { Select } from '../../ui/Select';
 import { Modal } from '../../ui/Modal';
+import { RadioGroup } from '../../ui/RadioGroup';
 
 interface Fields {
   label: string;
@@ -194,7 +195,7 @@ export function PersonaEditor({
         </label>
         <fieldset className="persona-field">
           <legend>{t('Model strength')}</legend>
-          <div className="segmented" role="radiogroup" aria-label={t('Model strength')}>
+          <RadioGroup className="segmented" aria-label={t('Model strength')}>
             {STRENGTHS.map((n) => (
               <button
                 key={n}
@@ -207,7 +208,7 @@ export function PersonaEditor({
                 {n}
               </button>
             ))}
-          </div>
+          </RadioGroup>
           <small className="muted">
             {t('How strong a model presets and AI suggestions pick for it. 5 is the strongest.')}
           </small>

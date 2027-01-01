@@ -264,9 +264,11 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
     </section>
   );
 
+  // Beside the buttons: those of a release that goes on are at the top, the one that starts it is at the end.
+  const banner = problem && <GitProblemBanner projectId={projectId} problem={problem} />;
   return (
     <div className="git-release">
-      {problem && <GitProblemBanner projectId={projectId} problem={problem} />}
+      {jobOpen && banner}
       {jobPanel}
       {!jobOpen && (
         <>
@@ -379,6 +381,7 @@ export function GitReleaseTab({ projectId, status }: { projectId: string; status
           </Disclosure>
 
           {blocked && <p className="muted small">{blocked}</p>}
+          {banner}
           <div className="git-release-actions">
             <button
               type="button"

@@ -1,5 +1,6 @@
 import type { ThemeMode } from '@emberline/protocol';
 import { t } from '../../i18n';
+import { RadioGroup } from '../ui/RadioGroup';
 
 export const THEMES: { id: ThemeMode; label: string }[] = [
   { id: 'dark', label: t('Dark') },
@@ -9,7 +10,7 @@ export const THEMES: { id: ThemeMode; label: string }[] = [
 
 export function ThemePicker({ theme, onChange }: { theme: ThemeMode; onChange: (theme: ThemeMode) => void }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={t('Theme')}>
+    <RadioGroup className="segmented" aria-label={t('Theme')}>
       {THEMES.map(({ id, label }) => (
         <button
           key={id}
@@ -22,6 +23,6 @@ export function ThemePicker({ theme, onChange }: { theme: ThemeMode; onChange: (
           {label}
         </button>
       ))}
-    </div>
+    </RadioGroup>
   );
 }

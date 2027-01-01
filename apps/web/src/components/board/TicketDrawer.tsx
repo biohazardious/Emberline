@@ -325,6 +325,11 @@ export function TicketDrawer({
           </div>
         </header>
 
+        {(error ?? moveError) && (
+          <p className="form-error drawer-error" role="alert">
+            {error ?? moveError}
+          </p>
+        )}
         <DrawerDetailsSection ctx={ctx} />
         {two.length > 0 && <TwoResults ticketId={ticket.id} runs={two} />}
         {run && <DrawerUsageSection key={run.state} ticketId={ticket.id} live={live} />}
@@ -377,12 +382,6 @@ export function TicketDrawer({
               </ul>
             </Disclosure>
           </section>
-        )}
-
-        {(error ?? moveError) && (
-          <p className="form-error" role="alert">
-            {error ?? moveError}
-          </p>
         )}
       </aside>
     </div>

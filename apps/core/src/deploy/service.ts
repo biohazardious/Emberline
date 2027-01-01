@@ -52,7 +52,7 @@ import {
   trustServer,
   updateServer,
 } from './servers.js';
-import { keepsBackups } from '../backups/second-place.js';
+import { keepsBackups, secondPlaceMoved } from '../backups/second-place.js';
 import { ServerConnection } from './ssh.js';
 
 export type DeploymentRow = typeof deployments.$inferSelect;
@@ -201,7 +201,9 @@ export class DeployService extends EventEmitter<DeployEvents> {
 
   updateServer(id: string, input: unknown): DeployServer {
     this.assertServerIdle(id);
-    updateServer(this.db, id, input);
+    const before = serverRow(this.db, id);
+    const { host, port } = updateServer(this.db, id, input);
+    if (host !== before.host || port !== before.port) secondPlaceMoved(this.db, id);
     return this.shownServer(id);
   }
 
@@ -227,7 +229,10 @@ export class DeployService extends EventEmitter<DeployEvents> {
 
   trustServer(id: string, input: unknown): Promise<DeployServerCheck> {
     this.assertServerIdle(id);
-    trustServer(this.db, id, input);
+    const { hostKey } = serverRow(this.db, id);
+    const trusted = trustServer(this.db, id, input);
+    // The same address with another key: it may have been set up anew.
+    if (hostKey && hostKey !== trusted.hostKey) secondPlaceMoved(this.db, id);
     return checkServer(this.db, id);
   }
 

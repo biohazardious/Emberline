@@ -728,6 +728,35 @@ describe('dependency-aware dispatch', () => {
     await settle(project.id);
   });
 
+  it('tasks freed together that do not fit wait for their turn, unless automatic starts are paused', async () => {
+    await api('PATCH', '/api/factory/settings', { maxParallelTicketsPerProject: 1 });
+    const project = await createProject();
+    const a = await createTicket(project.id, { title: 'A', status: 'backlog' });
+    const freed = [
+      await createTicket(project.id, { title: 'B', status: 'ready' }),
+      await createTicket(project.id, { title: 'C', status: 'ready' }),
+    ];
+    const other = await createTicket(project.id, { title: 'D', status: 'ready' });
+    for (const { id } of freed) await api('PATCH', `/api/tickets/${id}`, { dependsOn: [a.id] });
+    const begun = () => freed.flatMap((x) => runsFor(x.id));
+    await api('DELETE', `/api/tickets/${a.id}`);
+    await expect.poll(() => begun().length, { timeout: 5_000 }).toBe(1);
+    await dispatchesDone(project.id);
+    expect(t.tickets.waitingToStart(project.id)).toHaveLength(1);
+
+    await api('PATCH', '/api/factory/settings', { autoPickupReady: false });
+    await t.runs.stop(begun()[0]!.id);
+    await dispatchesDone(project.id);
+    expect(begun()).toHaveLength(1);
+    await api('PATCH', '/api/factory/settings', { autoPickupReady: true });
+    await t.tickets.resumeChains();
+    await expect.poll(() => begun().length, { timeout: 5_000 }).toBe(2);
+    expect(t.tickets.waitingToStart(project.id)).toEqual([]);
+    expect(runsFor(other.id)).toHaveLength(0);
+    expect(t.tickets.isAutoChainActive(project.id)).toBe(false);
+    await settle(project.id);
+  });
+
   it('removing a blocker in a chaining project dispatches the queue', async () => {
     const project = await createProject();
     const a = await createTicket(project.id, { title: 'A', status: 'backlog' });

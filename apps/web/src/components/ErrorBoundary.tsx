@@ -177,3 +177,14 @@ export function ViewLoadingState({
     </div>
   );
 }
+
+/** A page or view whose own code is still on its way. Says so only when that takes a moment. */
+export function PageLoading({ className }: { className?: string }) {
+  return (
+    <div className={className} aria-busy="true">
+      <div className="loading-late">
+        <ViewLoadingState />
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { PLAN_ONLY_HOLD, type Run } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
-import { type DragEvent, type RefObject, useEffect, useRef } from 'react';
+import { type DragEvent, type RefObject, useEffect, useId, useRef } from 'react';
 import { Link } from 'wouter';
 import { canSend, pickerNote, refreshAfterAnswer } from '../../answer';
 import { isTyping } from '../../newTask';
@@ -38,6 +38,8 @@ export function AnswerBox({
   const permission = (question?.kind ?? run.status.reason) === 'permission';
   const plan = question?.plan;
   const planOnly = run.attention?.detail === PLAN_ONLY_HOLD;
+  const noteId = useId();
+  const note = !plan && question ? pickerNote(question) : null;
   const text =
     question?.text ||
     statusDetail(run.status) ||
@@ -136,7 +138,7 @@ export function AnswerBox({
               maxLength={20_000}
               readOnly={state.busy}
               aria-label={t('Your answer')}
-              title={(!plan && question && pickerNote(question)) || undefined}
+              aria-describedby={note ? noteId : undefined}
               placeholder={
                 plan || planOnly
                   ? t('Say what to change in the plan')
@@ -186,6 +188,11 @@ export function AnswerBox({
               </button>
             )}
           </div>
+          {note && (
+            <p id={noteId} className="muted small">
+              {note}
+            </p>
+          )}
           <MaterialList materials={state.files} onRemove={state.busy ? undefined : state.onRemoveFile} />
         </form>
       )}

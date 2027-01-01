@@ -76,13 +76,14 @@ exit 1`,
     String(bytes),
   );
 
-/** The code copies in the folder: size, time and name of each. */
-export const listCodeCommand = (folder: string): string =>
+/** What Emberline keeps in the folder: size, time and name of each backup and code copy. */
+export const listBackupsCommand = (folder: string): string =>
   command(
     `${PLACE}
+echo emberline:files
+[ -d "$d" ] || { echo emberline:end; exit 0; }
 cd "$d" || exit 1
-echo emberline:code
-for f in emberline-code-*.bundle; do
+for f in emberline-*; do
   [ -f "$f" ] || continue
   t=$(date -r "$f" +%s 2>/dev/null) || t=0
   echo $(wc -c < "$f") $t "$f"

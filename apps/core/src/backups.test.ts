@@ -647,6 +647,23 @@ describe('the second place', () => {
     expect(service.get().second.lastError).toBeNull();
   });
 
+  it('that failed first for a backup made by hand is told at the next scheduled one', async () => {
+    await service.setSecondPlace({ place: { kind: 'folder', path: place } });
+    service.updateSchedule({ every: 'day', time: '03:00' }, new Date('2026-12-20T10:00:00Z'));
+    await copied();
+    rmTemp(place);
+    await service.create();
+    await copied();
+    expect(service.get().second.lastError).not.toBeNull();
+    expect(failed).not.toHaveBeenCalled();
+    for (const day of ['21', '22']) {
+      await service.tick(new Date(`2026-12-${day}T12:00:00Z`));
+      await copied();
+    }
+    expect(failed.mock.calls).toEqual([[expect.stringMatching(/is not connected now/), true]]);
+    mkdirSync(place);
+  });
+
   it('gets the next backup also when one round could not even begin', async () => {
     await service.setSecondPlace({ place: { kind: 'folder', path: place } });
     await copied();
@@ -823,6 +840,26 @@ describe('the second place', () => {
       expect(copy).toMatchObject({ project: 'shop', state: 'missing', at: expect.any(String) as string });
       expect(await bring(copy!.name)).toMatchObject({ error: null });
       expect(git('log', '--format=%s')).toBe('two\none');
+
+      // The same machine under another address keeps what it has; another machine gets everything.
+      const code = readdirSync(there).find((n) => n.endsWith('.bundle'))!;
+      const made = statSync(path.join(there, code)).mtimeMs;
+      const move = async (host: string) => {
+        deploys.updateServer(server.id, { host });
+        expect(service.get().second).toMatchObject({ copies: 0, codeCopies: 0, lastAt: null });
+        const check = await deploys.checkServer(server.id);
+        await deploys.trustServer(server.id, { keyType: check.hostKey!.keyType, key: check.hostKey!.key });
+      };
+      await move('localhost');
+      await service.create();
+      await copied();
+      expect(service.get().second).toMatchObject({ codeCopies: 1, lastError: null });
+      expect(statSync(path.join(there, code)).mtimeMs).toBe(made);
+      await move('127.0.0.1');
+      rmSync(there, { recursive: true });
+      await service.create();
+      await copied();
+      expect(readdirSync(there).sort()).toEqual([code, ...service.get().backups.map((b) => b.name)].sort());
       expect(() => deploys.removeServer(server.id)).toThrow(/backups are copied to this server/);
       await service.setSecondPlace({ place: null });
       deploys.removeServer(server.id);

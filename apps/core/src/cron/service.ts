@@ -370,7 +370,9 @@ export class CronService {
     const lastId = successorChain(this.db, row.lastRunId).at(-1)!;
     if (this.scheduler?.takingOver(lastId)) return true;
     const last = this.db.select().from(runsTable).where(eq(runsTable.id, lastId)).get();
-    return Boolean(last && !last.endedAt && last.state !== 'done' && last.state !== 'failed');
+    // One that waits for its limit goes on by itself, also after its agent's program ended.
+    const waits = last?.state === 'rate_limited' && !last.cancelledAt;
+    return Boolean(last && (waits || !last.endedAt) && last.state !== 'done' && last.state !== 'failed');
   }
 
   private pause(id: string): void {

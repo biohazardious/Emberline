@@ -36,6 +36,13 @@
   flex: 1;
 }
 
+/* A key is of no use where there is no keyboard. */
+@media (hover: none), (max-width: 820px) {
+  .toast .kbd {
+    display: none;
+  }
+}
+
 .toast-close {
   border: 0;
   background: none;

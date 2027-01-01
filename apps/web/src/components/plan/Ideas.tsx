@@ -19,58 +19,47 @@ const IMPACT_LABELS: Record<BrainstormSuggestion['impact'], string> = {
 
 type AddTo = 'plan' | 'board';
 const ADD_TO_KEY = 'emberline.ideaAddTo';
-/** So long a dismissed idea can be taken back; only then it is removed for good. */
-const UNDO_MS = 8_000;
 
 /** Ideas that were dismissed a moment ago: gone from the list, and removed when nobody wants them back. */
 function useDismissed(remove: (id: string) => Promise<boolean>) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const waiting = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const messages = useRef(new Map<string, () => void>());
+  /** By idea, what closes its message. */
+  const waiting = useRef(new Map<string, () => void>());
   const removeNow = useRef(remove);
   removeNow.current = remove;
   const show = (id: string) => setHidden((ids) => new Set([...ids].filter((x) => x !== id)));
 
   useEffect(() => {
-    const timers = waiting.current;
-    const open = messages.current;
+    const open = waiting.current;
     // Leaving the page is no change of mind; after that there is nothing left to take back.
     return () => {
-      for (const [id, timer] of timers) {
-        clearTimeout(timer);
-        open.get(id)?.();
+      const left = [...open];
+      open.clear();
+      for (const [id, close] of left) {
+        close();
         void removeNow.current(id);
       }
-      timers.clear();
     };
   }, []);
 
-  const dismiss = (idea: BrainstormSuggestion) => {
-    const { id } = idea;
-    const finish = async () => {
-      // Another change to the plan is under way; this one waits for it.
-      if (await removeNow.current(id)) waiting.current.delete(id);
-      else if (waiting.current.has(id))
-        waiting.current.set(
-          id,
-          setTimeout(() => void finish(), 1_000),
-        );
-    };
+  const finish = async (id: string) => {
+    if (!waiting.current.has(id)) return;
+    // Another change to the plan is under way; this one waits for it.
+    if (await removeNow.current(id)) waiting.current.delete(id);
+    else setTimeout(() => void finish(id), 1_000);
+  };
+  const dismiss = ({ id, title }: BrainstormSuggestion) => {
     setHidden((ids) => new Set([...ids, id]));
-    waiting.current.set(
-      id,
-      setTimeout(() => void finish(), UNDO_MS),
-    );
     const close = toastUndo(
-      t('Dismissed “{title}”.', { title: idea.title }),
+      t('Dismissed “{title}”.', { title }),
       () => {
-        clearTimeout(waiting.current.get(id));
         waiting.current.delete(id);
         show(id);
       },
-      UNDO_MS,
+      // Only then it is removed for good.
+      () => void finish(id),
     );
-    messages.current.set(id, close);
+    waiting.current.set(id, close);
   };
   return { hidden, dismiss };
 }

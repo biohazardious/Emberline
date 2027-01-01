@@ -39,6 +39,7 @@ import { Verdict } from './Verdict';
 import './changes.css';
 import './comments.css';
 import { t, tx } from '../../i18n';
+import { RadioGroup } from '../ui/RadioGroup';
 
 /** What a run changed: whether it can be merged, its checks, and its files to read and comment on. */
 export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
@@ -123,7 +124,6 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
     setFilterMode,
     shortcutSheetOpen: shortcutsOpen,
     setShortcutSheetOpen: setShortcutsOpen,
-    setError,
   });
   const { setDraft } = ctrl;
   resetFocusRef.current = (path) => {
@@ -350,7 +350,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
         />
         <div className="changes-bar">
           {reviewedAt && (
-            <div className="segmented" role="radiogroup" aria-label={t('Which changes to show')}>
+            <RadioGroup className="segmented" aria-label={t('Which changes to show')}>
               {(
                 [
                   ['branch', t('All changes')],
@@ -368,7 +368,7 @@ export function ChangesView({ run, merge }: { run: Run; merge: RunMerge }) {
                   {label}
                 </button>
               ))}
-            </div>
+            </RadioGroup>
           )}
           {files.length > 0 && (
             <span className="changes-stats">

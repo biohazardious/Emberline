@@ -153,6 +153,18 @@ describe('cron jobs', () => {
       .run();
     expect(cron.previousRunStillGoing(row())).toBe(false);
 
+    // One that waits for its limit goes on by itself, though its program ended.
+    const waits = (cancelledAt: Date | null) =>
+      t.db
+        .update(runsTable)
+        .set({ state: 'rate_limited', endedAt: new Date(), cancelledAt })
+        .where(eq(runsTable.id, other.id))
+        .run();
+    waits(null);
+    expect(cron.previousRunStillGoing(row())).toBe(true);
+    waits(new Date());
+    expect(cron.previousRunStillGoing(row())).toBe(false);
+
     const submit = t.scheduler.submit.bind(t.scheduler);
     const spy = vi.spyOn(t.scheduler, 'submit').mockImplementation(async (...args) => {
       const made = await submit(...args);

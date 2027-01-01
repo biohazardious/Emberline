@@ -31,6 +31,7 @@ import {
 } from 'react';
 import { api, ApiRequestError, errorMessage } from './api';
 import { CodeField } from './components/CodeField';
+import { PageLoading } from './components/ErrorBoundary';
 import { CopyButton } from './components/ui/CopyButton';
 import { Toasts } from './toast';
 import { LanguageChoice } from './components/LanguageChoice';
@@ -39,6 +40,7 @@ import { turnOffPush } from './push';
 import { BrandLogo } from './components/BrandLogo';
 import { InstanceBadge } from './components/InstanceBadge';
 import { pageTitle } from './hooks/useAttention';
+import { forgetAllKept } from './hooks/useKept';
 import { SecurityBanner } from './components/SecurityBanner';
 import { shareInFlight } from './liveAuth';
 import { queryClient } from './queryClient';
@@ -114,6 +116,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       await refresh();
       // Whoever signs in next in this tab begins with nothing of what was shown before.
       queryClient.clear();
+      forgetAllKept();
     }
   }, [refresh]);
 
@@ -137,7 +140,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </AuthLayout>
     );
   }
-  if (!state) return <div className="splash" aria-busy="true" />;
+  if (!state) return <PageLoading className="splash" />;
   if (state.setupRequired) {
     const onTaken = () => {
       setSetupTaken(true);

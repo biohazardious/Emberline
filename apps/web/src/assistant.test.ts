@@ -17,6 +17,7 @@ import { copyText } from './clipboard';
 import { Assistant } from './components/assistant/Assistant';
 import { panelBeside, placeOf, snap } from './components/assistant/movable';
 import { AssistantSection } from './components/settings/AssistantSection';
+import { forgetAllKept } from './hooks/useKept';
 import {
   apiRoutes,
   choices,
@@ -131,6 +132,7 @@ vi.mock('./clipboard', () => ({ copyText: vi.fn(() => Promise.resolve(true)) }))
 
 beforeEach(() => {
   vi.mocked(api).mockReset();
+  forgetAllKept();
 });
 afterEach(cleanup);
 
@@ -934,6 +936,22 @@ describe('the assistant', () => {
     await click(document.querySelector<HTMLInputElement>('.assistant-card input[type="checkbox"]')!);
     await click(getButton('Start'));
     expect(sent().map(([, , body]) => body)).toEqual([{ merge: true }]);
+  });
+
+  it('keeps what was typed into a card while the chat is closed', async () => {
+    answer({ [CHAT]: [proposal], 'POST /api/assistant/messages/2/start': proposal });
+    await show();
+    await open();
+    await waitFor(() => expect(queryButton('Edit')).toBeTruthy());
+    const title = () => document.querySelector<HTMLInputElement>('.assistant-card input[maxlength="200"]');
+    await click(getButton('Edit'));
+    await typeInto(title()!, 'Add two themes');
+    await click(document.querySelector('.assistant-panel button[aria-label="Close"]')!);
+    expect(document.querySelector('.assistant-card')).toBeNull();
+    await open();
+    await waitFor(() => expect(title()?.value).toBe('Add two themes'));
+    await click(getButton('Cancel'));
+    expect(document.body.textContent).toContain('Add a theme');
   });
 
   describe('proposing settings', () => {

@@ -127,6 +127,17 @@
   color: var(--muted);
 }
 
+/* No flicker for what is there at once. */
+.loading-late {
+  animation: loading-late 0s 400ms both;
+}
+
+@keyframes loading-late {
+  from {
+    visibility: hidden;
+  }
+}
+
 .view-loading-compact {
   padding: 14px 12px;
   border-style: solid;

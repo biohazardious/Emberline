@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api, ApiRequestError, errorMessage } from '../api';
 import { inboxHeading } from '../attention';
-import { ErrorBoundary, ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
+import { ErrorBoundary, PageLoading, ViewErrorBanner, ViewLoadingState } from '../components/ErrorBoundary';
 import { MergeUndoDialog, mergeUndoLabel } from '../components/git/MergeUndoDialog';
 import { LogNotice, RunActivity, useRunTimeline } from '../components/run/RunActivity';
 import { branchDiffQuery } from '../components/run/branchDiff';
@@ -345,7 +345,7 @@ function RunView({ run, projectName }: { run: Run; projectName: string | undefin
               )}
               {view === 'terminal' &&
                 (run.terminalId ? (
-                  <Suspense fallback={<div className="term-shell" aria-busy="true" />}>
+                  <Suspense fallback={<PageLoading className="term-shell" />}>
                     <TerminalView key={run.terminalId} terminalId={run.terminalId} watch autoFocus={false} />
                   </Suspense>
                 ) : (

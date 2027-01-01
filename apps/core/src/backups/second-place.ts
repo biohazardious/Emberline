@@ -2,6 +2,7 @@
  * The second place of the backups: a folder core can reach, such as a mounted network share, or a
  * folder on one of the person's servers. Emberline deletes there only what it put there itself.
  */
+import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { chmod, copyFile, open, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +10,7 @@ import { Transform, type Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { BackupPlace, BackupSecondPlace } from '@emberline/protocol';
 import { type Db, getSetting, setSetting } from '../db/index.js';
-import { dropBackupCommand, giveBackupCommand, listCodeCommand, takeBackupCommand } from '../deploy/script.js';
+import { dropBackupCommand, giveBackupCommand, listBackupsCommand, takeBackupCommand } from '../deploy/script.js';
 import { accessOf, serverRow, serverRows } from '../deploy/servers.js';
 import { ServerConnection, SshError } from '../deploy/ssh.js';
 import { isDiskFull } from '../disk.js';
@@ -34,8 +35,12 @@ interface Stored {
   code?: boolean;
   /** By project: the file there and the state of its branches and tags. */
   bundles?: Record<string, { name: string; state: string }>;
+  /** The server may be another machine since: what is there has to be looked up. New each time. */
+  moved?: string;
   lastAt: string | null;
   lastError: BackupSecondPlace['lastError'];
+  /** The person was told of this error. */
+  told?: boolean;
 }
 
 const stored = (db: Db): Stored | null => getSetting<Stored | false>(db, SECOND_PLACE_KEY) || null;
@@ -48,6 +53,12 @@ export function secondPlaceServer(db: Db): string | null {
 
 /** Whether the backups go to this server. */
 export const keepsBackups = (db: Db, serverId: string): boolean => secondPlaceServer(db) === serverId;
+
+/** The server has another address or another key, so the copies may not be on it. */
+export function secondPlaceMoved(db: Db, serverId: string): void {
+  const now = stored(db);
+  if (now && keepsBackups(db, serverId)) setSetting(db, SECOND_PLACE_KEY, { ...now, moved: randomUUID() });
+}
 
 export const secondPlaceFails = (db: Db): boolean => Boolean(stored(db)?.lastError);
 
@@ -63,6 +74,7 @@ const failure = (why: string) => new HttpError(409, 'backup_second_place', why);
 
 /** One connection, or one folder, for all the copies of a round. */
 interface Way {
+  names: () => Promise<Set<string>>;
   put: (backup: Pick<BackupFile, 'name' | 'file' | 'sizeBytes'>) => Promise<void>;
   drop: (name: string) => Promise<void>;
   close: () => void;
@@ -70,6 +82,7 @@ interface Way {
 
 function folderWay(folder: string): Way {
   return {
+    names: async () => new Set(await readdir(folder)),
     async put({ name, file }) {
       const partial = path.join(folder, `${name}.partial`);
       try {
@@ -93,6 +106,19 @@ function folderWay(folder: string): Way {
   };
 }
 
+/** Emberline's files in the folder of a server. */
+async function listed(connection: ServerConnection, folder: string): Promise<StoredBundle[]> {
+  const { out } = await connection.run(listBackupsCommand(folder));
+  const files = /emberline:files\n([^]*)emberline:end/.exec(out)?.[1];
+  if (files === undefined) throw failure('The folder for the copies cannot be read on the server.');
+  return files.split('\n').flatMap((line) => {
+    const [, size, time, name] = /^\s*(\d+) (\d+) (.+)$/.exec(line) ?? [];
+    if (!name) return [];
+    const at = Number(time) > 0 ? new Date(Number(time) * 1000).toISOString() : null;
+    return [{ name, sizeBytes: Number(size), at }];
+  });
+}
+
 async function serverWay(
   db: Db,
   place: Extract<BackupPlace, { kind: 'server' }>,
@@ -100,6 +126,7 @@ async function serverWay(
 ): Promise<Way> {
   const connection = await ServerConnection.open(accessOf(serverRow(db, place.serverId)), signal);
   return {
+    names: async () => new Set((await listed(connection, place.folder)).map((f) => f.name)),
     async put({ name, file, sizeBytes }) {
       const { code } = await connection.run(takeBackupCommand(place.folder, name, sizeBytes), {
         input: createReadStream(file),
@@ -135,16 +162,16 @@ export class SecondPlace {
   get(): BackupSecondPlace {
     const now = stored(this.db);
     const all = codeProjects(this.db);
-    const copied = all.filter(({ id }) => now?.bundles?.[id]);
+    const copied = all.filter(({ id }) => !now?.moved && now?.bundles?.[id]);
     return {
       place: now?.place ?? null,
       servers: serverRows(this.db).map(({ id, name }) => ({ id, name })),
       copying: this.copying > 0,
-      copies: now?.copied.length ?? 0,
+      copies: now?.moved ? 0 : (now?.copied.length ?? 0),
       code: now?.code ?? false,
       codeCopies: copied.length,
       onlyHere: all.filter((p) => !p.published && !copied.includes(p)).map((p) => p.name),
-      lastAt: now?.lastAt ?? null,
+      lastAt: now?.moved ? null : (now?.lastAt ?? null),
       lastError: now?.lastError ?? null,
     };
   }
@@ -165,6 +192,14 @@ export class SecondPlace {
       lastAt: same ? before.lastAt : null,
       lastError: null,
     } satisfies Stored);
+  }
+
+  /** Whether the person has to be told of the last error; only once, until a copy worked again. */
+  tellOnce(): boolean {
+    const now = stored(this.db);
+    if (now?.told) return false;
+    if (now?.lastError) setSetting(this.db, SECOND_PLACE_KEY, { ...now, told: true });
+    return true;
   }
 
   /** Whether the folder is on a file system of its own. */
@@ -247,7 +282,9 @@ export class SecondPlace {
       const wanted = Object.entries(keep).flatMap(([kind, count]) =>
         backups.filter((b) => b.kind === kind).slice(0, count),
       );
-      const missing = wanted.filter((b) => !now.copied.some((c) => c.name === b.name));
+      if (now.moved && wanted.length > 0) await this.lookUp(now.moved, place, await open());
+      const there = stored(this.db)?.copied ?? [];
+      const missing = wanted.filter((b) => !there.some((c) => c.name === b.name));
       if (missing.length > 0) {
         const to = await open();
         // The newest first: it is worth the most when the round breaks off.
@@ -273,6 +310,7 @@ export class SecondPlace {
         ...s,
         lastAt: missing.length + code.copied > 0 ? new Date().toISOString() : s.lastAt,
         lastError: code.failed ? { at: new Date().toISOString(), message: code.failed } : null,
+        told: code.failed !== null && s.told,
       }));
       return code.failed;
     } catch (error) {
@@ -283,6 +321,18 @@ export class SecondPlace {
     } finally {
       (way as Way | null)?.close();
     }
+  }
+
+  /** Forgets the copies that are not on the server as it is now. */
+  private async lookUp(moved: string, place: BackupPlace, way: Way): Promise<void> {
+    const names = await way.names();
+    this.change(place, ({ moved: latest, ...s }) => ({
+      ...s,
+      // It moved again meanwhile: the next round looks there.
+      ...(latest === moved ? {} : { moved: latest }),
+      copied: s.copied.filter((c) => names.has(c.name)),
+      bundles: Object.fromEntries(Object.entries(s.bundles ?? {}).filter(([, b]) => names.has(b.name))),
+    }));
   }
 
   /** Copies each project whose branches or tags changed. One that cannot be packed does not stop the others. */
@@ -332,16 +382,8 @@ export class SecondPlace {
       }
     } else {
       const { folder } = now.place;
-      const { out } = await this.onServer(now.place, (c) => c.run(listCodeCommand(folder)));
-      const listed = /emberline:code\n([^]*)emberline:end/.exec(out)?.[1];
-      if (listed === undefined)
-        throw failure('The folder for the copies cannot be read on the server.');
-      for (const line of listed.split('\n')) {
-        const [, size, time, name] = /^\s*(\d+) (\d+) (.+)$/.exec(line) ?? [];
-        if (!name || !CODE_FILE.test(name)) continue;
-        const at = Number(time) > 0 ? new Date(Number(time) * 1000).toISOString() : null;
-        found.push({ name, sizeBytes: Number(size), at });
-      }
+      const files = await this.onServer(now.place, (c) => listed(c, folder));
+      found.push(...files.filter((f) => CODE_FILE.test(f.name)));
     }
     return found.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
   }

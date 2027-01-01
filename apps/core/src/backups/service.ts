@@ -289,10 +289,8 @@ export class BackupService {
     }
     this.saveState({ since: now.toISOString(), lastError });
     if (lastError) return this.options.failed?.(lastError.message);
-    // Told once, until a copy worked again.
-    const failedBefore = this.second.get().lastError !== null;
     void this.copyToSecond().then((why) => {
-      if (why && !failedBefore) this.options.failed?.(why, true);
+      if (why && this.second.tellOnce()) this.options.failed?.(why, true);
     });
   }
 

@@ -439,14 +439,23 @@ async function antigravityTokens(
   return telemetryOf(await scanTurns(realHome, 'antigravity', files, antigravityReader), now, timeZone);
 }
 
-/** Codex's sessions (`.codex/sessions/<year>/<month>/<day>/rollout-*.jsonl`). */
-export async function codexSessions(realHome: string): Promise<string[]> {
-  let dirs = [path.join('.codex', 'sessions')];
+/** Codex's sessions (`.codex/sessions/<year>/<month>/<day>/rollout-*.jsonl`); `since`: only those begun from then on. */
+export async function codexSessions(realHome: string, since?: number): Promise<string[]> {
+  const root = path.join('.codex', 'sessions');
+  // The folders are named in the time of the agent's clock, so a day more is looked at.
+  const first =
+    since === undefined ? '' : new Date(since - DAY).toISOString().slice(0, 10).replaceAll('-', path.sep);
+  const tooOld = (dir: string) => {
+    const day = path.relative(root, dir);
+    return day < first.slice(0, day.length);
+  };
+  let dirs = [root];
   for (let depth = 0; depth < 3; depth++) {
     const next: string[] = [];
     for (const dir of dirs)
       for (const sub of await listDir(path.join(realHome, dir)))
-        if (sub.isDirectory() && /^\d+$/.test(sub.name)) next.push(path.join(dir, sub.name));
+        if (sub.isDirectory() && /^\d+$/.test(sub.name) && !tooOld(path.join(dir, sub.name)))
+          next.push(path.join(dir, sub.name));
     dirs = next;
   }
   const files: string[] = [];

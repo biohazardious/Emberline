@@ -21,6 +21,7 @@ import {
 } from './fileTypes';
 import { FilePreview } from './FilePreview';
 import { t, tx } from '../../i18n';
+import { RadioGroup } from '../ui/RadioGroup';
 
 export function CodeExplorerStage({
   projectId,
@@ -179,7 +180,7 @@ export function CodeExplorerStage({
           {activeTab && (
             <div className="code-stage-actions">
               {previewKind && (
-                <div className="segmented" role="radiogroup" aria-label={t('How to show the file')}>
+                <RadioGroup className="segmented" aria-label={t('How to show the file')}>
                   {(
                     [
                       ['code', t('Code')],
@@ -197,7 +198,7 @@ export function CodeExplorerStage({
                       {label}
                     </button>
                   ))}
-                </div>
+                </RadioGroup>
               )}
               {activeDirty && onRevertActiveFile && (
                 <button

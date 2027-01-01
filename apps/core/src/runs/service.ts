@@ -1258,6 +1258,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return this.plain(sql`instr(${runs.title}, ${words}) > 0`);
   }
 
+  /** A project's runs, newest first and without their telemetry. */
+  ofProject(projectId: string): Run[] {
+    return this.plain(eq(runs.projectId, projectId));
+  }
+
   /** Without their telemetry, which takes longer to count than all the rest. */
   plain(which?: SQL): Run[] {
     const rows = this.db.select().from(runs).where(which).orderBy(desc(runs.createdAt)).all();

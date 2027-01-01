@@ -18,6 +18,7 @@ import { Modal } from '../../ui/Modal';
 import { sameRouteChain } from '../settingsDraft';
 import { ChainSummary } from './ChainSummary';
 import { PersonaMark } from './PersonaMark';
+import { RadioGroup } from '../../ui/RadioGroup';
 
 const SETUPS: Record<PersonaSetup, { label: string; hint: string; icon: LucideIcon }> = {
   balanced: {
@@ -177,7 +178,7 @@ export function SetupDialog({
           </div>
         </form>
       ) : (
-        <div className="persona-setups" role="radiogroup" aria-label={t('Presets')}>
+        <RadioGroup className="persona-setups" aria-label={t('Presets')}>
           {PERSONA_SETUPS.map((setup) => {
             const { label, hint, icon: Icon } = SETUPS[setup];
             const available = setupAvailable(setup, ready);
@@ -209,7 +210,7 @@ export function SetupDialog({
               </button>
             );
           })}
-        </div>
+        </RadioGroup>
       )}
       {error && (
         <p className="form-error" role="alert">

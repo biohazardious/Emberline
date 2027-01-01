@@ -194,6 +194,63 @@ describe('a plan without ready-made milestones', () => {
     ]);
   });
 
+  it('takes a long item of a checklist once, however often the plan is made', async () => {
+    const project = await createProject();
+    const long = (n: number) => `Show the opening hours ${'of every shop '.repeat(10)}`.slice(0, n - 1) + '!';
+    writeFileSync(
+      path.join(project.path, 'PROJECT.md'),
+      ['## Shops', `- [ ] ${long(105)}`, `- [ ] ${long(130)}`].join('\n'),
+    );
+    for (let i = 0; i < 2; i++)
+      await api('POST', `/api/projects/${project.id}/roadmap/auto-generate`, { mode: 'instant' });
+    const titles = itemTitles(await read(project.id)).filter((title) => title.startsWith('Show the'));
+    expect(titles).toEqual([long(105), long(130).slice(0, 110).trim()]);
+  });
+
+  it('does not bring back an idea the person dismissed or made a task of', async () => {
+    const project = await createProject();
+    await read(project.id);
+    const write = (...titles: string[]) =>
+      writeFileSync(
+        path.join(project.path, '.emberline', 'brainstorm-suggestions.json'),
+        JSON.stringify({ suggestions: titles.map((title) => ({ title })) }),
+      );
+    write('Gift cards', 'Loyalty points', 'Opening hours');
+    const ideas = (await read(project.id)).suggestions;
+    const id = (title: string) => ideas.find((s) => s.title === title)!.id;
+    await api('DELETE', `/api/projects/${project.id}/roadmap/items/${id('Gift cards')}`);
+    await api('POST', `/api/projects/${project.id}/roadmap/dispatch`, {
+      suggestionIds: [id('Loyalty points')],
+      autoStart: false,
+    });
+    write('gift cards', 'Loyalty points', 'Opening hours', 'Table booking');
+    expect((await read(project.id)).suggestions.map((s) => s.title).sort()).toEqual([
+      'Opening hours',
+      'Table booking',
+    ]);
+  });
+
+  it('gives a task the agent of its new persona, unless a person chose one', async () => {
+    const project = await createProject();
+    const routes = {
+      coder: [{ agent: 'claude', model: 'opus', credential: 'login' }],
+      ui_ux: [{ agent: 'codex', model: 'auto', credential: 'login' }],
+    };
+    const before = (await api('GET', '/api/factory/settings')).json();
+    await api('PATCH', '/api/factory/settings', {
+      enabledProviders: ['claude', 'codex'],
+      personaRoutes: { ...before.personaRoutes, ...routes },
+    });
+    const items = `/api/projects/${project.id}/roadmap/items`;
+    const item = (await api('POST', items, { title: 'Ana sayfa' })).json().milestones[0].items[0];
+    expect(item).toMatchObject({ persona: 'coder', preferredAgent: 'claude' });
+    const change = async (patch: object) =>
+      (await api('PATCH', `${items}/${item.id}`, patch)).json().milestones[0].items[0];
+    expect(await change({ persona: 'ui_ux' })).toMatchObject({ persona: 'ui_ux', preferredAgent: 'codex' });
+    await change({ preferredAgent: 'codex' });
+    expect(await change({ persona: 'coder' })).toMatchObject({ persona: 'coder', preferredAgent: 'codex' });
+  });
+
   it('drops the empty ready-made milestones of an older version and leaves the used ones', async () => {
     const project = await createProject();
     await read(project.id);

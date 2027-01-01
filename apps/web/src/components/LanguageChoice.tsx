@@ -1,5 +1,6 @@
 import { type Language, LANGUAGES } from '@emberline/protocol';
 import { language, t } from '../i18n';
+import { RadioGroup } from './ui/RadioGroup';
 
 /** The interface's languages, each under its own name. Choosing one opens the page again in it. */
 export function LanguageChoice({
@@ -10,7 +11,7 @@ export function LanguageChoice({
   onChoose: (language: Language) => void;
 }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={t('Language')}>
+    <RadioGroup className="segmented" chooseOnMove={false} aria-label={t('Language')}>
       {LANGUAGES.map(({ id, label }) => (
         <button
           key={id}
@@ -27,6 +28,6 @@ export function LanguageChoice({
           {label}
         </button>
       ))}
-    </div>
+    </RadioGroup>
   );
 }

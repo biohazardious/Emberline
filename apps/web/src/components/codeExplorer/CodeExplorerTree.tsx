@@ -39,6 +39,7 @@ import type { FileDialog } from './FileDialogs';
 import { TextHits } from './TextHits';
 import { FileSelectBar } from './FileSelectBar';
 import { t } from '../../i18n';
+import { RadioGroup } from '../ui/RadioGroup';
 
 export const FILE_SEARCH_ID = 'code-file-search';
 const ROW_NAME = '.code-tree-row-name';
@@ -500,7 +501,7 @@ export function CodeExplorerTree({
         onChange={onFilterTextChange}
       />
       {filterText.trim() && (
-        <div className="segmented code-search-in" role="radiogroup" aria-label={t('What to search')}>
+        <RadioGroup className="segmented code-search-in" aria-label={t('What to search')}>
           {[false, true].map((text) => (
             <button
               key={String(text)}
@@ -516,7 +517,7 @@ export function CodeExplorerTree({
               {text ? t('Text in files') : t('File names')}
             </button>
           ))}
-        </div>
+        </RadioGroup>
       )}
 
       <div ref={listRef} className="code-tree-list" onKeyDown={onListKeyDown}>

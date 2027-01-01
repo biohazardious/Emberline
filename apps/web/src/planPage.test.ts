@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { FactorySettings, type ProjectRoadmapState } from '@emberline/protocol';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
@@ -423,7 +423,7 @@ describe('the Plan', () => {
   it('takes a dismissed idea back, and removes it when nobody does', async () => {
     const dropped = vi.fn(() => clonePlan());
     mock({ 'DELETE /api/projects/p1/roadmap/items/s1': dropped });
-    const container = await open();
+    let container = await open();
     const title = 'Add offline leaderboard cache';
     const toasts = await renderDom(createElement(Toasts));
     const dismiss = async () => {
@@ -435,7 +435,24 @@ describe('the Plan', () => {
     await click(getButton('Undo', toasts.container));
     expect(container.querySelector('.plan-ideas')?.textContent).toContain(title);
     expect(dropped).not.toHaveBeenCalled();
+    // The same with the keyboard, but not while typing.
+    await dismiss();
+    const undo = (target: EventTarget) =>
+      act(async () => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      });
+    await undo(container.querySelector('.plan-ideas input')!);
+    expect(container.querySelector('.plan-ideas')?.textContent).not.toContain(title);
+    await undo(document.body);
+    expect(container.querySelector('.plan-ideas')?.textContent).toContain(title);
+    // Closing the message is the end of it.
+    await dismiss();
+    await click(labelled(toasts.container, 'Dismiss'));
+    expect(dropped).toHaveBeenCalledTimes(1);
+    await cleanup();
+    dropped.mockClear();
     // Leaving the page is no change of mind.
+    container = await open();
     await dismiss();
     await cleanup();
     expect(dropped).toHaveBeenCalledTimes(1);
@@ -485,7 +502,9 @@ describe('the Plan', () => {
     await pick(container, 'More for Score counter', 'Edit');
     await typeInto(dialog()!.querySelector('input')!, 'Score and record');
     await typeInto(dialog()!.querySelector('textarea')!, 'Shows both.');
-    await choose(dialog()!.querySelector<HTMLButtonElement>('.ui-select')!, 'm2');
+    const [who, milestone] = dialog()!.querySelectorAll<HTMLButtonElement>('.ui-select');
+    await choose(who!, 'ui_ux');
+    await choose(milestone!, 'm2');
     await click(getButton('Save', dialog()!));
     await waitFor(() => expect(dialog()!.textContent).toContain('The disk is full'));
     expect(dialog()!.querySelector('input')!.value).toBe('Score and record');
@@ -494,7 +513,7 @@ describe('the Plan', () => {
     await waitFor(() => expect(dialog()).toBeNull());
     expect(sent).toEqual([
       { title: 'The game itself' },
-      { title: 'Score and record', description: 'Shows both.', milestoneId: 'm2' },
+      { title: 'Score and record', description: 'Shows both.', persona: 'ui_ux', milestoneId: 'm2' },
     ]);
   });
 

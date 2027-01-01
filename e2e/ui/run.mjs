@@ -288,6 +288,7 @@ await scenario('phone: answer, review and merge at 390 px', async (page) => {
   await running.click();
   await homeRow(page, title, 'needs_you')
     .getByText(/Claude/)
+    .first()
     .waitFor();
   await fitsWidth(page, 'Running with a question');
   await page.goBack();
@@ -467,7 +468,9 @@ await scenario('plan: a milestone and a task are changed by hand', async (page) 
 
   await pick('More for Take cards', 'Edit');
   await dialog.getByLabel('Title').fill('Take every card');
-  await dialog.locator('.ui-select').click();
+  await dialog.getByRole('combobox', { name: 'Who does it' }).click();
+  await page.getByRole('option', { name: 'UI/UX' }).click();
+  await dialog.locator('.ui-select').last().click();
   await page.getByRole('option', { name: 'Grow' }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await page.locator('.plan-milestone', { hasText: 'Grow' }).getByText('Take every card').waitFor();

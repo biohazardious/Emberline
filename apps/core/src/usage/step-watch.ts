@@ -164,7 +164,7 @@ export class StepWatch {
       const list = this.now() - known.lookedAt >= LOOK_FOR_SESSION_MS;
       if (list) known.lookedAt = this.now();
       const { from, within } = runClock(run, this.now());
-      const rels = list ? await codexSessions(realHome) : known.session ? [known.session] : [];
+      const rels = list ? await codexSessions(realHome, from) : known.session ? [known.session] : [];
       for (const file of await recentFiles(realHome, rels, from)) {
         const tail = await this.tail(known.tails, realHome, file, () => [
           ownCodexReader(run.worktreePath, within),

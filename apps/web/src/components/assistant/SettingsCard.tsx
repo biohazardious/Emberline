@@ -9,10 +9,11 @@ import {
   type Project,
 } from '@emberline/protocol';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { isPlainHttpServer } from '../../forgeAccounts';
+import { forgetKept, useKept } from '../../hooks/useKept';
 import { language, t, tServer } from '../../i18n';
 import { SHARED_KEY_HINT } from '../../sshKeys';
 import { SETTINGS_SECTIONS, settingsPath } from '../settings/sections';
@@ -184,13 +185,17 @@ export function SettingsCard({
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [said, setSaid] = useState<Record<number, Partial<Yes>>>({});
+  // What is typed here outlives the closed chat.
+  const [said, setSaid] = useKept<Record<number, Partial<Yes>>>(message.id, 'said', {});
   /** Pressed on this page: an older card says nothing about the language of today. */
   const [pressed, setPressed] = useState(
     // Without a press, in Half or Full auto, it changed just now.
     () => Date.now() - Date.parse(message.createdAt) < 600_000,
   );
   const { proposal, decision } = message;
+  useEffect(() => {
+    if (decision !== 'open') forgetKept(message.id);
+  }, [decision, message.id]);
   if (proposal?.kind !== 'settings') return null;
   const { changes, pages } = proposal;
   const isOpen = decision === 'open' && !message.gone;
