@@ -315,16 +315,21 @@ describe('tasks that wait for another project', () => {
       expect(withoutProjectSummary(t.runs.get(run.id).prompt)).not.toContain(GROUP_CONTEXT_HEADING);
     });
 
-    it('gives a task the instructions and skills of its group, kept out of the task and its commits', async () => {
+    it('gives a task the instructions of its group and the skills of both, kept out of the task and its commits', async () => {
       const { group, frontend, page } = await pair();
       const guidance = `/api/project-groups/${group.id}/guidance`;
       await api('POST', `${guidance}/files`, { files: [{ name: 'rules.md', content: 'Prices in cents.' }] });
       const text = '---\nname: pdf\ndescription: For PDF files\n---\nSteps.';
       const dataBase64 = Buffer.from(text).toString('base64');
       await api('POST', `${guidance}/skills`, { files: [{ path: 'pdf/SKILL.md', dataBase64 }] });
+      const own = '---\nname: mail\ndescription: For mails\n---\nOwn steps.';
+      await api('POST', `/api/projects/${frontend.id}/skills`, {
+        files: [{ path: 'SKILL.md', dataBase64: Buffer.from(own).toString('base64') }],
+      });
       await api('PATCH', `/api/projects/${frontend.id}/summary`, { mode: 'off' });
       const run = await start(page);
       const prompt = await given(run);
+      expect(prompt).toContain('- `.emberline/project/skills/mail/SKILL.md`: For mails');
       expect(prompt).toContain('### rules.md\n\nPrices in cents.');
       expect(prompt).toContain('- `.emberline/group/skills/pdf/SKILL.md`: For PDF files');
       expect(prompt).not.toContain('Steps.');
@@ -333,6 +338,9 @@ describe('tasks that wait for another project', () => {
       const folder = path.join(worktreePath, '.emberline/group/skills');
       expect(prompt).toContain(worktreePath);
       expect(readFileSync(path.join(folder, 'pdf/SKILL.md'), 'utf8')).toBe(text);
+      expect(readFileSync(path.join(worktreePath, '.emberline/project/skills/mail/SKILL.md'), 'utf8')).toBe(
+        own,
+      );
       expect(execFileSync('git', ['-C', worktreePath, 'status', '--porcelain'], { encoding: 'utf8' })).toBe(
         '',
       );

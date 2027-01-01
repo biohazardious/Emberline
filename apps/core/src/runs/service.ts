@@ -10,7 +10,7 @@ import { isPermissionNotification, type PermissionPrompt, type RateLimitInfo } f
 import { CONTINUE_PROMPT, personaBrief } from '@emberline/adapter-claude';
 import { withCurrentGroupContext } from '../project-groups/context.js';
 import { refuseArchived } from '../project-archive.js';
-import { currentGuidance, guidanceText, placeSkills } from '../project-groups/guidance.js';
+import { currentInstructions, instructionsText } from '../project-groups/guidance.js';
 import {
   type Contender,
   type AgentId,
@@ -191,6 +191,7 @@ import { refuseAtCostLimit } from '../usage/cost-hold.js';
 import { BEING_DELETED, badRequest, conflict, HttpError, notFound } from '../errors.js';
 import { writingInstruction } from '../i18n.js';
 import { accountForGitRemote } from '../forge/account-store.js';
+import { currentSkills, placeSkills, skillsText } from '../skills/store.js';
 import { gatewayRemoteFor } from '../ssh-keys/remote.js';
 import { execGitFile } from '../git-exec.js';
 import { GitGateway } from '../git-gateway/gateway.js';
@@ -2775,8 +2776,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       this.db.update(runs).set({ prompt: task }).where(eq(runs.id, row.id)).run();
     // A fresh conversation is told all it needs; one that goes on, also in a branch, was told before.
     const fresh = options.type === 'spawned' && !options.resumeSessionId;
-    // The group's skills are files: a new worktree needs them either way.
-    const guidance = options.type === 'spawned' && task ? await this.groupGuidance(row) : '';
+    // The project's and its group's skills are files: a new worktree needs them either way.
+    const given = options.type === 'spawned' && task ? await this.giveSkills(row) : '';
     const personaPrompt = fresh && task ? provider.decoratePrompt(task, personaBrief(persona)) : task;
     // Tests with a stand-in for Claude count on the prompts as they wrote them.
     const skills = this.isRealClaude()
@@ -2784,12 +2785,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           usesTypeScript(row.worktreePath).catch(() => true),
         )
       : '';
-    // A fresh start with a task learns once what its project's group asks of every agent, in which
+    // A fresh start with a task learns once what its project's group asks of every agent, which skills it can open, in which
     // language to write, which stack ends in a program for which system, about the Docker engine and
     // the SDKs a person added.
     const told = fresh
       ? [
-          guidance,
+          instructionsText(currentInstructions(this.db, row.projectId)),
+          given,
           provider.hooks === 'wrapper' ? skills : null,
           writingInstruction(getFactorySettings(this.db).language),
           TARGET_SYSTEM_PROMPT,
@@ -2954,18 +2956,18 @@ export class RunService extends EventEmitter<RunServiceEvents> {
       });
   }
 
-  /** What the project's group gives every agent, with its skills put into the worktree. */
-  private async groupGuidance(row: RunRow): Promise<string> {
-    const guidance = currentGuidance(this.db, row.projectId);
+  /** Puts the skills of the project and its group into the worktree, and tells of them. */
+  private async giveSkills(row: RunRow): Promise<string> {
+    const given = currentSkills(this.db, row.projectId);
     try {
-      await placeSkills(row.worktreePath, guidance.skills);
+      await placeSkills(row.worktreePath, given);
     } catch (error) {
       this.note(row.id, 'group_skills_failed', {
-        message: `The skills of the group could not be put into the worktree: ${(error as Error).message}`,
+        message: `The skills could not be put into the worktree: ${(error as Error).message}`,
       });
-      return guidanceText({ ...guidance, skills: [] }, row.worktreePath);
+      return '';
     }
-    return guidanceText(guidance, row.worktreePath);
+    return skillsText(given, row.worktreePath);
   }
 
   private isRealClaude(): boolean {

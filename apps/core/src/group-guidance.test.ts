@@ -5,12 +5,16 @@ import {
   GROUP_INSTRUCTIONS_MAX,
   type GroupGuidance,
   type ProjectGroup,
+  type ProjectSkills,
+  SKILLS_MAX,
   withoutProjectSummary,
 } from '@emberline/protocol';
 import { PLAN_ONLY } from '@emberline/adapter-opencode';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { currentGuidance, guidanceText, placeSkills } from './project-groups/guidance.js';
+import { projectSkills } from './db/schema.js';
+import { currentInstructions, instructionsText } from './project-groups/guidance.js';
+import { currentSkills, placeSkills, skillsText } from './skills/store.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 
 let t: TestApp;
@@ -34,7 +38,13 @@ const addSkills = (files: Record<string, string | Buffer>, replace?: boolean) =>
   });
 const skill = (name: string, description = `Use for ${name}`) =>
   `---\nname: ${name}\ndescription: ${description}\n---\n\nSteps of ${name}.\n`;
-const told = () => guidanceText(currentGuidance(t.db, project.id), project.path);
+const told = () =>
+  [
+    instructionsText(currentInstructions(t.db, project.id)),
+    skillsText(currentSkills(t.db, project.id), project.path),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
 beforeEach(async () => {
   t = await createTestApp();
@@ -186,7 +196,7 @@ describe('skills of a group', () => {
       execFileSync('git', ['-C', project.path, ...args], { encoding: 'utf8' });
     git('init', '-q');
     await addSkills({ 'pdf/SKILL.md': skill('pdf'), 'pdf/scripts/fill': '#!/bin/sh\n', 'pdf/a.txt': 'a' });
-    await placeSkills(project.path, currentGuidance(t.db, project.id).skills);
+    await placeSkills(project.path, currentSkills(t.db, project.id));
     const at = (rel: string) => path.join(project.path, '.emberline/group/skills/pdf', rel);
     expect(readFileSync(at('SKILL.md'), 'utf8')).toBe(skill('pdf'));
     expect(statSync(at('scripts/fill')).mode & 0o111).toBe(0o111);
@@ -194,7 +204,9 @@ describe('skills of a group', () => {
     git('add', '-A');
     expect(git('ls-files', '.emberline')).toBe('');
 
-    await placeSkills(project.path, [{ name: 'new', description: 'd', files: { 'SKILL.md': 'aGk=' } }]);
+    await placeSkills(project.path, [
+      { from: 'group', name: 'new', description: 'd', files: { 'SKILL.md': 'aGk=' } },
+    ]);
     expect(existsSync(at('SKILL.md'))).toBe(false);
     await placeSkills(project.path, []);
     expect(existsSync(path.join(project.path, '.emberline/group'))).toBe(false);
@@ -204,10 +216,101 @@ describe('skills of a group', () => {
     const outside = path.join(t.dir, 'outside');
     mkdirSync(outside);
     symlinkSync(outside, path.join(project.path, '.emberline'));
-    const skills = [{ name: 'x', description: 'd', files: { 'SKILL.md': 'aGk=' } }];
+    const skills = [{ from: 'group' as const, name: 'x', description: 'd', files: { 'SKILL.md': 'aGk=' } }];
     await expect(placeSkills(project.path, skills)).rejects.toThrow();
     expect(existsSync(path.join(outside, 'group'))).toBe(false);
     await placeSkills(project.path, []);
+  });
+});
+
+describe('skills of a single project', () => {
+  const own = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', rest = '', payload?: object) =>
+    api(method, `/api/projects/${project.id}/skills${rest}`, payload);
+  const add = (files: Record<string, string>, replace?: boolean) =>
+    own('POST', '', {
+      replace,
+      files: Object.entries(files).map(([p, text]) => ({
+        path: p,
+        dataBase64: Buffer.from(text).toString('base64'),
+      })),
+    });
+
+  it('are told and put into the worktree without a group, and only in that project', async () => {
+    await api('DELETE', `/api/project-groups/${group.id}`);
+    const other = (await api('POST', '/api/projects', { name: 'Other', initGit: false })).json().project;
+    const res = await add({ 'pdf/SKILL.md': skill('pdf'), 'pdf/run.sh': '#!/bin/sh\n' });
+    expect(res.statusCode).toBe(200);
+    const list = res.json() as ProjectSkills;
+    expect(list.skills.map((s) => [s.name, s.files.length])).toEqual([['pdf', 2]]);
+    expect(list.group).toBeNull();
+    expect(told()).toContain('- `.emberline/project/skills/pdf/SKILL.md`: Use for pdf');
+    expect(withoutProjectSummary(`My task\n\n${told()}\n\nWrite in Turkish.`)).toBe('My task');
+    expect(currentSkills(t.db, other.id)).toEqual([]);
+
+    execFileSync('git', ['-C', project.path, 'init', '-q']);
+    await placeSkills(project.path, currentSkills(t.db, project.id));
+    const file = path.join(project.path, '.emberline/project/skills/pdf/SKILL.md');
+    expect(readFileSync(file, 'utf8')).toBe(skill('pdf'));
+    execFileSync('git', ['-C', project.path, 'add', '-A']);
+    expect(execFileSync('git', ['-C', project.path, 'ls-files', '.emberline'], { encoding: 'utf8' })).toBe(
+      '',
+    );
+
+    const { id } = list.skills[0]!;
+    await own('PATCH', `/${id}`, { enabled: false });
+    expect(told()).toBe('');
+    await placeSkills(project.path, currentSkills(t.db, project.id));
+    expect(existsSync(file)).toBe(false);
+    await own('PATCH', `/${id}`, { enabled: true, text: skill('forms') });
+    expect((await own('GET', `/${id}`)).json()).toEqual({ text: skill('forms') });
+    expect(told()).toContain('project/skills/forms/SKILL.md');
+    expect(((await own('DELETE', `/${id}`)).json() as ProjectSkills).skills).toEqual([]);
+  });
+
+  it('come beside those of the group, and before one of the group with the same name', async () => {
+    await addSkills({ 'pdf/SKILL.md': skill('pdf', 'From the group'), 'mail/SKILL.md': skill('mail') });
+    await add({ 'pdf/SKILL.md': skill('pdf', 'From the project') });
+    const list = (await own('GET')).json() as ProjectSkills;
+    expect(list.group).toEqual({ id: group.id, name: 'Shop', skills: ['mail'] });
+    expect(told()).toContain(
+      '- `.emberline/project/skills/pdf/SKILL.md`: From the project\n- `.emberline/group/skills/mail/SKILL.md`: Use for mail',
+    );
+    expect(told()).not.toContain('From the group');
+    await placeSkills(project.path, currentSkills(t.db, project.id));
+    expect(existsSync(path.join(project.path, '.emberline/project/skills/pdf/SKILL.md'))).toBe(true);
+    expect(existsSync(path.join(project.path, '.emberline/group/skills/mail/SKILL.md'))).toBe(true);
+    expect(existsSync(path.join(project.path, '.emberline/group/skills/pdf'))).toBe(false);
+    // Switched off in the project, the one of the group counts again.
+    await own('PATCH', `/${list.skills[0]!.id}`, { enabled: false });
+    expect(told()).toContain('From the group');
+  });
+
+  it('ask before one is replaced, stop at the limit, and are out of reach through another owner', async () => {
+    const { skills } = (await add({ 'pdf/SKILL.md': skill('pdf') })).json() as ProjectSkills;
+    expect((await add({ 'pdf/SKILL.md': skill('pdf') })).json()).toMatchObject({
+      error: 'skills_exist',
+      message: 'The project already has skills with these names.',
+      names: ['pdf'],
+    });
+    expect((await add({ 'pdf/SKILL.md': skill('pdf', 'New') }, true)).statusCode).toBe(200);
+    const many = Object.fromEntries(
+      Array.from({ length: SKILLS_MAX }, (_, i) => [`s${i}/SKILL.md`, skill(`s${i}`)]),
+    );
+    const res = await add(many);
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as { message: string }).message).toBe(`A project can have ${SKILLS_MAX} skills.`);
+    expect(((await own('GET')).json() as ProjectSkills).skills).toHaveLength(1);
+    expect((await guide('GET', `/skills/${skills[0]!.id}`)).statusCode).toBe(404);
+    expect((await api('GET', '/api/projects/none/skills')).statusCode).toBe(404);
+    expect((await api('POST', '/api/projects/none/skills', { files: [] })).statusCode).toBe(404);
+  });
+
+  it('go with their project', async () => {
+    await add({ 'pdf/SKILL.md': skill('pdf') });
+    expect(t.db.select().from(projectSkills).all()).toHaveLength(1);
+    const res = await api('DELETE', `/api/projects/${project.id}?deleteFiles=0&dropWaits=1`);
+    expect(res.statusCode).toBe(200);
+    expect(t.db.select().from(projectSkills).all()).toEqual([]);
   });
 });
 

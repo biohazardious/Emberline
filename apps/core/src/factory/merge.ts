@@ -27,8 +27,9 @@ export const EMBERLINE_SCRATCH_PATHS = [
   '.emberline/browser/**',
   // Finished files for the person, archived for download (outputs/find.ts).
   '.emberline/builds/**',
-  // The skills of the project's group (project-groups/guidance.ts).
+  // The skills of the project and its group (skills/store.ts).
   '.emberline/group/**',
+  '.emberline/project/**',
 ] as const;
 
 /** Pathspecs that leave the scratch files out. */

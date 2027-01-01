@@ -208,6 +208,7 @@ function installRoutes(overrides: Record<string, (body?: unknown) => unknown> = 
         estimatedTokens: 900,
         comparison: [],
       }),
+      'GET /api/projects/p1/skills': () => ({ skills: [], group: null }),
       'GET /api/projects/p1/worktree-config': () => worktreeStatus,
       'GET /api/projects/p1/container-preview': () => containerPreviewOptions,
       'POST /api/projects/p1/container-preview/diff': () => ({
@@ -318,7 +319,7 @@ describe('Project settings and Wizard interactive flows and disclosures', () => 
       );
     expect(headings()).toEqual(['Repository']);
     for (const [name, inside] of [
-      ['Agents', ['Project summary', 'Models', 'Notifications']],
+      ['Agents', ['Project summary', 'Skills', 'Models', 'Notifications']],
       ['Preview and test accounts', ['Test accounts']],
       ['Schedules', ['Schedules']],
       ['Checks', ['Checks', 'Worktree config']],

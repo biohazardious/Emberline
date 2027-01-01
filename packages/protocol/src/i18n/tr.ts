@@ -96,10 +96,13 @@ const tr: Catalog = {
   'A project can only use another project of its group.':
     'Bir proje yalnızca kendi grubundaki başka bir projeyi kullanabilir.',
   'no such file in this group': 'bu grupta böyle bir dosya yok',
+  'no such skill in this project': 'bu projede böyle bir beceri yok',
   'no such skill in this group': 'bu grupta böyle bir beceri yok',
   'A group can have {max} instruction files.': 'Bir grubun en fazla {max} talimat dosyası olabilir.',
+  'A project can have {max} skills.': 'Bir projenin en fazla {max} becerisi olabilir.',
   'A group can have {max} skills.': 'Bir grubun en fazla {max} becerisi olabilir.',
   'There is already a skill named {name}.': '{name} adında bir beceri zaten var.',
+  'The project already has skills with these names.': 'Projede bu adlarda beceriler zaten var.',
   'The group already has skills with these names.': 'Grupta bu adlarda beceriler zaten var.',
   'There is already a file named {name}.': '{name} adında bir dosya zaten var.',
   'The files that are on would be too long together. Switch another one off or shorten it.':
@@ -112,8 +115,7 @@ const tr: Catalog = {
   'Two of these folders hold a skill named {name}.': 'Bu klasörlerin ikisinde {name} adında bir beceri var.',
   'A file name cannot have this character.': 'Dosya adında bu karakter olamaz.',
   'This is not a path inside a folder.': 'Bu, klasörün içinde bir yol değil.',
-  'The skills of the group could not be put into the worktree: {reason}':
-    'Grubun becerileri çalışma ağacına konulamadı: {reason}',
+  'The skills could not be put into the worktree: {reason}': 'Beceriler çalışma ağacına konulamadı: {reason}',
   '1 task still waits for a task in another project.':
     '1 görev hâlâ başka bir projedeki bir görevi bekliyor.',
   '{n} tasks still wait for a task in another project.':

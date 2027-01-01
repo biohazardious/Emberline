@@ -10,6 +10,7 @@ import { NewTask } from './components/composer/NewTask';
 import { GroupProjectDialog } from './components/groups/GroupProjectDialog';
 import { ProjectDeleteConfirm } from './components/ProjectDeleteConfirm';
 import { apiRoutes, choose, cleanup, click, getButton, renderDom, typeInto, waitFor } from './domRender';
+import { ProjectSkillsSection } from './components/projectSettings/ProjectSkillsSection';
 import { crossProjectWaits, GroupPage } from './pages/GroupPage';
 import { HomePage } from './pages/HomePage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -305,6 +306,43 @@ describe('the group page', () => {
     Object.defineProperty(file, 'webkitRelativePath', { value: path });
     return file;
   };
+
+  it('refuses a whole pack of skills before it is sent', async () => {
+    await renderDom(groupPage());
+    await waitFor(() => expect(textOf()).toContain('For PDF files'));
+    await pick(
+      '#group-skills-pick',
+      Array.from({ length: 21 }, (_, i) => inFolder(`pack/s${i}/SKILL.md`, 'hi')),
+    );
+    await waitFor(() => expect(textOf('[role="alert"]')).toContain('This folder holds 21 skills'));
+    expect(sent).toEqual([]);
+  });
+
+  it('lists the same way in the settings of one project, with those its group adds', async () => {
+    const own = { ...guidance.skills[0]!, id: 's2', name: 'mail', description: 'For mails' };
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects/p1/skills': () => ({
+          skills: [own],
+          group: { id: 'g1', name: 'Shop', skills: ['pdf'] },
+        }),
+        'PATCH /api/projects/p1/skills/s2': (body) => {
+          sent.push({ path: 'own skill', body });
+          return { skills: [{ ...own, enabled: false }], group: null };
+        },
+        'GET /api/projects/p1/skills/s2': () => ({ text: 'Own steps' }),
+      }),
+    );
+    await renderDom(createElement(ProjectSkillsSection, { project: projects[0]! }));
+    await waitFor(() => expect(textOf()).toContain('Also from the group Shop: pdf'));
+    expect(document.querySelector('a[href="/groups/g1"]')).not.toBeNull();
+    await click(getButton('mail'));
+    await waitFor(() => expect(textOf('#group-skill')).toContain('Own steps'));
+    await click(getButton('Cancel'));
+    await click(document.querySelector<HTMLButtonElement>('[aria-label="Give mail to the agents"]')!);
+    expect(sent).toEqual([{ path: 'own skill', body: { enabled: false } }]);
+    await waitFor(() => expect(textOf()).not.toContain('Also from the group'));
+  });
 
   it('shows its instruction files and skills with what they cost, and switches them', async () => {
     await renderDom(groupPage());

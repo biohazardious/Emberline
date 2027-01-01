@@ -76,6 +76,7 @@ import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerProjectImportRoutes } from './routes/project-import.js';
 import { registerProjectArchiveRoutes } from './routes/project-archive.js';
 import { registerProjectRoutes } from './routes/projects.js';
+import { registerProjectSkillRoutes } from './routes/skills.js';
 import { registerTaskTemplateRoutes } from './routes/task-templates.js';
 import { registerToolchainRoutes } from './routes/toolchain.js';
 import { registerRoadmapRoutes } from './routes/roadmap.js';
@@ -563,6 +564,7 @@ export async function buildServer(
   registerToolchainRoutes(app, { toolchain });
   registerTaskTemplateRoutes(app, deps.db);
   registerProjectArchiveRoutes(app, deps);
+  registerProjectSkillRoutes(app, deps.db);
   registerRoadmapRoutes(app, deps);
   registerRunAuditRoutes(app, deps);
   registerProjectImportRoutes(app, deps);

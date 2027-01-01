@@ -757,24 +757,42 @@ export const groupInstructions = sqliteTable(
   (t) => [uniqueIndex('group_instructions_name_idx').on(t.groupId, t.name)],
 );
 
-/** Skills every agent in the group can open: folders with a SKILL.md. */
+/** What a skill is, whoever gives it: a folder with a SKILL.md. */
+const skillColumns = () => ({
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  /** What is in `files`, so that a list need not read them. */
+  listing: text('listing', { mode: 'json' }).$type<{ path: string; sizeBytes: number }[]>().notNull(),
+  /** Base64, by path inside the folder. */
+  files: text('files', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Skills every agent in the group can open. */
 export const groupSkills = sqliteTable(
   'group_skills',
   {
     id: text('id').primaryKey(),
-    groupId: text('group_id')
+    ownerId: text('group_id')
       .notNull()
       .references(() => projectGroups.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
-    description: text('description').notNull(),
-    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
-    /** What is in `files`, so that a list need not read them. */
-    listing: text('listing', { mode: 'json' }).$type<{ path: string; sizeBytes: number }[]>().notNull(),
-    /** Base64, by path inside the folder. */
-    files: text('files', { mode: 'json' }).$type<Record<string, string>>().notNull(),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    ...skillColumns(),
   },
-  (t) => [uniqueIndex('group_skills_name_idx').on(t.groupId, t.name)],
+  (t) => [uniqueIndex('group_skills_name_idx').on(t.ownerId, t.name)],
+);
+
+/** Skills every agent in one project can open. */
+export const projectSkills = sqliteTable(
+  'project_skills',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    ...skillColumns(),
+  },
+  (t) => [uniqueIndex('project_skills_name_idx').on(t.ownerId, t.name)],
 );
 
 /** `projectId` uses `usesId`, both in the same group. A project that leaves takes its rows with it. */

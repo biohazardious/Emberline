@@ -123,6 +123,25 @@
   border-top: 1px solid var(--line);
 }
 
+/* In Project settings the section is the card. */
+.group-guidance-plain .group-guidance-note,
+.group-guidance-plain .home-row {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.group-guidance-plain .group-guidance-note {
+  padding-bottom: 0;
+}
+
+.project-settings-section > .group-guidance-head {
+  margin: 0;
+}
+
+.project-settings-section > .group-guidance-head h2 {
+  flex: 1 1 200px;
+}
+
 .group-guidance-note p,
 .group-skill-description {
   margin: 0;
@@ -149,7 +168,8 @@
 }
 
 @media (max-width: 767px) {
-  .home-group .group-guidance-head h2 {
+  .home-group .group-guidance-head h2,
+  .project-settings-section > .group-guidance-head h2 {
     flex-basis: 100%;
   }
 }

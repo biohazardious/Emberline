@@ -11,7 +11,7 @@ import {
   type TimelineTurn,
   withoutPersona,
 } from '@emberline/adapter-sdk';
-import { type RunTimeline, withoutGroupGuidance } from '@emberline/protocol';
+import { type RunTimeline, withoutGuidance } from '@emberline/protocol';
 import { createHash } from 'node:crypto';
 import { type FileHandle, open, realpath } from 'node:fs/promises';
 import { StringDecoder } from 'node:string_decoder';
@@ -231,7 +231,7 @@ export function timelineFromHooks(
     const value = payload[key];
     return typeof value === 'string' ? value : '';
   };
-  const words = (value: string) => withoutGroupGuidance(value).replace(/\s+/g, ' ').trim();
+  const words = (value: string) => withoutGuidance(value).replace(/\s+/g, ' ').trim();
   /** Emberline's record of a prompt and the CLI's hook for it are one turn, whichever came first. */
   const begin = (raw: string, at: string) => {
     const prompt = asWritten(raw);

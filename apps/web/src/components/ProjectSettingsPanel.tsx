@@ -21,6 +21,7 @@ import { ProjectArchiveSection } from './ProjectArchive';
 import { ProjectDangerSection } from './projectSettings/ProjectDangerSection';
 import { GateRadios, ProjectGatesSection } from './projectSettings/ProjectGatesSection';
 import { ProjectSdkVersionsSection } from './projectSettings/ProjectSdkVersionsSection';
+import { ProjectSkillsSection } from './projectSettings/ProjectSkillsSection';
 import { ProjectSummarySection } from './projectSettings/ProjectSummarySection';
 import { TestAccountsSection } from './projectSettings/TestAccountsSection';
 import { MuteSection } from './projectSettings/MuteSection';
@@ -102,6 +103,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
   agents: (project) => (
     <>
       <ProjectSummarySection project={project} />
+      <ProjectSkillsSection project={project} />
       <ProjectAgentsSection project={project} />
       <LocalOnlySection project={project} />
       <MuteSection project={project} />

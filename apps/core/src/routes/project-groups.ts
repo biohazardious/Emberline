@@ -1,18 +1,15 @@
 import {
   AddGroupInstructionsBody,
   AddGroupPlanBody,
-  AddGroupSkillsBody,
   CreateProjectGroupBody,
   CreateTaskBody,
   type CreateTaskResponse,
   type GroupGuidance,
   type GroupPlan,
-  type GroupSkillText,
   type GroupTicket,
   type ProjectGroup,
   type Ticket,
   UpdateGroupInstructionBody,
-  UpdateGroupSkillBody,
   UpdateProjectGroupBody,
   UpdateProjectGroupMemberBody,
 } from '@emberline/protocol';
@@ -20,13 +17,9 @@ import type { FastifyInstance } from 'fastify';
 import type { Db } from '../db/index.js';
 import {
   addInstructions,
-  addSkills,
   deleteInstruction,
-  deleteSkill,
   groupGuidance,
-  skillText,
   updateInstruction,
-  updateSkill,
 } from '../project-groups/guidance.js';
 import {
   createGroup,
@@ -38,6 +31,7 @@ import {
   updateMember,
 } from '../project-groups/store.js';
 import { UPLOAD_BODY_LIMIT } from '../security-headers.js';
+import { registerSkillRoutes } from './skills.js';
 import type { TicketService } from '../tickets/service.js';
 
 /** Groups of projects that belong to one product. */
@@ -161,20 +155,8 @@ export function registerProjectGroupRoutes(
     deleteInstruction(db, request.params.id, request.params.itemId),
   );
 
-  app.post<Group>(`${guidance}/skills`, { bodyLimit: UPLOAD_BODY_LIMIT }, async (request) =>
-    addSkills(db, request.params.id, AddGroupSkillsBody.parse(request.body)),
-  );
-
-  app.get<Item>(`${guidance}/skills/:itemId`, async (request): Promise<GroupSkillText> => ({
-    text: skillText(db, request.params.id, request.params.itemId),
-  }));
-
-  app.patch<Item>(`${guidance}/skills/:itemId`, { bodyLimit: UPLOAD_BODY_LIMIT }, async (request) => {
-    const { id, itemId } = request.params;
-    return updateSkill(db, id, itemId, UpdateGroupSkillBody.parse(request.body ?? {}));
+  registerSkillRoutes(app, db, `${guidance}/skills`, {
+    owner: (id) => ({ kind: 'group', id: getGroup(db, id).id }),
+    answer: (id) => groupGuidance(db, id),
   });
-
-  app.delete<Item>(`${guidance}/skills/:itemId`, async (request) =>
-    deleteSkill(db, request.params.id, request.params.itemId),
-  );
 }
