@@ -86,6 +86,8 @@ export const TicketExternal = z.object({
    * automatic starts, chains) skips it until a person moves or edits the ticket.
    */
   triage: z.boolean().default(false),
+  /** Its title or text is another one than the task was made from, and nobody has decided about that. */
+  changed: z.boolean().default(false),
 });
 export type TicketExternal = z.infer<typeof TicketExternal>;
 

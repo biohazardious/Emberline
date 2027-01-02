@@ -114,7 +114,7 @@ import { applyBulkTicketAction, liveRun, runFacts } from './bulk.js';
 import { ConflictLadder } from './conflict-ladder.js';
 import { TaskContenders } from './contenders.js';
 import { buildTicketExport } from './export.js';
-import { mapIssueToTicket } from './issue-mapping.js';
+import { type ImportedIssue, issueMark, mapIssueToTicket } from './issue-mapping.js';
 import {
   ACTIVE_RUN_STATES,
   columnForRun,
@@ -190,6 +190,7 @@ import { readPrFeedbackSettings } from '../forge/pr-settings.js';
 import { sendWithFiles } from '../runs/prompt-files.js';
 import { providerAdapter } from '../runs/providers.js';
 import { mergeAgreed, mergeWaits } from '../assistant/requests.js';
+import { projectLimits } from '../factory/project-limits.js';
 import { currentRoute, routingTag, withRouteTag } from '../runs/route.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { costHold, waitsForCosts } from '../usage/cost-hold.js';
@@ -305,6 +306,8 @@ export interface IssueLink {
   labels: string[];
   /** Label sync from an untrusted author: no automatic dispatch until a person triages it. */
   triage?: boolean;
+  /** See `issueMark`. */
+  mark: string;
 }
 
 /** What a person (a tickets route) did, as opposed to the pipeline or the roadmap. */
@@ -356,6 +359,7 @@ export const toTicket = (
           state: row.externalState ?? 'open',
           labels: row.externalLabels ?? [],
           triage: row.externalTriage,
+          changed: row.externalNewText !== null,
         }
       : null,
   waitingOn,
@@ -1044,12 +1048,18 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (until)
       return {
         kind: 'daily_limit',
-        limit: getFactorySettings(this.db).maxAutoRunsPerProjectPerDay,
+        limit: projectLimits(this.db, projectId).perDay,
         until: until.toISOString(),
       };
     const ticket = refused && this.find(refused.ticketId);
     if (!refused || !ticket || (ticket.status !== 'ready' && ticket.status !== 'backlog')) return null;
     return { kind: 'cannot_start', ticketId: ticket.id, key: ticket.key, message: refused.message };
+  }
+
+  /** What a project may do by itself was changed: what waited for room or for tomorrow may start now. */
+  limitsChanged(projectId: string): void {
+    this.lookAgain(projectId, 0);
+    this.goOnWithList(projectId);
   }
 
   /** A chaining project that could start nothing looks again by itself. */
@@ -1382,7 +1392,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
           prompt,
           opts.autoDispatch ?? true,
           opts.attachmentContext ?? '',
-          getFactorySettings(this.db).maxParallelTicketsPerProject,
+          projectLimits(this.db, projectId).sameTime,
         ),
       persona: opts.leadPersona ?? 'product_owner',
       priority: 3,
@@ -1573,7 +1583,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
                 body.prompt || text,
                 body.autoStart,
                 files,
-                getFactorySettings(this.db).maxParallelTicketsPerProject,
+                projectLimits(this.db, projectId).sameTime,
               )
             : [text, files].filter(Boolean).join('\n\n'),
       );
@@ -1588,18 +1598,31 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       });
     }
     const files = await persistTaskAttachments(projectRow.path, body.attachments);
-    const ticket = this.create(projectId, {
-      title: body.plan ? `Plan: ${title}`.slice(0, 200) : title,
-      body: ticketBody(files),
-      persona,
-      permissionMode: body.permissionMode,
-      testAccount: body.testAccount,
-      startAt: body.startAt,
-      labels: body.plan ? [] : body.labels,
-      ...(body.plan ? { priority: 3 } : {}),
+    const before = body.plan ? [] : body.dependsOn;
+    const ticket = this.db.transaction(() => {
+      const made = this.create(projectId, {
+        title: body.plan ? `Plan: ${title}`.slice(0, 200) : title,
+        body: ticketBody(files),
+        persona,
+        permissionMode: body.permissionMode,
+        testAccount: body.testAccount,
+        startAt: body.startAt,
+        labels: body.plan ? [] : body.labels,
+        ...(body.plan ? { priority: 3 } : body.priority === undefined ? {} : { priority: body.priority }),
+      });
+      if (before.length > 0) replaceDependencies(this.db, made, before);
+      return made;
     });
     if (groupId) addPlan(this.db, ticket.id, groupId);
-    if (!body.start) return { ticket, run: null, startError: null };
+    if (before.length > 0) {
+      this.publishTickets([ticket.id]);
+      const waiting = this.get(ticket.id);
+      if (body.start && waiting.blockedBy.length > 0) {
+        await this.startTogether(projectId, [ticket.id]);
+        return { ticket: this.get(ticket.id), run: null, startError: null };
+      }
+    }
+    if (!body.start) return { ticket: this.get(ticket.id), run: null, startError: null };
     if (body.plan && body.autoStart) this.chainOn(projectId);
     try {
       const started = await this.start(
@@ -2046,7 +2069,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /**
    * Starts every unblocked `ready` (then `backlog`, when `autoPickupBacklog` is enabled) ticket of
-   * `projectId`, highest priority first, until the project has `maxParallelTicketsPerProject`
+   * `projectId`, highest priority first, until the project has its `sameTime` limit of
    * ticket runs active. Returns what it started (empty when nothing).
    *
    * Internal option: `only` limits the candidates to those tickets and skips finalizing Review
@@ -2158,7 +2181,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     { only, chain = true }: DispatchOptions,
   ): Promise<{ ticket: Ticket; run: Run }[]> {
     const fSettings = getFactorySettings(this.db);
-    const max = fSettings.maxParallelTicketsPerProject;
+    const { sameTime: max, perDay } = projectLimits(this.db, projectId);
     /** Work that would wait for the cost limit has as many places of its own. */
     const full = () => {
       const { working, waiting } = this.ticketRuns(projectId);
@@ -2171,7 +2194,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
     // S16: a daily run budget per project stops an auto-chaining factory from draining the quota.
     // The chain waits for it and goes on by itself.
-    if (this.dailyBudgetExhausted(projectId, fSettings.maxAutoRunsPerProjectPerDay)) {
+    if (this.dailyBudgetExhausted(projectId, perDay)) {
       this.lookAgain(projectId, LIMIT_LOOK_MS);
       return [];
     }
@@ -2230,7 +2253,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       const places = full();
       if (places.working && places.waiting) break;
       // The budget counts every run started in this pass too.
-      if (this.dailyBudgetExhausted(projectId, fSettings.maxAutoRunsPerProjectPerDay)) {
+      if (this.dailyBudgetExhausted(projectId, perDay)) {
         this.lookAgain(projectId, LIMIT_LOOK_MS);
         break;
       }
@@ -3391,7 +3414,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
 
   /** When the project is below its daily limit again; null while it is. */
   private dailyLimitUntil(projectId: string): Date | null {
-    const limit = getFactorySettings(this.db).maxAutoRunsPerProjectPerDay;
+    const limit = projectLimits(this.db, projectId).perDay;
     if (!this.dailyBudgetExhausted(projectId, limit)) return null;
     const newest = (table: typeof runs | typeof removedRuns) =>
       this.db
@@ -3406,10 +3429,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     return nth === undefined ? null : new Date(nth + 24 * 60 * 60_000);
   }
 
-  dailyBudgetExhausted(
-    projectId: string,
-    max = getFactorySettings(this.db).maxAutoRunsPerProjectPerDay,
-  ): boolean {
+  dailyBudgetExhausted(projectId: string, max = projectLimits(this.db, projectId).perDay): boolean {
     return max > 0 && this.runsLast24h(projectId) >= max;
   }
 
@@ -3479,6 +3499,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
                 externalLabels: external.labels,
                 externalSyncedAt: now,
                 externalTriage: external.triage ?? false,
+                externalText: external.mark,
               }
             : {}),
           createdAt: now,
@@ -3537,7 +3558,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   importIssues(
     projectId: string,
     source: ForgeProvider,
-    issues: ForgeIssue[],
+    issues: ImportedIssue[],
     status: 'backlog' | 'ready',
     { triage = false }: { triage?: boolean } = {},
   ): { created: Ticket[]; existing: Ticket[] } {
@@ -3576,6 +3597,7 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
             state: issue.state,
             labels: issue.labels,
             triage,
+            mark: issueMark(issue),
           }),
         );
       } catch (err) {
@@ -3588,14 +3610,15 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
   }
 
   /**
-   * Refreshes the issue link of linked tickets from the forge: state, labels and the sync time. It
-   * never moves, edits or deletes a ticket (a closed issue only shows as closed). Tickets whose
-   * state or labels changed are published; returns them.
+   * Refreshes the issue link of linked tickets from the forge: state, labels, whether its text is
+   * another one now, and the sync time. It never moves, edits or deletes a ticket (a closed issue only
+   * shows as closed). Tickets whose link changed are published; returns them.
    */
   syncIssueLinks(
     projectId: string,
     source: ForgeProvider,
-    issues: { externalId: string; state: 'open' | 'closed'; labels: string[] }[],
+    issues: (Pick<ForgeIssue, 'externalId' | 'state' | 'labels'> &
+      Partial<Pick<ForgeIssue, 'title' | 'body'>>)[],
     at = new Date(),
   ): Ticket[] {
     const linked = this.linkedTickets(
@@ -3610,10 +3633,24 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
       const before = ticket.external;
       // Labels are a set: the forge's order is no change.
       const sorted = (labels: string[]) => [...labels].sort().join('\n');
-      const same = before?.state === issue.state && sorted(before.labels) === sorted(issue.labels);
+      const { title, body } = issue;
+      const row = this.row(ticket.id);
+      const mark = title === undefined || body === undefined ? null : issueMark({ title, body });
+      const made = row.externalText ?? mark;
+      const other = mark === null ? row.externalNewText : mark === made ? null : mark;
+      const same =
+        before?.state === issue.state &&
+        sorted(before.labels) === sorted(issue.labels) &&
+        other === row.externalNewText;
       this.db
         .update(tickets)
-        .set({ externalState: issue.state, externalLabels: issue.labels, externalSyncedAt: at })
+        .set({
+          externalState: issue.state,
+          externalLabels: issue.labels,
+          externalSyncedAt: at,
+          externalText: made,
+          externalNewText: other,
+        })
         .where(eq(tickets.id, ticket.id))
         .run();
       if (!same) changed.push(ticket.id);
@@ -3621,6 +3658,38 @@ export class TicketService extends EventEmitter<TicketServiceEvents> {
     if (changed.length === 0) return [];
     this.publishTickets(changed);
     return changed.map((id) => this.get(id));
+  }
+
+  /** The task takes the title and text its issue has now. The agent and model named in the old text stay. */
+  takeIssueText(id: string, issue: ImportedIssue): Ticket {
+    const row = this.row(id);
+    const { title, body } = mapIssueToTicket(issue, row.externalSource!, 'backlog');
+    const route = routingTag(row.body);
+    const text = route
+      ? withRouteTag(body, { agent: route.agent, model: route.model as AgentModelId })
+      : body;
+    const mark = issueMark(issue);
+    this.db
+      .update(tickets)
+      .set({ externalText: mark, externalNewText: null })
+      .where(eq(tickets.id, id))
+      .run();
+    return this.update(id, { title, body: text }, { byPerson: true });
+  }
+
+  /** The task keeps its own text; only a later change of the issue is told again. */
+  keepOwnText(id: string): Ticket {
+    const { externalNewText } = this.row(id);
+    return externalNewText === null
+      ? this.get(id)
+      : this.publish(
+          this.db
+            .update(tickets)
+            .set({ externalText: externalNewText, externalNewText: null })
+            .where(eq(tickets.id, id))
+            .returning()
+            .get(),
+        );
   }
 
   /**

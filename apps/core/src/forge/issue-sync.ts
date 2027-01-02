@@ -1,12 +1,12 @@
 /**
  * Label sync and write-back for forge issues. Every 10 minutes the poller lists each enabled
  * project's issues with its sync label and imports the open, unlinked ones; linked tickets get the
- * issue's state and labels. Progress on linked tickets (a PR, a merge, Done) is written back as
+ * issue's state and labels, and say so when its text is another one. What is left of a round looks at
+ * the issues of tasks the label does not cover. Progress on linked tickets (a PR, a merge, Done) is written back as
  * issue comments, each at most once.
  */
 import {
   type ForgeIssue,
-  type ForgeProvider,
   type ForgePullRequest,
   IssueSyncSettings,
   type IssueSyncStatus,
@@ -14,7 +14,7 @@ import {
   type Ticket,
   type TicketStatus,
 } from '@emberline/protocol';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { archivedProjects } from '../project-archive.js';
 import { readIssueSync } from '../db/project-settings.js';
@@ -24,6 +24,8 @@ import { mainWorkspaceBranch } from '../factory/merge.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import type { RunService } from '../runs/service.js';
 import type { TicketService } from '../tickets/service.js';
+import { withComments } from './issue-comments.js';
+import { type LinkedRow, linkedRow, targetFor } from './issue-target.js';
 import { type ForgeTarget, RateLimitError } from './issues.js';
 import type { ForgeService } from './service.js';
 
@@ -35,6 +37,8 @@ export const SYNC_PAGES = 4;
 export const SYNC_PAGE_SIZE = 100;
 /** Forge requests one tick may make across all projects. */
 export const SYNC_TICK_REQUEST_CAP = 20;
+/** How often the issue of a task is looked at that no label sync covers. */
+export const LINK_CHECK_MS = 60 * 60_000;
 /** How long stop() waits for a running tick and write-backs. */
 export const STOP_TIMEOUT_MS = 5_000;
 
@@ -43,14 +47,6 @@ export const STOP_TIMEOUT_MS = 5_000;
  * comment it guards never interleave, also not between two service instances.
  */
 const writeBackLock = new KeyedMutex();
-
-type TicketRow = typeof tickets.$inferSelect;
-type LinkedRow = TicketRow & {
-  externalSource: ForgeProvider;
-  externalNumber: number;
-  externalUrl: string;
-  externalId: string;
-};
 
 interface ProjectSyncState {
   lastSyncAt: number | null;
@@ -84,15 +80,6 @@ function branchOf(payload: unknown): string | null {
   return clean || null;
 }
 
-/** Whether the issue URL is in the repository (the path starts with the repo path; any URL style). */
-function issueInRepo(issueUrl: string, repoPath: string): boolean {
-  try {
-    return new URL(issueUrl).pathname.toLowerCase().startsWith(`/${repoPath.toLowerCase()}/`);
-  } catch {
-    return false;
-  }
-}
-
 export class IssueSyncService {
   private readonly now: () => number;
   private readonly log: (message: string, err?: unknown) => void;
@@ -108,6 +95,8 @@ export class IssueSyncService {
   private cursor: string | null = null;
   private readonly states = new Map<string, ProjectSyncState>();
   private readonly pending = new Set<Promise<void>>();
+  /** When the issue of a task was last asked for, whatever came of it. */
+  private readonly asked = new Map<string, number>();
 
   constructor(
     private readonly db: Db,
@@ -209,7 +198,6 @@ export class IssueSyncService {
   private async runTick(): Promise<void> {
     if (this.isPaused()) return;
     const enabled = this.enabledProjects();
-    if (enabled.length === 0) return;
     const from =
       this.cursor === null
         ? 0
@@ -229,6 +217,39 @@ export class IssueSyncService {
       if (paused) {
         this.cursor = order[i + 1]?.projectId ?? null;
         return;
+      }
+    }
+    await this.checkLinks(budget);
+  }
+
+  /** Looks at the issues of open tasks that were not read for a while, the longest first. */
+  private async checkLinks(budget: { left: number }): Promise<void> {
+    const archived = archivedProjects(this.db);
+    const last = (row: LinkedRow) =>
+      Math.max(row.externalSyncedAt?.getTime() ?? 0, this.asked.get(row.id) ?? 0);
+    const due = this.db
+      .select({ id: tickets.id })
+      .from(tickets)
+      .where(and(isNotNull(tickets.externalId), ne(tickets.status, 'done')))
+      .all()
+      .flatMap(({ id }) => linkedRow(this.db, id) ?? [])
+      .filter((row) => !archived.has(row.projectId) && last(row) <= this.now() - LINK_CHECK_MS)
+      .sort((a, b) => last(a) - last(b));
+    const unreachable = new Set<string>();
+    for (const row of due) {
+      if (budget.left <= 0 || this.isPaused()) return;
+      if (unreachable.has(row.projectId)) continue;
+      this.asked.set(row.id, this.now());
+      try {
+        const target = await targetFor(this.forge, row);
+        budget.left--;
+        const issue = await this.forge.issues.get(target, row.externalNumber);
+        if (issue.externalId === row.externalId)
+          this.tickets.syncIssueLinks(row.projectId, row.externalSource, [issue], new Date(this.now()));
+      } catch (err) {
+        this.noteRateLimit(err);
+        // One that was deleted there says nothing about the others.
+        if (!(err instanceof HttpError && err.statusCode === 404)) unreachable.add(row.projectId);
       }
     }
   }
@@ -336,7 +357,7 @@ export class IssueSyncService {
         resume = page;
         if (low) break;
       }
-      this.apply(projectId, source, settings, items);
+      await this.apply(projectId, target, settings, items);
       state.lastSyncAt = this.now();
       state.lastError = null;
       state.resume = complete ? null : { key, page: resume };
@@ -382,20 +403,22 @@ export class IssueSyncService {
    * otherwise, so no automatic dispatch starts them before a person has looked. Linked
    * tickets get the issue's state and labels and are never moved.
    */
-  private apply(
+  private async apply(
     projectId: string,
-    source: ForgeProvider,
+    target: ForgeTarget,
     settings: IssueSyncSettings,
     items: ForgeIssue[],
-  ): void {
+  ): Promise<void> {
     if (items.length === 0) return;
+    const source = target.remote.provider;
     const linked = this.tickets.linkedTickets(
       projectId,
       source,
       items.map((i) => i.externalId),
     );
     const trusted = new Set(settings.trustedAuthors.map((a) => a.toLowerCase()));
-    const isTrusted = (issue: ForgeIssue) => issue.author !== null && trusted.has(issue.author.toLowerCase());
+    const mayAsk = (author: string | null) => author !== null && trusted.has(author.toLowerCase());
+    const isTrusted = (issue: ForgeIssue) => mayAsk(issue.author);
     // A person deleted the ticket of a tombstoned issue: only a manual import brings it back.
     const dismissed = this.tickets.tombstonedIssues(
       projectId,
@@ -405,13 +428,16 @@ export class IssueSyncService {
     const fresh = items.filter(
       (i) => i.state === 'open' && !linked.has(i.externalId) && !dismissed.has(i.externalId),
     );
-    const trustedIssues = fresh.filter(isTrusted);
-    // Untrusted imports also need a person's triage before any automatic dispatch (Backlog auto-pickup).
-    const untrusted = fresh.filter((i) => !isTrusted(i));
-    if (trustedIssues.length > 0)
-      this.tickets.importIssues(projectId, source, trustedIssues, settings.status);
-    if (untrusted.length > 0)
-      this.tickets.importIssues(projectId, source, untrusted, 'backlog', { triage: true });
+    // One at a time: when the forge asks to wait, those before it are in.
+    for (const issue of fresh) {
+      const sure = isTrusted(issue);
+      // A task that may start unread takes only what trusted people wrote below its issue.
+      const full = await withComments(this.forge.issues, target, issue, sure ? mayAsk : undefined);
+      // The others also need a person's triage before any automatic dispatch (Backlog auto-pickup).
+      this.tickets.importIssues(projectId, source, [full], sure ? settings.status : 'backlog', {
+        triage: !sure,
+      });
+    }
     const known = items.filter((i) => linked.has(i.externalId));
     if (known.length > 0) this.tickets.syncIssueLinks(projectId, source, known, new Date(this.now()));
   }
@@ -443,26 +469,6 @@ export class IssueSyncService {
     })();
     this.pending.add(task);
     void task.finally(() => this.pending.delete(task));
-  }
-
-  private linkedRow(ticketId: string | null | undefined): LinkedRow | null {
-    if (!ticketId) return null;
-    const row = this.db.select().from(tickets).where(eq(tickets.id, ticketId)).get();
-    if (!row?.externalSource || !row.externalId || row.externalNumber === null || !row.externalUrl)
-      return null;
-    return row as LinkedRow;
-  }
-
-  /** The project's forge, and only when it is still the repository the issue is in. */
-  private async targetFor(row: LinkedRow): Promise<ForgeTarget> {
-    const target = await this.forge.projectRemote(row.projectId);
-    if (
-      target.remote.provider !== row.externalSource ||
-      !issueInRepo(row.externalUrl, target.remote.repoPath)
-    ) {
-      throw conflict(`the project's repository is no longer the one the issue of ${row.key} is in`);
-    }
-    return target;
   }
 
   /** Whether a run of the ticket has a note of one of `types` with this ref (and kind, if given). */
@@ -502,7 +508,7 @@ export class IssueSyncService {
       if (kind === 'merge' && this.commentedOnRun(runId, kind)) return;
       const info = { kind, ticketKey: row.key, ref };
       try {
-        await this.forge.issues.comment(await this.targetFor(row), row.externalNumber, text);
+        await this.forge.issues.comment(await targetFor(this.forge, row), row.externalNumber, text);
       } catch (err) {
         this.noteRateLimit(err);
         this.runs.note(runId, 'issue_comment_failed', { ...info, message: messageOf(err) });
@@ -514,13 +520,13 @@ export class IssueSyncService {
 
   private async commentPullRequest(runId: string, pr: ForgePullRequest): Promise<void> {
     const run = this.db.select({ ticketId: runs.ticketId }).from(runs).where(eq(runs.id, runId)).get();
-    const row = this.linkedRow(run?.ticketId);
+    const row = linkedRow(this.db, run?.ticketId);
     if (!row || !readIssueSync(this.db, row.projectId).commentOnProgress) return;
     await this.postOnce(runId, row, 'pr', pr.url, `Emberline opened ${pr.url} for ${row.key}.`);
   }
 
   private async commentMerge(run: Run, payload: unknown): Promise<void> {
-    const row = this.linkedRow(run.ticketId);
+    const row = linkedRow(this.db, run.ticketId);
     if (!row || !readIssueSync(this.db, row.projectId).commentOnProgress) return;
     const sha = shaOf(payload);
     // The pipeline notes the merge commit; the branch is what the main workspace has checked out.
@@ -555,12 +561,12 @@ export class IssueSyncService {
    * then is noted `issue_close_skipped`, so a person who reopens it is not overruled later.
    */
   private async closeDone(ticketId: string): Promise<void> {
-    const first = this.linkedRow(ticketId);
+    const first = linkedRow(this.db, ticketId);
     if (!first || !readIssueSync(this.db, first.projectId).closeOnDone) return;
     const merge = this.latestMerge(ticketId);
     if (!merge) return;
     await writeBackLock.run(ticketId, async () => {
-      const row = this.linkedRow(ticketId);
+      const row = linkedRow(this.db, ticketId);
       if (!row || row.status !== 'done') return;
       if (this.recorded(ticketId, ['issue_closed', 'issue_close_failed', 'issue_close_skipped'], merge.ref))
         return;
@@ -571,7 +577,7 @@ export class IssueSyncService {
       }
       let target: ForgeTarget;
       try {
-        target = await this.targetFor(row);
+        target = await targetFor(this.forge, row);
         await this.forge.issues.close(target, row.externalNumber);
       } catch (err) {
         this.noteRateLimit(err);

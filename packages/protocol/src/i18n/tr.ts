@@ -2093,8 +2093,6 @@ const tr: Catalog = {
   'Azure DevOps has no release pages': "Azure DevOps'ta sürüm sayfaları yok",
   'Azure DevOps has no release pages: the tag is pushed':
     "Azure DevOps'ta sürüm sayfaları yok: etiket gönderildi",
-  'Azure DevOps keeps work items instead of issues; Emberline cannot read them yet':
-    'Azure DevOps issue yerine work item kullanır; Emberline henüz bunları okuyamıyor',
   'No projects at this address. Add the account again with the collection in its address, such as https://tfs.example.com/tfs/DefaultCollection.':
     'Bu adreste proje yok. Hesabı, adresinde collection da olacak şekilde yeniden ekleyin, örneğin https://tfs.example.com/tfs/DefaultCollection.',
   'Auto — let the agent choose': 'Otomatik: ajan seçsin',
@@ -3455,6 +3453,15 @@ const tr: Catalog = {
     'Saklanan gizli bilgilerinizin anahtarı artık kendi biriminde',
   'A copy of the data folder no longer holds the key, so it does not give your tokens and passwords away. Nor can it open them: keep a copy of the key somewhere else. You can download it here.':
     'Veri klasörünün bir kopyasında artık anahtar yok; bu yüzden kopya, token ve parolalarınızı ele vermez. Ama onları açamaz da: anahtarın bir kopyasını başka bir yerde saklayın. Buradan indirebilirsiniz.',
+  'Azure DevOps keeps work items instead of issues; Emberline cannot create them':
+    'Azure DevOps issue yerine iş öğesi kullanır; Emberline bunları oluşturamaz',
+  'Not deployed by itself: {name}': 'Kendiliğinden yayınlanmadı: {name}',
+  'The newest version did not go to {place}: Git holds only a reference to some of its files.':
+    'En yeni sürüm {place} için yayınlanmadı: Git bazı dosyalarının yalnızca bir kaydını tutuyor.',
+  'The newest version did not go to {place}: its build or tests did not pass.':
+    'En yeni sürüm {place} için yayınlanmadı: derlemesi ya da testleri geçmedi.',
+  'The two versions cannot be compared: one of them is not in the project any more.':
+    'İki sürüm karşılaştırılamıyor: biri artık projede değil.',
 };
 
 export default tr;

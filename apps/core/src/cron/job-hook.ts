@@ -3,7 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { type JobHookSecret, RUN_PROMPT_MAX, type ScheduledJob } from '@emberline/protocol';
 import type { Db } from '../db/index.js';
 import { conflict, HttpError, unavailable } from '../errors.js';
-import { getFactorySettings } from '../factory/settings.js';
+import { projectLimits } from '../factory/project-limits.js';
 import { clipCodeUnits, stripControlChars } from '../text/control-chars.js';
 import { neutraliseRouteTags } from '../tickets/issue-mapping.js';
 import type { TicketService } from '../tickets/service.js';
@@ -101,9 +101,10 @@ export class JobHookService {
       });
     }
     if (job.overlapPolicy === 'skip' && this.cron.previousRunStillGoing(job)) {
+      this.cron.note(job.id, { outcome: 'skipped', at: now });
       throw conflict('the last run of this job is still going', 'job_running');
     }
-    const max = getFactorySettings(this.db).maxAutoRunsPerProjectPerDay;
+    const max = projectLimits(this.db, job.projectId).perDay;
     const started = this.tickets.runsLast24h(job.projectId) + this.cron.startingIn(job.projectId);
     if (max > 0 && started >= max) {
       throw new HttpError(429, 'daily_limit', 'the project has reached its daily limit of automatic starts');

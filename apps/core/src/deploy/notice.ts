@@ -25,4 +25,19 @@ export function tellHowDeploysEnd(db: Db, deploy: DeployService, notify: GitNoti
       path: `/projects/${encodeURIComponent(projectId)}/git#deploy`,
     });
   });
+  deploy.on('held', ({ projectId, commit, place, wait }) => {
+    const name = db.select().from(projects).where(eq(projects.id, projectId)).get()?.name;
+    if (!name) return;
+    notify(projectId, `deploy-held:${commit}`, {
+      event: 'waiting_input',
+      title: `Not deployed by itself: ${name}`,
+      body:
+        wait === 'missing'
+          ? `The newest version did not go to ${place}: Git holds only a reference to some of its files.`
+          : `The newest version did not go to ${place}: its build or tests did not pass.`,
+      priority: 'high',
+      tags: ['x', 'emberline'],
+      path: `/projects/${encodeURIComponent(projectId)}/git#deploy`,
+    });
+  });
 }

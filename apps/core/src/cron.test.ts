@@ -1,6 +1,6 @@
 import { renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { ScheduledJob } from '@emberline/protocol';
+import type { ScheduledJob, ScheduledJobStart } from '@emberline/protocol';
 import { PtydServer } from '@emberline/ptyd/server';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -130,6 +130,26 @@ describe('cron jobs', () => {
     expect(runsOf('check')).toBe(3);
     const skipped = t.db.select().from(scheduledJobs).where(eq(scheduledJobs.id, skip.id)).get()!;
     expect(skipped.nextRunAt.getTime()).toBeGreaterThan(Date.now());
+    const starts: ScheduledJobStart[] = (await api('GET', `/api/cron/${skip.id}/starts`)).json();
+    expect(starts.map(({ outcome, run }) => [outcome, run !== null]).sort()).toEqual([
+      ['skipped', false],
+      ['started', true],
+    ]);
+    expect((await api('GET', '/api/cron/nothing/starts')).statusCode).toBe(404);
+  });
+
+  it('keeps the newest 50 starts of a job, also one that failed', async () => {
+    const { api, projectId } = await start();
+    const cron = new CronService(t.db, t.runs, t.scheduler, 'UTC');
+    const body = { projectId, name: 'nightly', cronExpr: '*/5 * * * *', prompt: 'nightly' };
+    const job: ScheduledJob = (await api('POST', '/api/cron', body)).json();
+    for (let n = 0; n < 60; n++) cron.note(job.id, { outcome: 'skipped', at: new Date(n) });
+    vi.spyOn(t.scheduler, 'submit').mockRejectedValue(new Error('No agent is ready.'));
+    await expect(cron.triggerNow(job.id)).rejects.toThrow();
+    const starts = cron.starts(job.id);
+    expect(starts).toHaveLength(50);
+    expect(starts[0]).toMatchObject({ outcome: 'failed', reason: 'No agent is ready.', run: null });
+    expect(starts.at(-1)!.at).toBe(new Date(11).toISOString());
   });
 
   it('counts the agent that took a run over as the same run, and answers when the job is deleted meanwhile', async () => {

@@ -11,6 +11,7 @@ import { Link } from 'wouter';
 import { api, errorMessage } from '../api';
 import { agentName } from './composer/StartNotice';
 import { ViewErrorBanner, ViewLoadingState } from './ErrorBoundary';
+import { JobStarts } from './JobStarts';
 import { JobHookDialog } from './JobHookDialog';
 import { isKept, keep } from '../keptDrafts';
 import { formatInZone, jobForm, ScheduledJobForm } from './ScheduledJobForm';
@@ -354,6 +355,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                   </button>
                 </div>
               )}
+              {(job.lastRunId || job.lastError) && <JobStarts job={job} />}
             </li>
           ))}
         </ul>

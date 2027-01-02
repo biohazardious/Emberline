@@ -1,4 +1,5 @@
-import type { AgentPersona, PermissionMode } from '@emberline/protocol';
+import type { AgentPersona, PermissionMode, Ticket } from '@emberline/protocol';
+import { useMemo } from 'react';
 import { modeHint, MODES } from '../PermissionModePicker';
 import { personaList, personaMeta } from '../PersonaBadge';
 import { LabelField } from '../LabelField';
@@ -6,6 +7,9 @@ import { Switch } from '../ui/Switch';
 import { type AgentModel, AgentModelFields } from './AgentModelFields';
 import { Select } from '../ui/Select';
 import { t } from '../../i18n';
+import { labelsOf } from '../../boardFilter';
+import { PRIORITY_LABELS, sortedLabels } from '../../taskFilter';
+import { PickList } from '../ui/PickList';
 
 export interface TaskChoices extends AgentModel {
   persona: AgentPersona;
@@ -13,7 +17,14 @@ export interface TaskChoices extends AgentModel {
   plan: boolean;
   autoStart: boolean;
   labels: string[];
+  priority: Ticket['priority'];
+  /** Ids of the tasks it waits for. */
+  dependsOn: string[];
 }
+
+/** Those that are tasks of this project still to be done. */
+export const openOnes = (ids: readonly string[], tickets: readonly Ticket[]): string[] =>
+  ids.filter((id) => tickets.some((task) => task.id === id && task.status !== 'done'));
 
 /** Who works on the task and how. Every field has a default, so none has to be touched. */
 export function TaskOptions({
@@ -22,7 +33,7 @@ export function TaskOptions({
   onOpenSession,
   busy,
   acrossGroup = false,
-  knownLabels,
+  tickets,
 }: {
   value: TaskChoices;
   onChange: (change: Partial<TaskChoices>) => void;
@@ -31,10 +42,12 @@ export function TaskOptions({
   busy: boolean;
   /** A plan for a group: who makes it and what comes after are set. */
   acrossGroup?: boolean;
-  /** The labels in use in the project. */
-  knownLabels: readonly string[];
+  /** Those of the project: their labels are offered, and the new one can wait for them. */
+  tickets: readonly Ticket[];
 }) {
   const persona = personaMeta(value.persona);
+  const knownLabels = useMemo(() => sortedLabels(tickets.flatMap(labelsOf)), [tickets]);
+  const openTasks = tickets.filter((task) => task.status !== 'done');
   return (
     <div className="task-options">
       <AgentModelFields value={value} onChange={onChange} />
@@ -80,6 +93,32 @@ export function TaskOptions({
           labels={value.labels}
           known={knownLabels}
           onChange={(labels) => onChange({ labels })}
+        />
+      )}
+      {!value.plan && !acrossGroup && (
+        <label>
+          {t('Priority')}
+          <Select
+            className="input"
+            value={value.priority}
+            onChange={(chosen) => onChange({ priority: Number(chosen) })}
+          >
+            {PRIORITY_LABELS.map((label, priority) => (
+              <option key={label} value={priority}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      {!value.plan && !acrossGroup && openTasks.length > 0 && (
+        <PickList
+          id="task-after"
+          label={t('Starts after')}
+          prompt={t('Choose a task…')}
+          choices={openTasks.map((task) => ({ id: task.id, label: `${task.key} ${task.title}` }))}
+          chosen={openOnes(value.dependsOn, tickets)}
+          onChange={(dependsOn) => onChange({ dependsOn })}
         />
       )}
       {!acrossGroup && (

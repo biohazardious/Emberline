@@ -55,6 +55,16 @@ beforeEach(() => {
   vi.mocked(api).mockImplementation(
     apiRoutes({
       'GET /api/cron': () => jobs,
+      'GET /api/cron/j1/starts': () => [
+        {
+          id: 's2',
+          at: '2026-12-23T02:00:00.000Z',
+          outcome: 'failed',
+          reason: 'No agent is ready.',
+          run: null,
+        },
+        { id: 's1', at: '2026-12-22T02:00:00.000Z', outcome: 'skipped', reason: null, run: null },
+      ],
       'GET /api/factory/settings': () => ({ enabledProviders: ['claude', 'codex'] }),
       'POST /api/cron/preview': () => ({ timeZone: 'UTC', nextRuns: ['2026-12-24T02:00:00.000Z'] }),
       'POST /api/cron': (body) => {
@@ -106,6 +116,15 @@ describe('Project settings → Schedules', () => {
     ask.mockReturnValue(true);
     await click(page.querySelector('[aria-label="Delete nightly"]')!);
     expect(api).toHaveBeenCalledWith('/api/cron/j1', 'DELETE');
+  });
+
+  it('tells how the last starts went', async () => {
+    jobs = [{ ...JOB, lastError: 'No agent is ready.' }];
+    const page = await open();
+    expect(api).not.toHaveBeenCalledWith('/api/cron/j1/starts');
+    await click(getButton('Last runs', page));
+    await waitFor(() => expect(page.textContent).toContain('Skipped: the run before it was still going'));
+    expect(page.textContent).toContain('Could not start: No agent is ready.');
   });
 
   it('shows by itself what became of a schedule while the page is open', async () => {

@@ -26,6 +26,7 @@ import { ProjectSkillsSection } from './projectSettings/ProjectSkillsSection';
 import { ProjectSummarySection } from './projectSettings/ProjectSummarySection';
 import { TestAccountsSection } from './projectSettings/TestAccountsSection';
 import { MuteSection } from './projectSettings/MuteSection';
+import { LimitsSection } from './projectSettings/LimitsSection';
 import { TokenLimitSection } from './projectSettings/TokenLimitSection';
 import { WorktreeConfigBanner, WorktreeConfigSection } from './projectSettings/WorktreeConfigSection';
 import { RepositoryPanel } from './RepositoryPanel';
@@ -123,6 +124,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
   usage: (project) => (
     <>
       <BudgetPanel project={project} />
+      <LimitsSection project={project} />
       <TokenLimitSection project={project} />
       <ProjectCostSection project={project} />
     </>

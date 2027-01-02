@@ -10,6 +10,7 @@ import { settingsPath } from '../settings/sections';
 import { Modal } from '../ui/Modal';
 import { Select } from '../ui/Select';
 import { DeploymentLogView } from './DeploymentLogView';
+import { DeployChangeList } from './DeployChangeList';
 import { MissingFiles } from './MissingFiles';
 import '../../git-page.css';
 import './deploy.css';
@@ -48,6 +49,7 @@ function PlaceForm({
   const [folder, setFolder] = useState(before?.folder ?? '');
   const [command, setCommand] = useState(before?.command ?? suggestedCommand);
   const [checkUrl, setCheckUrl] = useState(before?.checkUrl ?? '');
+  const [auto, setAuto] = useState(before?.auto ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const save = async (place: SetDeployPlaceBody['place']) => {
@@ -62,7 +64,7 @@ function PlaceForm({
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void save({ name, serverId, folder, command, checkUrl: checkUrl.trim() || null });
+    void save({ name, serverId, folder, command, checkUrl: checkUrl.trim() || null, auto });
   };
   return (
     <form className="form" onSubmit={submit}>
@@ -144,6 +146,17 @@ function PlaceForm({
           {t('The server asks it for up to a minute. Without an answer, the version from before comes back.')}
         </span>
       </label>
+      <label className="review-checkbox-label">
+        <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+        <span>
+          {t('Deploy here by itself after each merge')}
+          <span className="muted small deploy-hint">
+            {t(
+              'Only once the project’s build and tests pass, and place by place. When a deploy fails, it waits for you.',
+            )}
+          </span>
+        </span>
+      </label>
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -223,6 +236,13 @@ function DeployDialog({
       <p>
         <Commit {...version} />
       </p>
+      {place.live ? (
+        place.live.commit !== version.commit && (
+          <DeployChangeList projectId={projectId} from={place.live.commit} to={version.commit} />
+        )
+      ) : (
+        <p className="muted small">{t('Nothing was deployed there yet.')}</p>
+      )}
       <p className="muted small">
         {t('Into {folder}.', { folder })} {command ? t('Then this runs:') : t('No command runs after that.')}
       </p>
@@ -254,6 +274,17 @@ interface Asked {
   place: Place;
   version: Version;
   back: boolean;
+}
+
+/** How a place that takes the newest version by itself stands. */
+function autoText(waits: Place['waits']): string {
+  if (waits === null) return t('Gets the newest version by itself after each merge.');
+  return {
+    checks_failed: t('The newest version is not there: its build or tests did not pass.'),
+    unchecked: t('The newest version goes there after the next merge, once its build and tests pass.'),
+    failed: t('It deploys by itself again once a deploy you start goes well.'),
+    missing: t('The newest version is not there: Git holds only a reference to some of its files.'),
+  }[waits];
 }
 
 /** One place: what runs there, what can go there, and what went there before. */
@@ -292,6 +323,9 @@ function PlaceSection({
           {name === serverName ? '' : `${serverName}, `}
           <span className="mono">{place.folder}</span>
         </p>
+        {place.auto && (
+          <p className={place.waits ? 'deploy-waits small' : 'muted small'}>{autoText(place.waits)}</p>
+        )}
       </div>
       <div>
         <h4>{t('Runs now')}</h4>

@@ -1,7 +1,8 @@
 /**
  * Deploying a project to the person's own server: core sends the files of one commit, and a script
  * on the server puts them in place, starts them, and brings the version from before back when that
- * fails. Only `deploy` changes what runs there, and a person asks for it each time.
+ * fails. Only `deploy` changes what runs there. A person asks for it each time, except at a place they
+ * let take the newest version after each merge (`afterMerge`).
  */
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
@@ -10,6 +11,7 @@ import { createGzip } from 'node:zlib';
 import {
   DEPLOY_PLACES_MAX,
   DeployBody,
+  type DeployChanges,
   type Deployment,
   type DeploymentLog,
   type DeployServer,
@@ -17,18 +19,21 @@ import {
   type DeployServerCheck,
   type DeployTarget,
   type DeployView,
+  type DeployWait,
   SetDeployPlaceBody,
 } from '@emberline/protocol';
 import { and, desc, eq, inArray, isNull, not, or, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
 import { deployments, projects } from '../db/schema.js';
-import { conflict, isCommandsUnavailable, notFound } from '../errors.js';
+import { conflict, HttpError, isCommandsUnavailable, notFound } from '../errors.js';
 import { KeyedMutex } from '../keyed-mutex.js';
 import { realGit } from '../repository/git.js';
 import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { stripControlChars } from '../text/control-chars.js';
+import { readDemoBuilds } from '../factory/demo-builds.js';
+import { changesBetween } from './changes.js';
 import { filesOfCommit, missingOfCommit } from './files.js';
 import {
   cleanCommand,
@@ -82,6 +87,8 @@ interface DeployEvents {
   change: [projectId: string];
   /** A deploy is over, well or not. */
   ended: [deployment: DeploymentRow];
+  /** The newest version does not go to a place by itself, and a person should know. */
+  held: [held: { projectId: string; commit: string; place: string; wait: 'checks_failed' | 'missing' }];
 }
 
 type Spot = Pick<DeployTarget, 'serverId' | 'folder'>;
@@ -143,6 +150,8 @@ export class DeployService extends EventEmitter<DeployEvents> {
     super();
     this.db = deps.db;
     this.pollMs = deps.pollMs ?? 2_000;
+    // The next place, where one deploy is over.
+    this.on('ended', ({ projectId }) => void this.goOn(projectId));
   }
 
   /** Goes on following what runs on a server; what was still being sent did not arrive. */
@@ -324,6 +333,82 @@ export class DeployService extends EventEmitter<DeployEvents> {
     }
   }
 
+  // Deploying after a merge
+
+  /** The projects whose newest version goes to the places that take it by themselves. */
+  private readonly going = new Set<string>();
+
+  /** After a merge, and once the project's build and tests ran on it. */
+  async afterMerge(projectId: string): Promise<void> {
+    this.going.add(projectId);
+    await this.goOn(projectId);
+  }
+
+  private newestAt(
+    projectId: string,
+    { serverId, folder }: Spot,
+    ...where: SQL[]
+  ): DeploymentRow | undefined {
+    return this.db
+      .select()
+      .from(deployments)
+      .where(
+        and(
+          eq(deployments.projectId, projectId),
+          eq(deployments.serverId, serverId),
+          eq(deployments.folder, folder),
+          ...where,
+        ),
+      )
+      .orderBy(desc(deployments.id))
+      .limit(1)
+      .get();
+  }
+
+  /** Why the newest version does not go to this place by itself; null: nothing is in its way. */
+  private async waitOf(
+    projectId: string,
+    place: DeployPlace,
+    next: { commit: string },
+  ): Promise<DeployWait | null> {
+    if (this.newestAt(projectId, place)?.state === 'failed') return 'failed';
+    const build = readDemoBuilds(this.db, projectId).main;
+    if (build?.commit !== next.commit) return 'unchecked';
+    if (!build.ok) return 'checks_failed';
+    return (await this.missingOf(projectId, next.commit)).length > 0 ? 'missing' : null;
+  }
+
+  /**
+   * Brings the newest version to the next place that takes it by itself. One after the other, in
+   * their order: where one does not get it, the ones after it wait too.
+   */
+  private async goOn(projectId: string): Promise<void> {
+    if (!this.going.has(projectId) || this.stopped) return;
+    try {
+      const next = await this.tip(projectId);
+      const live = eq(deployments.state, 'live');
+      const place =
+        next &&
+        this.places(projectId).find(
+          (x) => x.auto && this.newestAt(projectId, x, live)?.commit !== next.commit,
+        );
+      const wait = place && (await this.waitOf(projectId, place, next));
+      if (!place || wait) {
+        this.going.delete(projectId);
+        if (place && (wait === 'checks_failed' || wait === 'missing'))
+          this.emit('held', { projectId, commit: next.commit, place: place.name, wait });
+        return;
+      }
+      const { serverId, folder, command } = place;
+      await this.deploy(projectId, { commit: next.commit, serverId, folder, command });
+    } catch (error) {
+      // A deploy that goes on ends, and then this one comes again.
+      if (error instanceof HttpError && error.code === 'deploy_busy') return;
+      this.going.delete(projectId);
+      this.deps.log?.(`project ${projectId} could not be deployed after a merge`, error);
+    }
+  }
+
   /** What a deploy of the newest commit would leave out; a commit never changes, so it is read once. */
   private readonly missing = new Map<string, { commit: string; files: string[] }>();
 
@@ -364,17 +449,28 @@ export class DeployService extends EventEmitter<DeployEvents> {
     const anywhere = or(...places.map(at));
     return {
       servers: serverRows(this.db).map(({ id, name }) => ({ id, name })),
-      places: places.map((place) => ({
-        ...place,
-        live: newest(1, at(place), eq(deployments.state, 'live'))[0] ?? null,
-        deployments: newest(SHOWN, at(place)),
-      })),
+      places: await Promise.all(
+        places.map(async (place) => {
+          const live = newest(1, at(place), eq(deployments.state, 'live'))[0] ?? null;
+          const due = place.auto && next !== null && live?.commit !== next.commit;
+          return {
+            ...place,
+            live,
+            deployments: newest(SHOWN, at(place)),
+            waits: due ? await this.waitOf(projectId, place, next) : null,
+          };
+        }),
+      ),
       suggestedCommand: next ? await this.suggestedCommand(projectId, next.commit) : '',
       branch: defaultBranch,
       next: next && { ...next, missing: await this.missingOf(projectId, next.commit) },
       // The server of a row is null once it was removed.
       elsewhere: newest(SHOWN, anywhere && or(isNull(deployments.serverId), not(anywhere))),
     };
+  }
+
+  changes(projectId: string, from: unknown, to: unknown): Promise<DeployChanges> {
+    return changesBetween(this.db, this.project(projectId), from, to);
   }
 
   // Deploying

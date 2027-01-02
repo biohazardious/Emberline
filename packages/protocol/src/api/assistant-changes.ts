@@ -60,6 +60,8 @@ export const ASSISTANT_SETTING_SCOPE: Partial<Record<AssistantSettingId, 'projec
   unfinished_code: 'both',
   completion_signal: 'both',
   auto_start: 'both',
+  per_project: 'both',
+  starts_per_day: 'both',
   token_limit: 'project',
   local_only: 'project',
   keep_pushed: 'project',

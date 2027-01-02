@@ -238,7 +238,7 @@ describe('browser daemon keys', () => {
   });
 
   it('the daemon version moved with the script', () => {
-    expect(BROWSER_DAEMON_VERSION).toBe('1.13.0');
+    expect(BROWSER_DAEMON_VERSION).toBe('1.14.0');
   });
 
   it("turns the wheel in the page's own pixels, inside the page", async () => {
@@ -554,6 +554,26 @@ describe('browser daemon Auto-Interact per project', () => {
   });
 });
 
+describe('the end of a playtest', () => {
+  it('keeps what it used and the errors it met, for its project', () => {
+    const results = new Map<string, Record<string, unknown>>();
+    const stop = new Function(
+      'playtestResults',
+      `let playtestTimer = 1, playtestRun = 1, playtestEndsAt = 1, playtestTabId = 'ta', playtestProjectId = 'A';
+       const playtestUsed = 7, playtestErrors = 2, playtestErrorTexts = ['TypeError: x'];
+       const clearTimeout = () => {}, pushDaemonAction = () => {};
+       ${daemonSource('stopPlaytestLoop')}; return stopPlaytestLoop;`,
+    )(results) as (reason: string, end: string) => void;
+    stop('Playtest finished', 'finished');
+    expect(results.get('A')).toMatchObject({
+      end: 'finished',
+      used: 7,
+      errorCount: 2,
+      errors: ['TypeError: x'],
+    });
+  });
+});
+
 describe('the playtest keeps to the app', () => {
   const staysOn = new Function(`${daemonSource('playtestStaysOn')}; return playtestStaysOn;`)() as (
     tabUrl: string,
@@ -793,6 +813,7 @@ function loadHandleAction(over: {
     playtestTabId: over.playtestTabId ?? null,
     playtestProjectId: over.playtestProjectId ?? null,
     playtestTimer: over.playtestTimer ?? null,
+    playtestResults: new Map(),
     pendingOpens: 0,
     KEY_MAP: {},
     setTimeout: (fn: () => void) => fn(),

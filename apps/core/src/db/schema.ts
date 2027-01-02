@@ -315,6 +315,10 @@ export const tickets = sqliteTable(
     externalState: text('external_state', { enum: ['open', 'closed'] }),
     externalLabels: text('external_labels', { mode: 'json' }).$type<string[]>(),
     externalSyncedAt: integer('external_synced_at', { mode: 'timestamp_ms' }),
+    /** Mark of the issue's title and text the task was made from; null for one imported before there were marks. */
+    externalText: text('external_text'),
+    /** Mark of its text now, when that is another one and a person has not decided about it. */
+    externalNewText: text('external_new_text'),
     /**
      * Label sync imported it from an author not in trustedAuthors: no automatic dispatch starts it
      * until a person moves or edits it (which clears this).
@@ -662,6 +666,28 @@ export const scheduledJobs = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (t) => [index('scheduled_jobs_project_idx').on(t.projectId)],
+);
+
+/** The times a scheduled job was due or started by hand, the newest 50 of each, and what came of them. */
+export const scheduledJobStarts = sqliteTable(
+  'scheduled_job_starts',
+  {
+    id: text('id').primaryKey(),
+    jobId: text('job_id')
+      .notNull()
+      .references(() => scheduledJobs.id, { onDelete: 'cascade' }),
+    at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+    /** `skipped`: the run before was still going. */
+    outcome: text('outcome', { enum: ['started', 'skipped', 'failed'] }).notNull(),
+    /** Null also when the clean-up deleted the run. */
+    runId: text('run_id').references(() => runs.id, { onDelete: 'set null' }),
+    /** Why it could not start. */
+    reason: text('reason'),
+  },
+  (t) => [
+    index('scheduled_job_starts_job_idx').on(t.jobId, t.at),
+    index('scheduled_job_starts_run_idx').on(t.runId),
+  ],
 );
 
 /** Persistent line comments on a run's diff (Phase 4 code review). */

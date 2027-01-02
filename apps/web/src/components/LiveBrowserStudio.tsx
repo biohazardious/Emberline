@@ -30,6 +30,7 @@ import {
   FOLLOW_AGENT,
   liveBrowserNote,
   offersFollow,
+  PLAYTEST_STARTED_TEXT,
   playtestRefusalBanner,
   playtestStartBanner,
   resolveRunnerBrowserUrl,
@@ -45,6 +46,7 @@ import { LiveBrowserSidePanel } from './liveBrowser/LiveBrowserSidePanel';
 import { LiveBrowserToolbar } from './liveBrowser/LiveBrowserToolbar';
 import { LiveBrowserViewport } from './liveBrowser/LiveBrowserViewport';
 import { type PointedElement, PointPanel } from './liveBrowser/PointPanel';
+import { PlaytestResultNote } from './liveBrowser/PlaytestResultNote';
 import { QaCheckNote, useQaCheck } from './liveBrowser/QaCheckNote';
 import type { PageScroll } from './liveBrowser/usePageInput';
 import { previewApiPath } from './PreviewAndBuildView';
@@ -82,6 +84,8 @@ export function LiveBrowserStudio({
   const [typeInput, setTypeInput] = useState('');
   const [clickMarker, setClickMarker] = useState<{ xPct: number; yPct: number; id: number } | null>(null);
   const [banner, setBanner] = useState<LiveBanner>();
+  /** When the playtest ended whose result was closed. */
+  const [closedResult, setClosedResult] = useState<string>();
   // Pointing at an element: a click on the picture then selects, and the picture stands still.
   const [pointing, setPointing] = useState(false);
   const [pointed, setPointed] = useState<PointedElement | null>(null);
@@ -134,6 +138,8 @@ export function LiveBrowserStudio({
         setMissed(0);
         pictureAt.current = Date.now();
         setBanner((b) => bannerAfterSnapshot(b, res));
+        // The end of a playtest says more than that it started.
+        if (res.playtestResult) setBanner((b) => (b?.text === PLAYTEST_STARTED_TEXT ? undefined : b));
         if (!editingRef.current && res.targetUrl) {
           setUrlInput(res.targetUrl);
         }
@@ -535,6 +541,13 @@ export function LiveBrowserStudio({
           snap={snap}
           acting={acting}
           onFollow={() => void sendAction({ action: 'follow_agent' })}
+        />
+      )}
+
+      {snap?.playtestResult && !snap.playtestActive && snap.playtestResult.endedAt !== closedResult && (
+        <PlaytestResultNote
+          result={snap.playtestResult}
+          onClose={() => setClosedResult(snap.playtestResult?.endedAt)}
         />
       )}
 

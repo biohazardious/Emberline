@@ -38,14 +38,14 @@ export async function azureFetch(
   fetch: FetchLike,
   url: string,
   token: string,
-  init: { method?: string; body?: Json } = {},
+  init: { method?: string; body?: Json | Json[]; contentType?: string } = {},
 ): Promise<Response> {
   for (const [i, version] of API_VERSIONS.entries()) {
     const res = await forgeFetch(fetch, `${url}${url.includes('?') ? '&' : '?'}api-version=${version}`, {
       method: init.method ?? 'GET',
       headers: {
         ...authHeaders('azure', token),
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init.body ? { 'Content-Type': init.contentType ?? 'application/json' } : {}),
       },
       ...(init.body ? { body: JSON.stringify(init.body) } : {}),
     });
@@ -67,7 +67,7 @@ export function azureUser(data: unknown): string | 'anonymous' | null {
 }
 
 /** A server's error answer as a person may read it. */
-async function refusal(res: Response, { remote, token }: ForgeTarget): Promise<HttpError> {
+export async function azureRefusal(res: Response, { remote, token }: ForgeTarget): Promise<HttpError> {
   const raw = await res.text().catch(() => '');
   let message = raw;
   try {
@@ -100,10 +100,10 @@ export async function repositoryApi(
     const api = `${project}/_apis/git/repositories/${name}`;
     const res = await azureFetch(fetch, api, token);
     if (res.ok && text(record(await readJson(res).catch(() => null)).id)) return { project, api };
-    if (!res.ok && ![400, 404].includes(res.status)) throw await refusal(res, target);
+    if (!res.ok && ![400, 404].includes(res.status)) throw await azureRefusal(res, target);
     failed ??= res;
   }
-  throw await refusal(failed!, target);
+  throw await azureRefusal(failed!, target);
 }
 
 const stateOf = (status: unknown): ForgePullRequest['state'] =>
@@ -125,7 +125,7 @@ export async function createAzurePullRequest(
       ...(input.draft ? { isDraft: true } : {}),
     },
   });
-  if (!res.ok) throw await refusal(res, target);
+  if (!res.ok) throw await azureRefusal(res, target);
   const data = await readJson<Json>(res);
   if (typeof data.pullRequestId !== 'number')
     throw new HttpError(502, 'forge_error', 'Azure DevOps answered without a pull request number');

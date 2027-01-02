@@ -4,6 +4,7 @@ import type {
   JobHookSecret,
   Run,
   ScheduledJob,
+  ScheduledJobStart,
   UpcomingStart,
   UpdateScheduledJobBody,
 } from '@emberline/protocol';
@@ -39,6 +40,10 @@ export function registerCronRoutes(
   app.patch<{ Params: { id: string }; Body: UpdateScheduledJobBody }>(
     '/api/cron/:id',
     async (request): Promise<ScheduledJob> => cron.update(request.params.id, request.body ?? {}),
+  );
+
+  app.get<{ Params: { id: string } }>('/api/cron/:id/starts', async (request): Promise<ScheduledJobStart[]> =>
+    cron.starts(request.params.id),
   );
 
   app.delete<{ Params: { id: string } }>('/api/cron/:id', async (request, reply): Promise<void> => {

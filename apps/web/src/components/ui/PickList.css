@@ -1,0 +1,17 @@
+.pick-list ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pick-list li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

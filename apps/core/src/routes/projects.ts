@@ -57,9 +57,11 @@ import {
   type Ticket,
   TokenLimitSettings,
   UpdateFactorySettingsBody,
+  UpdateProjectLimitsBody,
   UpdateProjectSettingsBody,
   UpdateProjectSdkVersionBody,
   UpdateProjectSummaryBody,
+  type ProjectLimits,
   type ProjectSettingsResponse,
   type ProjectRoutesBody,
   type ProjectSdkVersionsResponse,
@@ -103,6 +105,7 @@ import { hasNonEmptyAntigravitySecrets } from '../factory/settings.js';
 import { AntigravityQuotaReader } from '../usage/antigravity-quota.js';
 import { claudeUsageTelemetry, RUNNER_HOME } from '../usage/claude-usage.js';
 import { unsavedTurns } from '../usage/unsaved-answers.js';
+import { projectLimits, readProjectLimits, writeProjectLimits } from '../factory/project-limits.js';
 import { readTokenLimit, writeTokenLimit } from '../usage/token-limit.js';
 import {
   buildDemoTarget,
@@ -1078,14 +1081,13 @@ export function registerProjectRoutes(
       const row = db.select().from(projects).where(eq(projects.id, request.params.id)).get();
       if (!row) throw notFound('no such project');
       const days = Math.min(90, Math.max(1, Number(request.query.days ?? 7) || 7));
-      const fSettings = getFactorySettings(db);
       return {
         projectId: row.id,
         days: runs.usageByDay(row.id, days),
         runsLast24h: tickets.runsLast24h(row.id),
-        maxAutoRunsPerProjectPerDay: fSettings.maxAutoRunsPerProjectPerDay,
-        maxTicketDepth: fSettings.maxTicketDepth,
-        budgetExhausted: tickets.dailyBudgetExhausted(row.id, fSettings.maxAutoRunsPerProjectPerDay),
+        maxAutoRunsPerProjectPerDay: projectLimits(db, row.id).perDay,
+        maxTicketDepth: getFactorySettings(db).maxTicketDepth,
+        budgetExhausted: tickets.dailyBudgetExhausted(row.id),
       };
     },
   );
@@ -1140,6 +1142,16 @@ export function registerProjectRoutes(
       return projectSdkVersions(db, id);
     },
   );
+
+  app.get<{ Params: { id: string } }>('/api/projects/:id/limits', async (request): Promise<ProjectLimits> =>
+    readProjectLimits(db, projectId(request.params.id)),
+  );
+  app.put<{ Params: { id: string } }>('/api/projects/:id/limits', async (request): Promise<ProjectLimits> => {
+    const id = projectId(request.params.id);
+    writeProjectLimits(db, id, UpdateProjectLimitsBody.parse(request.body ?? {}));
+    tickets.limitsChanged(id);
+    return readProjectLimits(db, id);
+  });
 
   app.get<{ Params: { id: string } }>(
     '/api/projects/:id/token-limit',

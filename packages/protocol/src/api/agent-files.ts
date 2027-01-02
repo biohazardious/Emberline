@@ -23,6 +23,9 @@ export const GeneratedRoadmapItem = z.object({
   category: RoadmapCategory.optional(),
   persona: AgentPersona.optional(),
   priority: TicketPriority.optional(),
+  /** A short name for the item in this file, and the names of those that must come first. */
+  ref: z.string().trim().max(60).optional().catch(undefined),
+  dependsOn: z.array(z.string().trim().max(60)).max(20).optional().catch(undefined),
 });
 export type GeneratedRoadmapItem = z.infer<typeof GeneratedRoadmapItem>;
 

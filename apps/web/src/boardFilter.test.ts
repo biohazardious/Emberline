@@ -71,6 +71,7 @@ describe('the filter of the board', () => {
       state: 'open',
       labels: ['accessibility'],
       triage: false,
+      changed: false,
     },
   });
   const blocked = makeTicket({

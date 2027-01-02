@@ -1,6 +1,7 @@
 import { untrustedCertificate } from '../certificates/untrusted.js';
-import type { ForgeIssue, ForgeProvider } from '@emberline/protocol';
+import type { ForgeIssue, ForgeProvider, IssueComment } from '@emberline/protocol';
 import { HttpError, notFound } from '../errors.js';
+import { AzureIssues } from './azure-issues.js';
 import type { ParsedForgeRemote } from './service.js';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -243,6 +244,7 @@ function normaliseGithubLike(raw: Raw): ForgeIssue | null {
     author: typeof user?.login === 'string' ? user.login : null,
     updatedAt: str(raw.updated_at),
     state: raw.state === 'closed' ? 'closed' : 'open',
+    ...(typeof raw.comments === 'number' ? { commentCount: raw.comments } : {}),
   };
 }
 
@@ -258,6 +260,7 @@ function normaliseGitlab(raw: Raw): ForgeIssue {
     author: typeof author?.username === 'string' ? author.username : null,
     updatedAt: str(raw.updated_at),
     state: raw.state === 'closed' ? 'closed' : 'open',
+    ...(typeof raw.user_notes_count === 'number' ? { commentCount: raw.user_notes_count } : {}),
   };
 }
 
@@ -277,18 +280,21 @@ function nextPageFrom(res: Response, page: number, rawCount: number, perPage: nu
   return rawCount >= perPage ? page + 1 : null;
 }
 
-/** Issue reads and write-back for GitHub, GitLab and Gitea. Stateless: pass the target on every call. */
+/** Issue reads and write-back; the work items of Azure DevOps count as issues. Pass the target on every call. */
 export class IssuesClient {
   private readonly fetch: FetchLike;
   private readonly now: () => number;
+  private readonly azure: AzureIssues;
 
   constructor(options: IssuesClientOptions = {}) {
     this.fetch = options.fetch ?? ((url, init) => fetch(url, init));
     this.now = options.now ?? Date.now;
+    this.azure = new AzureIssues(this.fetch, this.now);
   }
 
   async list(target: ForgeTarget, query: IssueListQuery = {}): Promise<IssueListResult> {
     const { remote } = target;
+    if (remote.provider === 'azure') return this.azure.list(target, query);
     const page = query.page ?? 1;
     const state = query.state ?? 'open';
     const labels = query.labels?.trim() ?? '';
@@ -366,6 +372,7 @@ export class IssuesClient {
   /** One issue by its visible number (GitLab iid). Pull requests are not issues. */
   async get(target: ForgeTarget, number: number): Promise<ForgeIssue> {
     const { remote } = target;
+    if (remote.provider === 'azure') return this.azure.get(target, number);
     const res = await this.send(remote, this.issuePath(remote, number), {
       headers: authHeaders(remote.provider, target.token),
       notFoundIsMissing: true,
@@ -407,8 +414,47 @@ export class IssuesClient {
     return { number, url };
   }
 
+  /** What people wrote below the issue, the oldest first: of a long discussion its newest page or two. */
+  async comments(target: ForgeTarget, number: number): Promise<IssueComment[]> {
+    const { remote } = target;
+    if (remote.provider === 'azure') return this.azure.comments(target, number);
+    const gitlab = remote.provider === 'gitlab';
+    const path = `${this.issuePath(remote, number)}/${gitlab ? 'notes' : 'comments'}`;
+    const read = async (page: number) => {
+      const params = gitlab
+        ? 'order_by=created_at&sort=desc&per_page=100'
+        : `per_page=100&limit=100&page=${page}`;
+      const res = await this.send(remote, `${path}?${params}`, {
+        headers: authHeaders(remote.provider, target.token),
+        notFoundIsMissing: true,
+      });
+      const last = /<([^<>]*)>\s*;\s*rel="last"/.exec(res.headers.get('link') ?? '')?.[1];
+      const rows = await readJson(res);
+      return {
+        rows: Array.isArray(rows) ? (rows as Raw[]) : [],
+        last: last ? Number(new URL(last, 'http://x').searchParams.get('page')) : 1,
+      };
+    };
+    const { rows, last } = await read(1);
+    // GitLab was asked for the newest first; the others begin with the oldest.
+    if (gitlab) rows.reverse();
+    else if (last > 1) rows.push(...(await read(last)).rows);
+    return rows
+      .filter((raw) => raw.system !== true)
+      .map((raw) => {
+        const by = (raw.user ?? raw.author) as { login?: unknown; username?: unknown } | null | undefined;
+        return {
+          author: str(by?.login ?? by?.username) || null,
+          text: str(raw.body),
+          at: str(raw.created_at),
+        };
+      })
+      .filter((comment) => comment.text.trim() !== '');
+  }
+
   async comment(target: ForgeTarget, number: number, text: string): Promise<void> {
     const { remote } = target;
+    if (remote.provider === 'azure') return this.azure.comment(target, number, text);
     const suffix = remote.provider === 'gitlab' ? 'notes' : 'comments';
     await this.send(remote, `${this.issuePath(remote, number)}/${suffix}`, {
       method: 'POST',
@@ -419,6 +465,7 @@ export class IssuesClient {
 
   async close(target: ForgeTarget, number: number): Promise<void> {
     const { remote } = target;
+    if (remote.provider === 'azure') return this.azure.close(target, number);
     const gitlab = remote.provider === 'gitlab';
     await this.send(remote, this.issuePath(remote, number), {
       method: gitlab ? 'PUT' : 'PATCH',
@@ -447,7 +494,7 @@ export class IssuesClient {
       throw new HttpError(
         409,
         'forge_unsupported',
-        'Azure DevOps keeps work items instead of issues; Emberline cannot read them yet',
+        'Azure DevOps keeps work items instead of issues; Emberline cannot create them',
       );
     const { notFoundIsMissing, ...fetchInit } = init;
     const res = await forgeFetch(this.fetch, `${remote.apiBaseUrl}${pathAndQuery}`, fetchInit);

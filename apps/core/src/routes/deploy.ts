@@ -1,4 +1,5 @@
 import type {
+  DeployChanges,
   Deployment,
   DeploymentLog,
   DeployServer,
@@ -37,6 +38,11 @@ export function registerDeployRoutes(app: FastifyInstance, deploy: DeployService
 
   app.get<One>('/api/projects/:id/deploy', async (request): Promise<DeployView> =>
     deploy.view(request.params.id),
+  );
+  app.get<One & { Querystring: { from?: string; to?: string } }>(
+    '/api/projects/:id/deploy/changes',
+    async (request): Promise<DeployChanges> =>
+      deploy.changes(request.params.id, request.query.from, request.query.to),
   );
   app.put<One>('/api/projects/:id/deploy', async (request): Promise<DeployView> =>
     deploy.setPlace(request.params.id, request.body ?? {}),

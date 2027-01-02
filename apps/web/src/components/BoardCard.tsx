@@ -45,6 +45,7 @@ export function IssueChips({ external }: { external: Ticket['external'] }) {
         <span className="badge badge-soft mono">#{external.number}</span>
       )}
       {external.triage && <span className="badge badge-warn">{t('needs triage')}</span>}
+      {external.changed && <span className="badge badge-warn">{t('issue edited')}</span>}
       {external.state === 'closed' && <span className="badge badge-soft">{t('closed')}</span>}
       {external.labels.map((l) => (
         <span key={l} className="badge badge-soft card-issue-label">

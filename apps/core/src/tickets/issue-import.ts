@@ -1,5 +1,4 @@
 import {
-  type ForgeIssue,
   ForgeIssueListQuery,
   type ForgeIssueListResponse,
   ImportIssuesBody,
@@ -8,6 +7,7 @@ import {
   type IssueSyncResponse,
   IssueSyncSettings,
   type IssueSyncStatus,
+  IssueTextBody,
   type Ticket,
   UpdateIssueSyncBody,
 } from '@emberline/protocol';
@@ -16,7 +16,10 @@ import type { Db } from '../db/index.js';
 import { readIssueSync, writeIssueSync } from '../db/project-settings.js';
 import { projects } from '../db/schema.js';
 import { badRequest, conflict, HttpError, notFound } from '../errors.js';
+import { withComments } from '../forge/issue-comments.js';
+import { issueTarget } from '../forge/issue-target.js';
 import type { ForgeService } from '../forge/service.js';
+import type { ImportedIssue } from './issue-mapping.js';
 import type { TicketService } from './service.js';
 
 /** Listing and importing forge issues for a project, and its issue sync settings. */
@@ -77,7 +80,7 @@ export class IssueImportService {
       selected.map((i) => i.externalId),
     );
     const skipped: ImportIssuesResponse['skipped'] = [];
-    const fetched: ForgeIssue[] = [];
+    const fetched: ImportedIssue[] = [];
     for (const sel of selected) {
       if (linked.has(sel.externalId)) continue;
       try {
@@ -88,7 +91,7 @@ export class IssueImportService {
             reason: `#${sel.number} does not match the selected issue`,
           });
         } else {
-          fetched.push(issue);
+          fetched.push(await withComments(this.forge.issues, target, issue));
         }
       } catch (err) {
         if (err instanceof HttpError && err.statusCode === 404) {
@@ -104,6 +107,16 @@ export class IssueImportService {
       ...result.existing,
     ];
     return { created: result.created, existing, skipped };
+  }
+
+  /** What a person decided about an issue that changed after its import. */
+  async changeText(ticketId: string, rawBody: unknown): Promise<Ticket> {
+    const { take } = IssueTextBody.parse(rawBody ?? {});
+    this.tickets.get(ticketId);
+    if (!take) return this.tickets.keepOwnText(ticketId);
+    const { target, number } = await issueTarget(this.db, this.forge, ticketId);
+    const issue = await this.forge.issues.get(target, number);
+    return this.tickets.takeIssueText(ticketId, await withComments(this.forge.issues, target, issue));
   }
 
   getSync(projectId: string): IssueSyncResponse {

@@ -215,10 +215,108 @@ describe('an Azure DevOps account', () => {
     expect(calls.at(-1)?.body).toEqual({ name: 'web' });
   });
 
-  it('has no issues to import and no release page', async () => {
-    await add();
+  describe('its work items', () => {
     const target = { remote: parseForgeRemote(`${SERVER}/Shop/_git/api`)!, token: TOKEN };
-    await expect(t.forge.issues.list(target)).rejects.toMatchObject({ code: 'forge_unsupported' });
+    const item = (id: number, fields: object = {}) => ({
+      id,
+      rev: 3,
+      fields: {
+        'System.TeamProject': 'Shop',
+        'System.WorkItemType': 'Bug',
+        'System.State': 'Active',
+        'System.Title': `Item ${id}`,
+        'System.Description':
+          '<div>The <b>basket</b> is empty &amp; slow.</div><ul><li>one</li><li>two</li></ul>',
+        'System.Tags': 'emberline; P1',
+        'System.CreatedBy': { displayName: 'Dana', uniqueName: 'dana@example.com' },
+        'System.ChangedDate': '2026-12-01T10:00:00Z',
+        ...fields,
+      },
+    });
+    let items: ReturnType<typeof item>[];
+    const wiql = () =>
+      (calls.find((c) => c.path === '/Shop/_apis/wit/wiql')!.body as { query: string }).query;
+
+    beforeEach(async () => {
+      await add();
+      items = [item(5), item(4, { 'System.State': 'Fixed' })];
+      const states = [
+        { name: 'Active', category: 'InProgress' },
+        { name: 'Fixed', category: 'Completed' },
+        { name: 'Dropped', category: 'Removed' },
+      ];
+      Object.assign(answers, {
+        'GET /Shop/_apis/wit/workitemtypes': () => reply({ value: [{ name: 'Bug', states }] }),
+        'POST /Shop/_apis/wit/wiql': () => reply({ workItems: items.map(({ id }) => ({ id })) }),
+        'GET /Shop/_apis/wit/workitems': () => reply({ value: items.toReversed() }),
+        'GET /Shop/_apis/wit/workitems/5': () => reply(items[0]),
+        'PATCH /Shop/_apis/wit/workitems/5': () => reply(items[0]),
+      });
+    });
+
+    it('are listed like issues, closed by the states of their own process', async () => {
+      const { items: all, nextPage } = await t.forge.issues.list(target, {
+        state: 'all',
+        labels: 'emberline',
+      });
+      expect(nextPage).toBeNull();
+      expect(all.map((i) => [i.number, i.state])).toEqual([
+        [5, 'open'],
+        [4, 'closed'],
+      ]);
+      expect(all[0]).toMatchObject({
+        externalId: '5',
+        title: 'Item 5',
+        body: 'The basket is empty & slow.\n\n- one\n\n- two',
+        labels: ['emberline', 'P1'],
+        author: 'dana@example.com',
+        url: `${SERVER}/Shop/_workitems/edit/5`,
+      });
+      expect(wiql()).toContain("[System.Tags] CONTAINS 'emberline'");
+      expect(wiql()).not.toContain('[System.State]');
+    });
+
+    it('are asked for by state and words, which cannot end the query', async () => {
+      const open = await t.forge.issues.list(target, { search: "it's", perPage: 1 });
+      expect(wiql()).toContain("[System.Title] CONTAINS 'it''s'");
+      expect(wiql()).toContain("[System.State] NOT IN ('fixed', 'dropped')");
+      expect(open.items.map((i) => i.number)).toEqual([5]);
+      expect(open.nextPage).toBe(2);
+    });
+
+    it('of another project are not taken', async () => {
+      items[0] = item(5, { 'System.TeamProject': 'Other' });
+      await expect(t.forge.issues.get(target, 5)).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    it('have comments, and are commented on and closed', async () => {
+      answers['GET /Shop/_apis/wit/workitems/5/updates'] = () =>
+        reply({
+          value: [
+            { revisedBy: { uniqueName: 'dana@example.com' }, fields: { 'System.Title': { newValue: 'x' } } },
+            {
+              revisedBy: { uniqueName: 'lee@example.com' },
+              fields: {
+                'System.History': { newValue: '<p>Only on phones</p>' },
+                'System.ChangedDate': { newValue: '2026-12-02T10:00:00Z' },
+              },
+            },
+          ],
+        });
+      expect(await t.forge.issues.comments(target, 5)).toEqual([
+        { author: 'lee@example.com', text: 'Only on phones', at: '2026-12-02T10:00:00Z' },
+      ]);
+      await t.forge.issues.comment(target, 5, 'a <b>');
+      expect(calls.at(-1)?.body).toEqual([
+        { op: 'add', path: '/fields/System.History', value: 'a &lt;b&gt;' },
+      ]);
+      await t.forge.issues.close(target, 5);
+      expect(calls.at(-1)?.body).toEqual([{ op: 'add', path: '/fields/System.State', value: 'Fixed' }]);
+    });
+  });
+
+  it('has no release page', async () => {
+    await add();
     const { projectId } = await run();
     await expect(
       t.forge.createRelease(projectId, { tag: 'v1.0.0', name: 'v1.0.0', notes: '' }),

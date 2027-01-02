@@ -47,6 +47,7 @@ import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
 import { WorkingNotice } from './components/WorkingNotice';
 import { Toasts } from './toast';
 import { syncLanguage, t } from './i18n';
+import { blockerName } from './ticketDeps';
 
 const loadRunPage = () => import('./pages/RunPage').then((m) => ({ default: m.RunPage }));
 const loadTasksPage = () => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage }));
@@ -389,7 +390,12 @@ function Shell() {
                         key: ticket.key,
                         time: clockTime(ticket.startAt),
                       })
-                    : t('Saved {key} to the Backlog.', { key: ticket.key }),
+                    : ticket.status === 'ready' && ticket.blockedBy.length > 0
+                      ? t('{key} starts by itself once {others} is merged.', {
+                          key: ticket.key,
+                          others: ticket.blockedBy.map(blockerName).join(', '),
+                        })
+                      : t('Saved {key} to the Backlog.', { key: ticket.key }),
                 );
               toastError(t('Saved {key}, but it could not start: {problem}', { key: ticket.key, problem }));
               navigate(taskPath(ticket.projectId, ticket.id));

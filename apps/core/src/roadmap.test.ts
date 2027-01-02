@@ -315,6 +315,108 @@ describe('a plan without ready-made milestones', () => {
   });
 });
 
+describe('the order of the plan', () => {
+  const PLAN = {
+    milestones: [
+      {
+        code: 'M7',
+        title: 'Shop',
+        items: [
+          { ref: 'pay', dependsOn: ['Cart', 'nowhere'], title: 'Pay' },
+          { ref: 'cart', dependsOn: ['pay'], title: 'Cart' },
+          { title: 'Imprint' },
+        ],
+      },
+    ],
+  };
+
+  async function planned() {
+    const project = await createProject();
+    await planOf(project.id);
+    mkdirSync(path.join(project.path, '.emberline'), { recursive: true });
+    writeFileSync(path.join(project.path, '.emberline/roadmap-generated.json'), JSON.stringify(PLAN));
+    const items = (await planOf(project.id)).milestones.flatMap((m) => m.items);
+    const item = (title: string) => items.find((i) => i.title === title)!;
+    const dispatch = async (...titles: string[]): Promise<Ticket[]> => {
+      const res = await api('POST', `/api/projects/${project.id}/roadmap/dispatch`, {
+        itemIds: titles.map((title) => item(title).id),
+        autoStart: false,
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json().createdTickets;
+    };
+    return { project, item, dispatch };
+  }
+
+  it('is read from the file of the agent, without a circle or what is not there', async () => {
+    const { item } = await planned();
+    expect(item('Pay').dependsOn).toEqual([item('Cart').id]);
+    expect(item('Cart').dependsOn).toEqual([]);
+    expect(item('Imprint').dependsOn).toBeUndefined();
+  });
+
+  it('goes to the tasks made together', async () => {
+    const { dispatch } = await planned();
+    const made = await dispatch('Pay', 'Cart', 'Imprint');
+    const task = (title: string) => t.tickets.get(made.find((one) => one.title === title)!.id);
+    expect(task('Pay').dependsOn).toEqual([task('Cart').id]);
+    expect(task('Cart').dependsOn).toEqual([]);
+    expect(task('Imprint').dependsOn).toEqual([]);
+  });
+
+  it('goes to a task that was made before the one it needs, and keeps what a person took off', async () => {
+    const { dispatch } = await planned();
+    const [pay] = await dispatch('Pay');
+    const [cart] = await dispatch('Cart');
+    expect(t.tickets.get(pay!.id).dependsOn).toEqual([cart!.id]);
+    t.tickets.update(pay!.id, { dependsOn: [] });
+    await dispatch('Imprint');
+    expect(t.tickets.get(pay!.id).dependsOn).toEqual([]);
+  });
+
+  it('is changed by a person, never into a circle', async () => {
+    const { project, item } = await planned();
+    const change = async (title: string, needs: string[]) => {
+      const res = await api('PATCH', `/api/projects/${project.id}/roadmap/items/${item(title).id}`, {
+        dependsOn: needs.map((need) => item(need).id),
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const all = (res.json() as ProjectRoadmapState).milestones.flatMap((m) => m.items);
+      return all.find((i) => i.title === title)!.dependsOn;
+    };
+    expect(await change('Imprint', ['Pay'])).toEqual([item('Pay').id]);
+    expect(await change('Cart', ['Imprint'])).toEqual([]);
+    await api('DELETE', `/api/projects/${project.id}/roadmap/items/${item('Pay').id}`);
+    const left = (await planOf(project.id)).milestones.flatMap((m) => m.items);
+    expect(left.find((i) => i.title === 'Imprint')!.dependsOn).toEqual([]);
+  });
+});
+
+describe('a new task that waits for another', () => {
+  const make = (projectId: string, body: object) =>
+    api('POST', `/api/projects/${projectId}/tasks`, { prompt: 'Add the basket', ...body });
+
+  it('has the priority, and starts by itself after the other one', async () => {
+    const project = await createProject();
+    const first = await createTask(project.id, 'Database');
+    const start = vi.spyOn(t.tickets, 'start');
+    const res = await make(project.id, { priority: 3, dependsOn: [first.id], start: true });
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    const { ticket, run, startError } = res.json();
+    expect({ run, startError }).toEqual({ run: null, startError: null });
+    expect(ticket).toMatchObject({ status: 'ready', priority: 3, dependsOn: [first.id] });
+    expect(t.tickets.waitingToStart(project.id)).toEqual([ticket.id]);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('is not kept when the other one is not there', async () => {
+    const project = await createProject();
+    const res = await make(project.id, { dependsOn: ['gone'] });
+    expect(res.statusCode).toBe(400);
+    expect(t.tickets.list(project.id)).toEqual([]);
+  });
+});
+
 describe('roadmap-generated.json from an agent', () => {
   const GENERATED = '.emberline/roadmap-generated.json';
   const REJECTED = '.emberline/roadmap-generated.rejected.json';

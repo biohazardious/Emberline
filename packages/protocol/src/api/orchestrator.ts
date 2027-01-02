@@ -89,6 +89,10 @@ export const CreateTaskBody = z
     testAccount: TestAccountChoice.default(null),
     /** For the one task; the tasks of a plan get none. */
     labels: TicketLabels.default([]),
+    /** For the one task too. */
+    priority: TicketPriority.optional(),
+    /** Ids of the tasks that have to be merged first: it then starts by itself after them. */
+    dependsOn: z.array(z.string().min(1).max(60)).max(20).default([]),
     /** An agent splits it into several tasks first. */
     plan: z.boolean().default(false),
     /** With `plan`: the planned tasks start by themselves, in order. */

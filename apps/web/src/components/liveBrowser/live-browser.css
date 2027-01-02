@@ -735,3 +735,19 @@
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
+
+.playtest-result {
+  flex: 1;
+  min-width: 0;
+}
+.playtest-result p {
+  margin: 0;
+}
+.playtest-result ul {
+  max-height: 9rem;
+  margin: 6px 0 0;
+  padding-left: 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}

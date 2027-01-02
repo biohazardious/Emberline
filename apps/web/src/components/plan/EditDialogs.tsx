@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { milestoneTitle } from '../../planFilter';
 import { personaList } from '../PersonaBadge';
 import { Modal } from '../ui/Modal';
+import { PickList } from '../ui/PickList';
 import { Select } from '../ui/Select';
 
 function EditForm({
@@ -118,12 +119,16 @@ export function EditPlanItem({
   const [description, setDescription] = useState(item.description);
   const [persona, setPersona] = useState(item.persona);
   const [milestoneId, setMilestoneId] = useState(from);
+  const needs = item.dependsOn ?? [];
+  const [dependsOn, setDependsOn] = useState<readonly string[]>(needs);
+  const others = milestones.flatMap((m) => m.items).filter((i) => i.id !== item.id && i.status !== 'done');
   const onBoard = item.ticketId !== null;
   const body = {
     ...(title.trim() === item.title ? {} : { title: title.trim() }),
     ...(description.trim() === item.description.trim() ? {} : { description: description.trim() }),
     ...(persona === item.persona ? {} : { persona }),
     ...(milestoneId === from ? {} : { milestoneId }),
+    ...(dependsOn.join() === needs.join() ? {} : { dependsOn: [...dependsOn] }),
   };
   return (
     <EditForm
@@ -175,6 +180,16 @@ export function EditPlanItem({
               ))}
             </Select>
           </label>
+          {(others.length > 0 || needs.length > 0) && (
+            <PickList
+              id="plan-after"
+              label={t('Starts after')}
+              prompt={t('Choose a task…')}
+              choices={others.map((i) => ({ id: i.id, label: i.title }))}
+              chosen={dependsOn.filter((id) => others.some((i) => i.id === id))}
+              onChange={setDependsOn}
+            />
+          )}
         </>
       )}
       <label className="field">

@@ -12,6 +12,7 @@ import { dependencyCandidates } from '../../ticketDeps';
 import { timeAgo } from '../../time';
 import { BOARD_COLUMNS, columnLabel } from '../../boardColumns';
 import { IssueChips } from '../BoardCard';
+import { IssueChanged } from './IssueChanged';
 import { TaskLabels } from '../TaskLabels';
 import { personaMeta } from '../PersonaBadge';
 import { AttachFiles } from '../composer/AttachFiles';
@@ -112,6 +113,7 @@ export function DrawerDetailsSection({ ctx }: { ctx: DrawerCtx }) {
         onChange={(e) => setTitle(e.target.value)}
       />
       <IssueChips external={ticket.external} />
+      <IssueChanged ticket={ticket} onChanged={onChanged} />
       <dl className="drawer-facts">
         <dt>{t('Persona')}</dt>
         <dd>

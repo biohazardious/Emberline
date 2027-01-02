@@ -34,6 +34,10 @@ export function PlanItemRow({
   const busy = plan.busy !== undefined;
   const done = item.status === 'done';
   const boardAction = `board-${item.id}`;
+  const first = (plan.plan?.milestones ?? [])
+    .flatMap((m) => m.items)
+    .filter((i) => i.status !== 'done' && item.dependsOn?.includes(i.id))
+    .map((i) => i.title);
   const details = [
     personaMeta(item.persona).label,
     agentChoiceText(item.preferredAgent, item.preferredModel),
@@ -96,6 +100,9 @@ export function PlanItemRow({
           <span className="plan-item-title">{item.title}</span>
         )}
         <span className="plan-item-details">{details}</span>
+        {!item.ticketId && !done && first.length > 0 && (
+          <span className="plan-item-details">{t('After: {tasks}', { tasks: first.join(', ') })}</span>
+        )}
         {/* Once it is on the board, its task shows them. */}
         {!item.ticketId && !done && <Instructions text={item.description} />}
       </div>

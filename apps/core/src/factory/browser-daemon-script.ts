@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { PLAYTEST_HELD_MESSAGE } from '@emberline/protocol';
 
-export const BROWSER_DAEMON_VERSION = '1.13.0';
+export const BROWSER_DAEMON_VERSION = '1.14.0';
 
 /** Where the runner image keeps the daemon's script and the hook (root's, 0644). */
 export const RUNNER_BROWSER_FILES_DIR = '/opt/emberline/browser';
@@ -177,6 +177,12 @@ let playtestTickCount = 0;
 let playtestRun = 0;
 let playtestSteps = 0;
 let playtestErrors = 0;
+/** The controls it clicked, filled in or played: with none of them it tried nothing. */
+let playtestUsed = 0;
+/** The first different console errors of its page. */
+let playtestErrorTexts = [];
+/** project id -> how its last playtest ended, until the next one starts. */
+const playtestResults = new Map();
 /** The page the playtest started on: it returns there when a click leads to another site. */
 let playtestHome = null;
 /** The controls the playtest used already (their keys from \`planPlaytestStep\`). */
@@ -284,8 +290,12 @@ function readHookEvents() {
 
 function pushConsole(level, text, tabId) {
   if (!text) return;
-  if (level === 'error' && tabId === playtestTabId) playtestErrors++;
   const clean = String(text).slice(0, 600);
+  if (level === 'error' && tabId === playtestTabId) {
+    playtestErrors++;
+    const short = clean.slice(0, 300);
+    if (playtestErrorTexts.length < 5 && !playtestErrorTexts.includes(short)) playtestErrorTexts.push(short);
+  }
   pushCapped(
     consoleByTab,
     tabId,
@@ -861,13 +871,21 @@ function keyFor(name, shift) {
   return { key: text, code: sign[2], keyCode: sign[3], text };
 }
 
-function stopPlaytestLoop(reason = 'Playtest stopped') {
+/** \`end\`: finished, stopped, or tab_closed. */
+function stopPlaytestLoop(reason = 'Playtest stopped', end = 'stopped') {
   if (playtestTimer) {
     clearTimeout(playtestTimer);
     playtestTimer = null;
     playtestRun++;
     playtestEndsAt = 0;
     pushDaemonAction('playtest_stop', reason, 'qa', playtestTabId);
+    playtestResults.set(playtestProjectId, {
+      end,
+      used: playtestUsed,
+      errorCount: playtestErrors,
+      errors: playtestErrorTexts,
+      endedAt: new Date().toISOString(),
+    });
     playtestTabId = null;
     playtestProjectId = null;
   }
@@ -1221,13 +1239,13 @@ async function runPlaytestTick() {
   const run = playtestRun;
   const tabId = playtestTabId;
   if (Date.now() > playtestEndsAt) {
-    stopPlaytestLoop('Playtest finished: ' + playtestSteps + ' steps, ' + playtestErrors + ' console errors');
+    stopPlaytestLoop('Playtest finished: ' + playtestSteps + ' steps, ' + playtestErrors + ' console errors', 'finished');
     return null;
   }
   const tab = (await sharedPages()).find((p) => p.id === tabId);
   if (run !== playtestRun) return null;
   if (!tab) {
-    stopPlaytestLoop('Tab closed');
+    stopPlaytestLoop('Tab closed', 'tab_closed');
     return null;
   }
   const did = (tool, summary) => {
@@ -1251,6 +1269,7 @@ async function runPlaytestTick() {
     if (!step || run !== playtestRun) return PLAYTEST_PAGE_MS;
     ownInputUntil.set(tabId, Date.now() + 1000);
     if (step.key) playtestTried.add(step.key);
+    if (step.action !== 'scroll' && step.action !== 'again') playtestUsed++;
     const point = (kind) => setPointer(tabId, kind, step.label, step.x / view.width, step.y / view.height);
 
     if (step.action === 'play') {
@@ -1319,6 +1338,9 @@ async function startPlaytestLoop(tab, targetUrl, projectId) {
   playtestTickCount = 0;
   playtestSteps = 0;
   playtestErrors = 0;
+  playtestUsed = 0;
+  playtestErrorTexts = [];
+  playtestResults.delete(projectId);
   playtestTried = new Set();
   playtestHome = null;
   playtestEndsAt = Date.now() + 45_000;
@@ -1411,6 +1433,7 @@ async function captureState(q) {
       .reverse(),
     agentActive: Boolean(ephemeral || playtestHere),
     playtestActive: playtestHere,
+    playtestResult: playtestResults.get(q.projectId) || null,
     pointer: pointerByTab.get(tab.id) || null,
     playtestElsewhere: playtestHeldByOther(playtestRunning, playtestProjectId, q.projectId),
     following,
@@ -1462,6 +1485,7 @@ async function handleAction(body, q) {
       tabProjects.delete(id);
     }
     if (playtestProjectId === q.projectId) stopPlaytestLoop('Project removed');
+    playtestResults.delete(q.projectId);
     saveTabProjects();
     return captureState(q);
   }
@@ -1476,7 +1500,7 @@ async function handleAction(body, q) {
     await sharedPages(); // drops labels of tabs closed by hand, so they are not counted below
     const own = [...tabProjects.values()].filter((p) => p === q.projectId).length;
     if (tabProjects.get(body.tabId) === q.projectId && own > 1) {
-      if (playtestTabId === body.tabId) stopPlaytestLoop('Tab closed');
+      if (playtestTabId === body.tabId) stopPlaytestLoop('Tab closed', 'tab_closed');
       await fetch(CDP_BASE + '/json/close/' + encodeURIComponent(body.tabId)).catch(() => {});
       tabProjects.delete(body.tabId);
       saveTabProjects();

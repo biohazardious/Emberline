@@ -17,8 +17,21 @@ export const ForgeIssue = z.object({
   author: z.string().nullable(),
   updatedAt: z.string(),
   state: ForgeIssueState,
+  /** How many comments are below it, where the server says so with the issue. */
+  commentCount: z.number().int().optional(),
 });
 export type ForgeIssue = z.infer<typeof ForgeIssue>;
+
+/** What somebody wrote below an issue. */
+export interface IssueComment {
+  author: string | null;
+  text: string;
+  at: string;
+}
+
+/** POST /api/tickets/:id/issue-text: whether the task takes the new text of its issue or keeps its own. */
+export const IssueTextBody = z.object({ take: z.boolean() });
+export type IssueTextBody = z.input<typeof IssueTextBody>;
 
 export const ForgeIssueListItem = ForgeIssue.omit({ body: true }).extend({
   /** Key of the ticket this issue was already imported as, if any. */

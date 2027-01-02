@@ -11,13 +11,14 @@ import {
   resolvePersona,
   type Run,
   type ScheduledJob,
+  type ScheduledJobStart,
   type UpdateScheduledJobBody,
   UpdateScheduledJobBody as UpdateScheduledJobBodySchema,
 } from '@emberline/protocol';
-import { and, asc, eq, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { isArchived } from '../project-archive.js';
-import { projects, runs as runsTable, scheduledJobs } from '../db/schema.js';
+import { projects, runs as runsTable, scheduledJobs, scheduledJobStarts } from '../db/schema.js';
 import { plainReason } from '../disk.js';
 import { badRequest, notFound } from '../errors.js';
 import { refuseUnknownRunModel } from '../factory/settings.js';
@@ -32,6 +33,9 @@ export { computeNextCronDate, parseCronExpression } from './schedule.js';
 
 /** Nobody watches a scheduled run, so it may only use a mode that never stops on a permission prompt (R5). */
 export const isUnattendedMode = (mode: string) => mode === 'auto' || mode === 'bypassPermissions';
+
+/** The starts kept of each job. */
+const STARTS_KEPT = 50;
 
 export const UNATTENDED_MODE_REQUIRED =
   'Scheduled runs need Autonomous or Never ask; re-enable the job with one of them';
@@ -347,7 +351,10 @@ export class CronService {
         }
         if (isArchived(this.db, row.projectId)) continue;
         // B13: a long run must not pile up new worktrees every interval.
-        if (row.overlapPolicy === 'skip' && this.previousRunStillGoing(row)) continue;
+        if (row.overlapPolicy === 'skip' && this.previousRunStillGoing(row)) {
+          this.note(row.id, { outcome: 'skipped', at: now });
+          continue;
+        }
         try {
           spawned.push(await this.dispatchJobRun(row, now));
         } catch {
@@ -375,6 +382,50 @@ export class CronService {
     return Boolean(last && (waits || !last.endedAt) && last.state !== 'done' && last.state !== 'failed');
   }
 
+  /** What came of the job's last starts, the newest first. */
+  starts(id: string): ScheduledJobStart[] {
+    if (!this.find(id)) throw notFound('no such scheduled job');
+    return this.db
+      .select()
+      .from(scheduledJobStarts)
+      .where(eq(scheduledJobStarts.jobId, id))
+      .orderBy(desc(scheduledJobStarts.at))
+      .limit(STARTS_KEPT)
+      .all()
+      .map(({ id: start, at, outcome, reason, runId }) => {
+        const last = runId && successorChain(this.db, runId).at(-1);
+        return {
+          id: start,
+          at: at.toISOString(),
+          outcome,
+          reason,
+          run: last ? { id: last, status: this.runs.getRun(last).status } : null,
+        };
+      });
+  }
+
+  /** Keeps one start of a job; that it cannot be kept changes nothing for the job. */
+  note(jobId: string, start: Omit<typeof scheduledJobStarts.$inferInsert, 'id' | 'jobId'>): void {
+    try {
+      this.db
+        .insert(scheduledJobStarts)
+        .values({ id: randomUUID(), jobId, ...start })
+        .run();
+      const kept = this.db
+        .select({ id: scheduledJobStarts.id })
+        .from(scheduledJobStarts)
+        .where(eq(scheduledJobStarts.jobId, jobId))
+        .orderBy(desc(scheduledJobStarts.at))
+        .limit(STARTS_KEPT);
+      this.db
+        .delete(scheduledJobStarts)
+        .where(and(eq(scheduledJobStarts.jobId, jobId), notInArray(scheduledJobStarts.id, kept)))
+        .run();
+    } catch {
+      // A full disk, or a job deleted while its run started.
+    }
+  }
+
   private pause(id: string): void {
     this.db.update(scheduledJobs).set({ enabled: false }).where(eq(scheduledJobs.id, id)).run();
   }
@@ -389,6 +440,7 @@ export class CronService {
     error: unknown,
     patch: Partial<ScheduledJobRow> = {},
   ): ScheduledJobRow | undefined {
+    this.note(id, { outcome: 'failed', at: new Date(), reason: plainReason(error) });
     try {
       const before = this.find(id)?.lastError;
       this.db
@@ -437,6 +489,7 @@ export class CronService {
     const run = this.scheduler
       ? await this.scheduler.submit(input, origin)
       : await this.runs.enqueue(input, origin);
+    this.note(row.id, { outcome: 'started', at: now, runId: run.id });
     // Its schedule may have changed while the run started.
     const current = this.find(row.id);
     if (current)

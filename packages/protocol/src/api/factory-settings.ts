@@ -490,6 +490,18 @@ export const PLAYTEST_HELD_MESSAGE = 'Auto-Interact is running for another proje
 export const BrowserDevice = z.enum(['desktop', 'tablet', 'mobile']);
 export type BrowserDevice = z.infer<typeof BrowserDevice>;
 
+/** How a playtest ended. It looks for errors only: whether the app does what it should is the QA check's. */
+export const PlaytestResult = z.object({
+  end: z.enum(['finished', 'stopped', 'tab_closed']),
+  /** The controls it used; 0: it tried nothing. */
+  used: z.number().int(),
+  errorCount: z.number().int(),
+  /** The first different ones. */
+  errors: z.array(z.string()),
+  endedAt: z.string(),
+});
+export type PlaytestResult = z.infer<typeof PlaytestResult>;
+
 export const BrowserViewportSnapshot = z.object({
   available: z.boolean(),
   source: z.enum(['cdp_live', 'x11', 'headless_browser', 'none']),
@@ -501,6 +513,8 @@ export const BrowserViewportSnapshot = z.object({
   agentActions: z.array(BrowserAgentAction).optional(),
   agentActive: z.boolean().optional(),
   playtestActive: z.boolean().optional(),
+  /** The project's last one, until the next starts. Absent from a daemon older than this field. */
+  playtestResult: PlaytestResult.nullable().optional(),
   /** Auto-Interact runs for another project; this one cannot start it now. */
   playtestElsewhere: z.boolean().optional(),
   /** This start or stop was refused: another project's Auto-Interact runs ({@link PLAYTEST_HELD_MESSAGE}). */

@@ -79,7 +79,7 @@ export function BudgetPanel({ project }: { project: Project }) {
       {data.budgetExhausted && (
         <p className="banner banner-warn" role="status">
           {t(
-            'Daily run budget reached: automatic starts are paused for this project until older runs leave the 24-hour window. Manual starts still work; raise the budget in Settings if this is intended.',
+            'Daily run budget reached: automatic starts are paused for this project until older runs leave the 24-hour window. Manual starts still work; raise the limit under Automatic work if this is intended.',
           )}
         </p>
       )}

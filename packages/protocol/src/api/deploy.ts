@@ -118,6 +118,8 @@ export type DeployTarget = z.infer<typeof DeployTarget>;
 export const DeployPlace = DeployTarget.extend({
   id: z.string(),
   name: z.string().trim().min(1).max(DEPLOY_PLACE_NAME_MAX),
+  /** After a merge, the newest version goes there without a person's yes, once its checks passed. */
+  auto: z.boolean().default(false),
 });
 export type DeployPlace = z.infer<typeof DeployPlace>;
 /** `id` null: a new place. `place` null: that one is forgotten; what runs there goes on. */
@@ -149,6 +151,38 @@ export const Deployment = z.object({
 });
 export type Deployment = z.infer<typeof Deployment>;
 
+/** Why the newest version does not go to a place by itself. */
+export const DeployWait = z.enum([
+  /** The build or the tests of the newest version did not pass. */
+  'checks_failed',
+  /** Nothing has built and tested it since the last merge. */
+  'unchecked',
+  /** The last deploy there failed: a person goes first again. */
+  'failed',
+  /** Git holds only a reference to some of its files. */
+  'missing',
+]);
+export type DeployWait = z.infer<typeof DeployWait>;
+
+/** One task, or one commit of no task. */
+export const DeployChange = z.object({
+  commit: z.string(),
+  /** The task's key. */
+  key: z.string().nullable(),
+  title: z.string(),
+});
+export type DeployChange = z.infer<typeof DeployChange>;
+
+/** GET /api/projects/:id/deploy/changes?from=&to= : what differs between two versions, newest first. */
+export const DeployChanges = z.object({
+  added: z.array(DeployChange),
+  /** What `from` has and `to` has not. */
+  removed: z.array(DeployChange),
+  /** There are more commits than were read. */
+  more: z.boolean(),
+});
+export type DeployChanges = z.infer<typeof DeployChanges>;
+
 export const DeployView = z.object({
   servers: z.array(DeployServer.pick({ id: true, name: true })),
   places: z.array(
@@ -157,6 +191,8 @@ export const DeployView = z.object({
       live: Deployment.nullable(),
       /** Newest first. */
       deployments: z.array(Deployment),
+      /** Null also where nothing has to go there, or not by itself. */
+      waits: DeployWait.nullable(),
     }),
   ),
   /** What the project's files suggest as the command. */

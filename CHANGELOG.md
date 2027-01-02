@@ -12,9 +12,38 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 - New projects cannot use the Docker engine until you allow it under **Project settings → Agents**. Projects you already have keep it; turn it off where it is not needed.
 - With the new compose file, the key of the stored secrets moves from the `data` volume to one of its own, `keys`. Include it in your backups of the volumes, or download the key under **Settings → Backups**.
 
+### Added
+
+- **A new page for the analysis**: what is new comes first, and the older findings show when you ask for them. **Leave as it is** puts a finding aside for good, with a reason; it no longer counts. Ideas are listed apart. When you start an analysis, or let it start by itself, you choose whether agents read only what changed or the whole project.
+- **The order of tasks**: a new task can start after others, and so can an item of a plan. Plans that an agent writes name what builds on what. New tasks also take a priority.
+- **Issues stay in step**: comments come along with an issue, a task says when its issue was edited and lets you choose the text, and Azure DevOps work items can be brought in.
+- **Limits for one project**: under **Project settings → Usage** a project can have its own number of tasks at the same time and of automatic starts per day.
+- **The last runs of a schedule**, with their result, and the times that were skipped or could not start.
+- **What a deploy changes** is listed before you say yes: the tasks and commits that go there, and those that are taken away.
+- **Deploying after a merge**: a place can take the newest version by itself once its build and tests pass. It is off until you turn it on, and waits for you after a deploy that failed.
+- The playtest in the live browser ends with a clear result: passed, or the errors it found.
+- `EMBERLINE_INITIAL_PASSWORD` sets the admin password of a new install. It is taken once; change the password in Emberline afterwards.
+- Under **Settings → Account** you can choose that a browser on your own network is not asked for the password. It is asked until you change that.
+
+### Changed
+
+- Large logs, lists, costs and file views are read on instead of anew, and a page loads only the styles it needs.
+- Buttons for backups, branches and schedules say what they are doing while they work, and their errors stay until you close them.
+- The names of branches are shown as they are called in the project, not always as main.
+
 ### Fixed
 
+- A task that stopped at its limit because somebody ended it is not started again when the limit is over.
 - An agent's commit no longer fails now and then because Emberline looks at the same files at that moment.
+
+### Security
+
+- Projects are kept apart further: each has a home and a store for packages of its own, no agent can change the CLIs and SDKs that all share, and the Docker engine opens to a project only once you allow it.
+- Where the kernel cannot keep projects apart, nothing starts until you allow it.
+- The key of the stored secrets lies in a volume of its own, apart from the data it protects.
+- Only proxies you name by address are believed about where a visitor comes from.
+- Tries to sign in from a browser you have used before are counted apart, so an attack from elsewhere cannot lock you out.
+- Git connects only to the address that Emberline checked before, also when the name leads elsewhere a moment later.
 
 ## [0.28.1] - 2027-01-02
 

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { DeployTab } from './components/deploy/DeployTab';
-import { apiRoutes, cleanup, renderDom, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, renderDom, waitFor } from './domRender';
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
@@ -39,6 +39,8 @@ const view = (deployments: Deployment[]): DeployView => ({
       folder: '/srv/app',
       command: '',
       checkUrl: null,
+      auto: false,
+      waits: null,
       live: null,
       deployments,
     },
@@ -53,6 +55,27 @@ describe('the deploy page', () => {
   afterEach(async () => {
     await cleanup();
     vi.useRealTimers();
+  });
+
+  it('lists what changes at the place before the person says yes', async () => {
+    const now = view([]);
+    now.places[0] = { ...now.places[0]!, live: deployment({}), auto: true, waits: 'checks_failed' };
+    now.next = { commit: 'b'.repeat(40), subject: 'Merge AB-2', missing: [] };
+    vi.mocked(api).mockImplementation(
+      apiRoutes({
+        'GET /api/projects/p/deploy': () => now,
+        [`GET /api/projects/p/deploy/changes?from=${'a'.repeat(40)}&to=${'b'.repeat(40)}`]: () => ({
+          added: [{ commit: 'b'.repeat(40), key: 'AB-2', title: 'Add a basket' }],
+          removed: [{ commit: 'c'.repeat(40), key: null, title: 'Fix by hand' }],
+          more: false,
+        }),
+      }),
+    );
+    const { container } = await renderDom(createElement(DeployTab, { projectId: 'p' }));
+    await waitFor(() => expect(container.textContent).toContain('its build or tests did not pass'));
+    await click(getButton('Deploy the newest version', container));
+    await waitFor(() => expect(document.body.textContent).toContain('1 change goes thereAB-2 Add a basket'));
+    expect(document.body.textContent).toContain('1 change is taken away therecccccccc Fix by hand');
   });
 
   it('tells a screen reader how a deploy ends, in a region that was there before', async () => {

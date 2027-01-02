@@ -639,6 +639,8 @@ export async function buildServer(
     ...deps.deploy,
   });
   tellHowDeploysEnd(deps.db, deploy, notifyGit);
+  // After the step that builds and tests what was merged.
+  postMerge.registerPostMergeStep('deploy', ({ projectId }) => deploy.afterMerge(projectId));
   app.addHook('onReady', () => deploy.start());
   app.addHook('onClose', () => deploy.stop());
   const analysis = new AnalysisService({

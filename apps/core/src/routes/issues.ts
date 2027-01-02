@@ -3,6 +3,7 @@ import type {
   ImportIssuesResponse,
   IssueSyncResponse,
   IssueSyncStatus,
+  Ticket,
 } from '@emberline/protocol';
 import type { FastifyInstance } from 'fastify';
 import type { IssueSyncService } from '../forge/issue-sync.js';
@@ -31,6 +32,11 @@ export function registerIssueRoutes(
   app.patch<{ Params: { id: string } }>(
     '/api/projects/:id/issue-sync',
     async (request): Promise<IssueSyncResponse> => issues.updateSync(request.params.id, request.body),
+  );
+
+  // The issue of a task says something else now: take that, or keep the task's own text.
+  app.post<{ Params: { id: string } }>('/api/tickets/:id/issue-text', async (request): Promise<Ticket> =>
+    issues.changeText(request.params.id, request.body),
   );
 
   // "Sync now": one label sync pass for the project; answers with its sync status.

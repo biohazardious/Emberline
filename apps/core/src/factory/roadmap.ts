@@ -1002,6 +1002,44 @@ export async function storedRoadmapItems(projectPath: string): Promise<Partial<R
   }
 }
 
+/** Notes what has to come before an item. What is not in the plan, or would wait for itself, is left out. */
+function setNeeds(stored: StoredRoadmapFile, id: string, ids: readonly string[]): void {
+  const items = new Map(stored.milestones.flatMap((m) => m.items).map((item) => [item.id, item]));
+  const leadsTo = (from: string, seen = new Set<string>()): boolean => {
+    if (from === id) return true;
+    if (seen.has(from)) return false;
+    seen.add(from);
+    return (items.get(from)?.dependsOn ?? []).some((next) => leadsTo(next, seen));
+  };
+  const item = items.get(id);
+  if (item) item.dependsOn = [...new Set(ids)].filter((other) => items.has(other) && !leadsTo(other));
+}
+
+/** Passes the order of the plan on to the tasks: to those made now, and to those that waited for one of them. */
+function orderTasks(
+  stored: StoredRoadmapFile,
+  ticketService: TicketService,
+  made: ReadonlySet<string>,
+): void {
+  const items = stored.milestones.flatMap((m) => m.items);
+  const taskOf = new Map(items.map((item) => [item.id, item.ticketId]));
+  for (const item of items) {
+    const ticket = item.dependsOn?.length && item.ticketId ? ticketService.find(item.ticketId) : undefined;
+    if (!ticket || ticket.status === 'done') continue;
+    for (const needed of item.dependsOn!) {
+      const id = taskOf.get(needed);
+      if (!id || !(made.has(id) || made.has(ticket.id)) || !ticketService.find(id)) continue;
+      const now = ticketService.get(ticket.id).dependsOn;
+      if (now.includes(id)) continue;
+      try {
+        ticketService.update(ticket.id, { dependsOn: [...now, id] });
+      } catch {
+        // On the board a person made the other one wait for this one: theirs counts.
+      }
+    }
+  }
+}
+
 async function readOrInitRoadmapFile(
   project: Project,
   ticketService: TicketService,
@@ -1076,6 +1114,8 @@ async function readOrInitRoadmapFile(
         const existingTitles = new Set(
           stored.milestones.flatMap((m) => m.items.map((i) => i.title.trim().toLowerCase())),
         );
+        const refs = new Map<string, string>();
+        const wants = new Map<string, string[]>();
         for (let idx = 0; idx < parsed.milestones.length; idx++) {
           const genMs = parsed.milestones[idx]!;
           const code = genMs.code || `M${idx + 1}`;
@@ -1096,8 +1136,11 @@ async function readOrInitRoadmapFile(
             const inferred = inferPersonaAndCategoryFromText(`${rawItem.title} ${rawItem.description ?? ''}`);
             const persona: AgentPersona = resolvePersona(rawItem.persona ?? inferred.persona);
             const routing = defaultRoutingForPersona(persona, fSettings);
+            const id = `item-${randomUUID().slice(0, 8)}`;
+            if (rawItem.ref) refs.set(rawItem.ref.toLowerCase(), id);
+            if (rawItem.dependsOn) wants.set(id, rawItem.dependsOn);
             targetMs.items.push({
-              id: `item-${randomUUID().slice(0, 8)}`,
+              id,
               milestoneId: targetMs.id,
               title: rawItem.title,
               description: rawItem.description || rawItem.title,
@@ -1113,6 +1156,12 @@ async function readOrInitRoadmapFile(
             });
           }
         }
+        for (const [id, names] of wants)
+          setNeeds(
+            stored,
+            id,
+            names.flatMap((name) => refs.get(name.toLowerCase()) ?? []),
+          );
         dirty = true;
       }
       await rm(agentRoadmapGenPath, { force: true });
@@ -1507,8 +1556,9 @@ async function autoGenerateProjectRoadmapUnlocked(
       focusClause,
       `1. Read \`PROJECT.md\` and inspect the files in \`${project.path}\`.`,
       `2. Write a comprehensive, project-tailored roadmap JSON file to \`${ROADMAP_GEN_OUT_REL_PATH}\` in your working folder with the exact structure:`,
-      `{"visionSummary": "1-2 sentence executive summary of ${project.name}", "milestones": [{"code": "M1", "title": "...", "description": "...", "items": [{"title": "...", "description": "Detailed implementation spec", "persona": "${personaChoices()}", "category": "architecture|feature|ui_ux|performance|qa_security", "priority": 2}]}]}`,
+      `{"visionSummary": "1-2 sentence executive summary of ${project.name}", "milestones": [{"code": "M1", "title": "...", "description": "...", "items": [{"ref": "short-name", "dependsOn": ["ref of an item that must be done first"], "title": "...", "description": "Detailed implementation spec", "persona": "${personaChoices()}", "category": "architecture|feature|ui_ux|performance|qa_security", "priority": 2}]}]}`,
       `3. Include 4 clear milestones (M1..M4) with 2-4 concrete, non-duplicate tasks per milestone tailored strictly to **${project.name}**. Do NOT modify application source files in this run.`,
+      '4. Give every item a unique `ref`, and name in `dependsOn` only the items it cannot be built without; leave it out for the rest, which can then be built at the same time.',
     ].join('\n');
 
     const agentRun = await ticketService.startBrainstormRun(project.id, {
@@ -1651,6 +1701,7 @@ async function updateRoadmapItemUnlocked(
   }
   found.preferredModel = coerceModelForProvider(found.preferredAgent, found.preferredModel, found.persona);
   if (patch.priority !== undefined) found.priority = patch.priority;
+  if (patch.dependsOn !== undefined) setNeeds(stored, itemId, patch.dependsOn);
 
   // Sync updated route or persona to the linked Kanban ticket if one exists
   if (
@@ -1703,6 +1754,8 @@ async function deleteRoadmapItemUnlocked(
     const removed = ms.items.find((i) => i.id === itemId);
     if (!removed) continue;
     ms.items = ms.items.filter((i) => i !== removed);
+    for (const item of stored.milestones.flatMap((m) => m.items))
+      if (item.dependsOn) item.dependsOn = item.dependsOn.filter((id) => id !== itemId);
     if (removed.ticketId) {
       const onBoard = new Set(ticketService.list(project.id).map((t) => t.id));
       const ids = [...(stored.removedTickets ?? []), removed.ticketId];
@@ -1883,6 +1936,7 @@ async function dispatchRoadmapItemsUnlocked(
     }
   }
 
+  orderTasks(stored, ticketService, new Set(createdTickets.map((ticket) => ticket.id)));
   await saveRoadmapFile(project, stored);
 
   // 3. Start these tickets when asked to, and only these: the project's other tasks were not chosen.

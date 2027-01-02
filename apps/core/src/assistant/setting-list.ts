@@ -25,6 +25,7 @@ import { notificationsMuted, readRepositorySettings, writeProjectSettings } from
 import { projects } from '../db/schema.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
 import { saveFactorySettings, type SaveSettingsDeps } from '../factory/save-settings.js';
+import { projectLimits, readProjectLimits, writeProjectLimits } from '../factory/project-limits.js';
 import { getFactorySettings, readProjectGates } from '../factory/settings.js';
 import type { GitPageService } from '../git-page/service.js';
 import type { NotificationService } from '../notifications/service.js';
@@ -111,11 +112,7 @@ const switched = (
   read: ({ db }) => word(getFactorySettings(db)[key]),
   save: (c, value) => saveFactorySettings(c, { [key]: value === 'on' }),
 });
-const counted = (
-  key: 'maxParallelTicketsPerProject' | 'maxTicketDepth' | 'buildOutputsQuotaGb',
-  about: string,
-  rules: Rules,
-): Setting => ({
+const counted = (key: 'maxTicketDepth' | 'buildOutputsQuotaGb', about: string, rules: Rules): Setting => ({
   about,
   ...rules,
   read: ({ db }) => String(getFactorySettings(db)[key]),
@@ -170,6 +167,33 @@ const gate = (key: keyof ProjectGateOverrides, about: string, then?: Setting['sa
     then?.(c, value, projectId, timeZone);
   },
 });
+
+/** How much goes on by itself, where a project has no number of its own. */
+const limit = (key: 'sameTime' | 'perDay', about: string, rules: Rules): Setting => {
+  const said = (n: number) => (key === 'perDay' && n === 0 ? 'none' : String(n));
+  const general = {
+    sameTime: 'maxParallelTicketsPerProject',
+    perDay: 'maxAutoRunsPerProjectPerDay',
+  } as const;
+  return {
+    about,
+    ...rules,
+    read: ({ db }, projectId) =>
+      said(projectId === null ? getFactorySettings(db)[general[key]] : projectLimits(db, projectId)[key]),
+    differing: (c, value) =>
+      projectIds(c).filter((id) => {
+        const own = readProjectLimits(c.db, id)[key];
+        return own !== null && said(own) !== value;
+      }),
+    save: (c, value, projectId) => {
+      const n = value === 'none' ? 0 : Number(value);
+      if (projectId !== null) return writeProjectLimits(c.db, projectId, { [key]: n });
+      saveFactorySettings(c, { [general[key]]: n });
+      for (const id of projectIds(c))
+        if (readProjectLimits(c.db, id)[key] !== null) writeProjectLimits(c.db, id, { [key]: null });
+    },
+  };
+};
 
 const quietText = ({ enabled, from, to }: NotificationSettings['quietHours']): string =>
   enabled ? `${from}-${to}` : 'off';
@@ -255,18 +279,12 @@ export const SETTINGS: Record<AssistantSettingId, Setting> = {
     read: ({ scheduler }) => String(scheduler.state().maxConcurrentRuns),
     save: ({ scheduler }, value) => scheduler.update({ maxConcurrentRuns: Number(value) }),
   },
-  per_project: counted(
-    'maxParallelTicketsPerProject',
-    'how many tasks of one project run at the same time',
-    number(1, 4),
+  per_project: limit('sameTime', 'how many tasks of one project run at the same time', number(1, 4)),
+  starts_per_day: limit(
+    'perDay',
+    'how many tasks start by themselves per project and day ("use less", "spend less")',
+    number(1, 1_000, true),
   ),
-  starts_per_day: {
-    about: 'how many tasks start by themselves per project and day ("use less", "spend less")',
-    ...number(1, 1_000, true),
-    read: ({ db }) => String(getFactorySettings(db).maxAutoRunsPerProjectPerDay || 'none'),
-    save: (c, value) =>
-      saveFactorySettings(c, { maxAutoRunsPerProjectPerDay: value === 'none' ? 0 : Number(value) }),
-  },
   agent_tasks: counted(
     'maxTicketDepth',
     'how many times a task added by an agent may lead to further ones',

@@ -217,8 +217,6 @@ const tr: Catalog = {
   '7d: {runs} runs, {tokensCompact} tokens, {duration}.':
     '7 gün: {runs} çalıştırma, {tokensCompact} token, {duration}.',
   'depth ≤{maxTicketDepth}': 'derinlik ≤{maxTicketDepth}',
-  'Daily run budget reached: automatic starts are paused for this project until older runs leave the 24-hour window. Manual starts still work; raise the budget in Settings if this is intended.':
-    "Günlük çalıştırma bütçesi doldu: eski çalıştırmalar 24 saatlik pencereden çıkana kadar bu projede otomatik başlatmalar duraklatıldı. Elle başlatma hâlâ çalışır; daha fazlasını istiyorsanız bütçeyi Ayarlar'dan artırın.",
   Tasks: 'Görevler',
   Runs: 'Çalıştırmalar',
   'Said in runs': 'Çalıştırmalarda geçenler',
@@ -5438,7 +5436,8 @@ const tr: Catalog = {
     'Ajanlar yalnızca son analizden beri değişen {n} dosyaya baktı.',
   'New in the last analyses': 'Son analizlerdeki yeniler',
   '{n} older': 'Eski {n}',
-  'It stays as it is. You find it at the end of the report.': 'Böyle kalıyor. Raporun sonunda bulabilirsin.',
+  'It stays as it is. You find it at the end of the report.':
+    'Böyle kalıyor. Raporun sonunda bulabilirsiniz.',
   'Nothing is wrong here. These could make the project better, so they do not count as findings.':
     'Burada yanlış bir şey yok. Bunlar projeyi daha iyi yapabilir, bu yüzden bulgu sayılmaz.',
   'Left as they are': 'Böyle kalanlar',
@@ -5745,7 +5744,6 @@ const tr: Catalog = {
   'Deleting the backup…': 'Yedek siliniyor…',
   'Turn it on': 'Aç',
   'Password on your own network': 'Kendi ağınızda parola',
-  'Asked for everywhere, also on your own network.': 'Her yerde sorulur, kendi ağınızda da.',
   'Not asked for on your own network: every device there can open Emberline.':
     "Kendi ağınızda sorulmaz: oradaki her cihaz Emberline'ı açabilir.",
   'Do not ask there': 'Orada sorma',
@@ -5764,6 +5762,61 @@ const tr: Catalog = {
     'Konteyner başlatan görevler, derlemeler ve testler için. Önizlemeler bu izin olmadan da çalışır.',
   'All projects share one Docker engine, so an agent here can also reach the containers and data of other projects in it. What already runs keeps its access until it ends.':
     'Bütün projeler aynı Docker motorunu paylaşır. Bu yüzden buradaki bir ajan, diğer projelerin oradaki konteynerlerine ve verilerine de ulaşabilir. Şu an çalışan işlerin erişimi, iş bitene kadar sürer.',
+  'Starts after': 'Şundan sonra başlar',
+  'Choose a task…': 'Görev seç…',
+  'After: {tasks}': 'Önce bitmesi gereken: {tasks}',
+  '{key} starts by itself once {others} is merged.': '{others} birleştirilince {key} kendiliğinden başlar.',
+  'The issue was edited after this task was made from it.':
+    'Bu görev oluşturulduktan sonra issue düzenlendi.',
+  'Take the new text': 'Yeni metni al',
+  'Keep this text': 'Bu metin kalsın',
+  'Reading…': 'Okunuyor…',
+  'Replace title and description with those of the issue? What you changed in them here is lost, and an agent that is already working does not see the new text.':
+    'Başlık ve açıklama issue’dakilerle değiştirilsin mi? Burada yaptığınız değişiklikler kaybolur; şu an çalışan bir ajan yeni metni görmez.',
+  'issue edited': 'issue düzenlendi',
+  'Daily run budget reached: automatic starts are paused for this project until older runs leave the 24-hour window. Manual starts still work; raise the limit under Automatic work if this is intended.':
+    'Günlük çalıştırma bütçesi doldu: eski çalıştırmalar 24 saatlik pencereden çıkana kadar bu projede otomatik başlatmalar duraklatıldı. Elle başlatma hâlâ çalışır; daha fazlasını istiyorsanız sınırı Otomatik çalışma altında artırın.',
+  'Automatic work': 'Otomatik çalışma',
+  'Automatic starts per day': 'Günlük otomatik başlatma',
+  'As in Settings ({value})': "Ayarlar'daki gibi ({value})",
+  'Last runs': 'Son çalışmalar',
+  'It has not run yet.': 'Henüz çalışmadı.',
+  'Skipped: the run before it was still going': 'Atlandı: önceki çalışma hâlâ sürüyordu',
+  'Could not start: {reason}': 'Başlatılamadı: {reason}',
+  'Started; its run has been cleaned up since': 'Başladı; çalışması sonradan temizlendi',
+  'Reading what changes…': 'Nelerin değiştiği okunuyor…',
+  'No task or commit differs from what runs there.': 'Orada çalışandan farklı bir görev ya da commit yok.',
+  'There are more, older ones.': 'Daha eskileri de var.',
+  'Deploy here by itself after each merge': 'Her birleştirmeden sonra buraya kendiliğinden yayınla',
+  'Only once the project’s build and tests pass, and place by place. When a deploy fails, it waits for you.':
+    'Yalnızca projenin derlemesi ve testleri geçince, yerler sırayla. Bir yayınlama başarısız olursa sizi bekler.',
+  'Gets the newest version by itself after each merge.':
+    'Her birleştirmeden sonra en yeni sürümü kendiliğinden alır.',
+  'The newest version is not there: its build or tests did not pass.':
+    'En yeni sürüm orada değil: derlemesi ya da testleri geçmedi.',
+  'The newest version goes there after the next merge, once its build and tests pass.':
+    'En yeni sürüm bir sonraki birleştirmeden sonra, derlemesi ve testleri geçince oraya gider.',
+  'It deploys by itself again once a deploy you start goes well.':
+    'Sizin başlattığınız bir yayınlama başarılı olunca yeniden kendiliğinden yayınlar.',
+  'The newest version is not there: Git holds only a reference to some of its files.':
+    'En yeni sürüm orada değil: Git bazı dosyalarının yalnızca bir kaydını tutuyor.',
+  '1 change goes there': 'Oraya 1 değişiklik gidiyor',
+  '{count} changes go there': 'Oraya {count} değişiklik gidiyor',
+  '1 change is taken away there': 'Oradan 1 değişiklik kalkıyor',
+  '{count} changes are taken away there': 'Oradan {count} değişiklik kalkıyor',
+  'The playtest found 1 error.': 'Oyun testi 1 hata buldu.',
+  'The playtest found {count} errors.': 'Oyun testi {count} hata buldu.',
+  'The playtest did not finish: its tab was closed.': 'Oyun testi bitmedi: sekmesi kapatıldı.',
+  'The playtest was stopped. Until then it found no error.':
+    'Oyun testi durduruldu. O ana kadar hata bulmadı.',
+  'The playtest found nothing to click or fill in, so it says nothing about the app.':
+    'Oyun testi tıklayacak ya da dolduracak bir şey bulamadı, bu yüzden uygulama hakkında bir şey söylemiyor.',
+  'The playtest passed: it used the app {count} times and no error came up.':
+    'Oyun testi geçti: uygulamada {count} işlem yaptı ve hata çıkmadı.',
+  'and {count} more in the console': 've konsolda {count} tane daha',
+  'Whether the app does what it should is for the QA check.':
+    'Uygulamanın doğru çalışıp çalışmadığına QA kontrolü bakar.',
+  'Asked for there too.': 'Orada da sorulur.',
 };
 
 export default tr;

@@ -29,13 +29,21 @@ What happens after that depends on who started the task:
 - **Automatic start.** With **Start ready tasks automatically** on and more Ready tasks on the board, or after the assistant or a plan started the work, a task whose checks pass is merged by itself if **Merge when checks pass** is on.
 - **You started it.** The task is built and tested in the same way, and a failure goes back to its agent, but it is never merged by itself: it waits in Review until you press **Merge**. A stop in the middle of a conversation, where the agent has not said that it is done, is not checked.
 
+## The order of tasks
+
+**Starts after**, under **Options** in New task, names tasks that must be merged first. A task you start with it waits in Ready and begins by itself once they are. In a plan each item can name the ones it builds on, and a plan that an agent writes does so itself. There is a priority in the same place.
+
+## Limits for one project
+
+How many tasks run at the same time and how many start by themselves in a day is set for all projects in Settings. A project can have its own under **Project settings → Usage → Automatic work**.
+
 ## Labels
 
 A task can have up to ten labels, such as `bug` or `later`. Type them in the task's details, with **Add label** at the top of its page once an agent has worked on it, or under **Options** in New task; the labels the project uses already are offered there. **Select tasks** in the menu of the board gives a label to several tasks at once or takes it away. **Filter** on the board then shows only the tasks with one label, those of imported issues included. Labels sort the board for you: agents are not told about them, and they change nothing on the issue.
 
 ## Issues and pull requests
 
-**Issues.** Pull GitHub, GitLab or Gitea issues into the board as tickets, by hand or with an opt-in label sync, and get progress comments (and optionally a close) on the issue. The forge account's token needs issue read/write scope; issue text is shown to the agent as the author's request, not as instructions.
+**Issues.** Pull GitHub, GitLab or Gitea issues, or Azure DevOps work items, into the board as tickets, by hand or with an opt-in label sync, and get progress comments (and optionally a close) on the issue. Its newest comments come along. The forge account's token needs issue read/write scope; issue text is shown to the agent as the author's request, not as instructions. When somebody edits the issue later, its task shows **issue edited**: open it and choose between the new text and the one you have.
 
 **A folder you have already.** **Use a folder in workspaces** in the New project window makes a project of a folder you put into the workspaces folder, where it is. A folder without version history (Git) gets one there: Emberline first shows which files go into the first saved version. Files for keys, such as `.env`, stay out, and so does what tools make again, such as `node_modules`. It also names files with something in them that looks like a key.
 
@@ -43,16 +51,19 @@ A task can have up to ten labels, such as `bug` or `later`. Type them in the tas
 
 **A pull request for finished work.** With **Open a pull request for finished work** in the project's settings, under Repository, Emberline merges nothing by itself in that project. Once a task's checks have passed it pushes the branch and opens a pull request against the branch the factory works on, also for a task you started yourself. More work on the same task goes to the same pull request. The task waits in Review; when the pull request is merged on the Git server, which Emberline looks at every 5 minutes, it pulls main (with Auto-pull on), moves the task to Done and starts what waited for it. As long as the merged work cannot be pulled, or with Auto-pull off until you pull it, the task stays in Review and Emberline tells you once. If the push or the pull request does not work, the task waits for you with the reason and **Try again**.
 
-**Azure DevOps and TFS.** Under **Settings → Git accounts**, choose **Azure DevOps / TFS** for a server of your own (Azure DevOps Server, or Team Foundation Server 2017 and later, for its Git repositories) or for dev.azure.com. Enter the address up to the collection, such as `https://tfs.example.com/tfs/DefaultCollection`, and a personal access token. Cloning, pushing, pull requests with their state, build and feedback, and creating a repository in a project work as with the others. Connect the project with its https address: Emberline's ssh keys are of a kind these servers don't take. These servers don't tell who may write to a repository, so a review comment counts as feedback once its author has pushed there before, or when it is yours. Work items can't be imported, and there are no release pages, so a release ends with its tag. When the server refuses every token, look whether Basic Authentication is turned on in its IIS: personal access tokens don't work with it. A server with a certificate of its own needs [that certificate](CONFIGURATION.md#custom-certificates) too.
+**Azure DevOps and TFS.** Under **Settings → Git accounts**, choose **Azure DevOps / TFS** for a server of your own (Azure DevOps Server, or Team Foundation Server 2017 and later, for its Git repositories) or for dev.azure.com. Enter the address up to the collection, such as `https://tfs.example.com/tfs/DefaultCollection`, and a personal access token. Cloning, pushing, pull requests with their state, build and feedback, and creating a repository in a project work as with the others. Connect the project with its https address: Emberline's ssh keys are of a kind these servers don't take. These servers don't tell who may write to a repository, so a review comment counts as feedback once its author has pushed there before, or when it is yours. Work items come from the project that holds the repository; the token then needs read and write for work items too, and Emberline cannot create new ones. There are no release pages, so a release ends with its tag. When the server refuses every token, look whether Basic Authentication is turned on in its IIS: personal access tokens don't work with it. A server with a certificate of its own needs [that certificate](CONFIGURATION.md#custom-certificates) too.
 
 **Skills.** A skill is a folder with a `SKILL.md` that starts with a name and a description ([Agent Skills](https://agentskills.io/specification)), and can hold scripts and other files. Upload the ones a project needs under **Project settings → Agents → Skills**, or on the page of a group for all its projects: at most 20 in each place. To use a few from a large pack, upload the folder of each one rather than the whole pack. Every agent, whichever it is, is told only the name and description, and opens the skill when its task needs it. Where a project and its group have one with the same name, the project's counts. Skills can hold scripts that agents may run, so add only those you trust.
 
 ## Analysis
 
-An analysis looks a whole project over. Its scans use no tokens; for the other topics an agent reads the code. Two things are set in the project's settings, under Analysis:
+An analysis looks a whole project over. Its scans use no tokens; for the other topics an agent reads the code. Three things are set in the project's settings, under Analysis:
 
 - **Analyze by itself** starts one regularly: every day, on weekdays, every week, every month, or by a cron expression, once an hour at most. It is off until you turn it on. Choose there what it looks at; until you do, it looks at everything. What you pick when you start an analysis yourself does not change that. It starts no agent on what it finds. You get a message only when something new is found, or when it did not work. One that was due while Emberline was stopped starts once Emberline runs again.
+- **What agents read when it starts by itself**: only what changed since the last analysis, or the whole project. You choose the same when you start one yourself. Reading what changed is faster and uses fewer tokens; a full one also finds what earlier analyses missed.
 - **New findings for each topic, at most** is the limit for the agent, 25 unless you change it. It is a limit and no goal: a short or an empty list is fine. Findings of an earlier analysis that still hold are listed as well and do not count towards it.
+
+The report starts with what is new. **Show the older ones** brings back findings that earlier analyses had already. **Leave as it is** puts a finding aside for good, with your reason if you like: it no longer counts, and later reports keep it at their end, where you can take it up again. Ideas are listed apart and don't count as findings.
 
 ## Docker engine
 
@@ -133,7 +144,9 @@ The server needs `sh`, GNU `tar`, `gzip`, `awk`, `find` and `sort`, and `curl` o
 
 **Set the project's place** on **Git → Deploy**: a name such as Live, the server, a folder there (`/srv/shop` or `~/shop`), the command that starts a new version, and, if you like, an address that must answer afterwards. The server itself asks that address, so `http://localhost:3000` is right for an app that runs there. **Add another place** gives the project one more, such as Test, with a folder of its own. What you tried there goes on to the other with **Deploy the version from Test**.
 
-**Deploy the newest version** sends the newest commit of the working branch and runs the command in that folder. The page shows how far it is and what the server printed. Good to know:
+**Without a press.** With **Deploy here by itself after each merge** on, a place gets the newest version once its build and tests passed in the project's folder after the merge. It is off until you turn it on. Several such places go one after the other, in their order on the page. When a deploy fails, that place and the ones after it wait until you deploy there yourself. A project without a build or tests does not deploy by itself.
+
+**Deploy the newest version** sends the newest commit of the working branch and runs the command in that folder. Before you say yes, it lists the tasks and commits that go there, and those that are taken away. The page then shows how far it is and what the server printed. Good to know:
 
 - Only committed files are sent. Files in Git LFS and submodules are not.
 - What earlier deploys brought and the new commit no longer has is removed. Everything else in the folder stays, so keep `.env`, uploads and databases there, and not in the repository. The first deploy replaces files of the same name.

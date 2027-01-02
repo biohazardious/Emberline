@@ -1,0 +1,27 @@
+.job-starts-box {
+  flex-basis: 100%;
+}
+.job-starts {
+  display: grid;
+  gap: 6px;
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.job-starts li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.job-starts time {
+  flex: none;
+  min-width: 8rem;
+  color: var(--muted);
+}
+.job-starts li > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

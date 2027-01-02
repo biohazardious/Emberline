@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AgentPersona } from './personas.js';
 import { PermissionMode } from './projects.js';
 import { AgentId, AgentModelId } from './runs.js';
+import { RunStatus } from './run-status.js';
 
 /**
  * What a due job does while its previous run is still going: `skip` this occurrence (default) or
@@ -88,6 +89,19 @@ export const UpdateScheduledJobBody = z
   })
   .partial();
 export type UpdateScheduledJobBody = z.input<typeof UpdateScheduledJobBody>;
+
+/** GET /api/cron/:id/starts: one time a job was due or started by hand, the newest first. */
+export const ScheduledJobStart = z.object({
+  id: z.string(),
+  at: z.string(),
+  /** `skipped`: the run before was still going. */
+  outcome: z.enum(['started', 'skipped', 'failed']),
+  /** Why it could not start. */
+  reason: z.string().nullable(),
+  /** What it started, or the agent that took over from it; null also when it was cleaned up since. */
+  run: z.object({ id: z.string(), status: RunStatus }).nullable(),
+});
+export type ScheduledJobStart = z.infer<typeof ScheduledJobStart>;
 
 /** Something that starts by itself, at its next time. */
 export const UpcomingStart = z.object({

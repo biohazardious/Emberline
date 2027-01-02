@@ -23,6 +23,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeProjectSettings } from './db/project-settings.js';
 import { deployments, deployServers } from './db/schema.js';
+import { recordDemoBuild } from './factory/demo-builds.js';
 import { tellHowDeploysEnd } from './deploy/notice.js';
 import { DeployService } from './deploy/service.js';
 import type { NotificationMessage } from './notifications/service.js';
@@ -75,7 +76,9 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
   const place = (command = '', patch: object = {}) =>
     setPlace({ name: 'Live', serverId: server.id, folder: '~/shop', command, checkUrl: null, ...patch });
   /** Changes the place of this name, or adds it. */
-  const setPlace = async (value: { name: string } & Omit<DeployPlace, 'id' | 'name'>) => {
+  const setPlace = async (
+    value: { name: string } & Omit<DeployPlace, 'id' | 'name' | 'auto'> & { auto?: boolean },
+  ) => {
     const { places } = await service.view(shop.id);
     const id = places.find((x) => x.name === value.name)?.id ?? null;
     return service.setPlace(shop.id, { id, place: value });
@@ -455,6 +458,91 @@ describe('deploying to a server of the person', { timeout: 40_000 }, () => {
       elsewhere: [{ place: null, serverName: 'Home' }],
     });
     await expect(service.setPlace(shop.id, { id: 'gone', place: null })).rejects.toThrow('has changed');
+  });
+
+  it('tells what changes between two versions, one line for each task', async () => {
+    const first = commit({ 'a.txt': '1' }, 'First');
+    commit({ 'a.txt': '2' }, 'feat(SHO-1): begin the basket');
+    commit({ 'a.txt': '3' }, 'feat(SHO-1): finish the basket');
+    const last = commit({ 'a.txt': '4' }, 'Fix by hand');
+    const { added, removed, more } = await service.changes(shop.id, first, last);
+    expect(added.map(({ key, title }) => [key, title])).toEqual([
+      [null, 'Fix by hand'],
+      ['SHO-1', 'feat(SHO-1): finish the basket'],
+    ]);
+    expect([removed, more]).toEqual([[], false]);
+    expect((await service.changes(shop.id, last, first)).removed).toHaveLength(2);
+    await expect(service.changes(shop.id, 'HEAD', last)).rejects.toThrow('full commit');
+    await expect(service.changes(shop.id, 'f'.repeat(40), last)).rejects.toThrow('cannot be compared');
+  });
+
+  it('brings a merged version to the places that take it by themselves, once its checks passed', async () => {
+    await trust();
+    const spot = { serverId: server.id, checkUrl: null, auto: true };
+    await setPlace({ ...spot, name: 'Test', folder: '~/shop', command: 'test ! -e broken' });
+    await setPlace({ ...spot, name: 'Live', folder: '~/live', command: '' });
+    await setPlace({ ...spot, name: 'Attic', folder: '~/attic', command: '', auto: false });
+    const held: unknown[] = [];
+    service.on('held', (news) => held.push(news));
+    const checked = (sha: string, ok = true) =>
+      recordDemoBuild(h.t.db, shop.id, 'main', { commit: sha, builtAt: new Date().toISOString(), ok });
+    const places = async () =>
+      (await service.view(shop.id)).places.map(({ live, waits }) => [live?.commit ?? null, waits]);
+    const settled = (expected: unknown) =>
+      expect.poll(places, { timeout: TIMEOUT, interval: 50 }).toEqual(expected);
+
+    const first = commit({ 'a.txt': '1' });
+    await service.afterMerge(shop.id);
+    expect(await places()).toEqual([
+      [null, 'unchecked'],
+      [null, 'unchecked'],
+      [null, null],
+    ]);
+    checked(first, false);
+    await service.afterMerge(shop.id);
+    expect(await places()).toEqual([
+      [null, 'checks_failed'],
+      [null, 'checks_failed'],
+      [null, null],
+    ]);
+    expect(held).toEqual([{ projectId: shop.id, commit: first, place: 'Test', wait: 'checks_failed' }]);
+    checked(first);
+    await service.afterMerge(shop.id);
+    await settled([
+      [first, null],
+      [first, null],
+      [null, null],
+    ]);
+
+    // It fails at the first place, so the second one keeps what it has.
+    const broken = commit({ broken: 'x' });
+    checked(broken);
+    await service.afterMerge(shop.id);
+    await settled([
+      [first, 'failed'],
+      [first, null],
+      [null, null],
+    ]);
+    const fixed = commit({ broken: null });
+    checked(fixed);
+    await service.afterMerge(shop.id);
+    expect(await places()).toEqual([
+      [first, 'failed'],
+      [first, null],
+      [null, null],
+    ]);
+    // A person's own deploy that goes well lets it go on with the next merge.
+    expect(
+      await over(
+        (await service.deploy(shop.id, { commit: fixed, serverId: server.id, folder: '~/shop' })).id,
+      ),
+    ).toMatchObject({ state: 'live' });
+    await service.afterMerge(shop.id);
+    await settled([
+      [fixed, null],
+      [fixed, null],
+      [null, null],
+    ]);
   });
 
   it('refuses folders and names that a shell could read as something else', async () => {

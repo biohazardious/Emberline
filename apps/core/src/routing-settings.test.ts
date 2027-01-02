@@ -16,6 +16,7 @@ import { RUNNER_BIN } from './command-exec.js';
 import { setSetting } from './db/index.js';
 import { projects, settings } from './db/schema.js';
 import { resetOldAgyKeyRoutes } from './factory/agy-key-routes.js';
+import { projectLimits } from './factory/project-limits.js';
 import {
   getFactorySettings,
   getProviderEnvFromSettings,
@@ -389,6 +390,29 @@ describe('persona routes', () => {
     expect(routeUsable(t.db, route)).toBe(true);
     expect(routeUsable(t.db, { agent: 'claude', model: 'opus', credential: 'login' })).toBe(true);
     expect(routeUsable(t.db, { agent: 'antigravity', model: 'argon', credential: 'credits' })).toBe(true);
+  });
+});
+
+describe('the limits of one project', () => {
+  it('hold in place of the general ones until they are taken back', async () => {
+    const cookie = await setupAndLogin(t.app);
+    const api = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
+      t.app.inject({ method, url, payload, headers: authHeaders(cookie) });
+    const make = async (name: string) =>
+      (await api('POST', '/api/projects', { name })).json().project.id as string;
+    const [shop, site] = [await make('Shop'), await make('Site')];
+    const url = `/api/projects/${shop}/limits`;
+    const general = { sameTime: 2, perDay: 40 };
+    expect((await api('GET', url)).json()).toEqual({ sameTime: null, perDay: null, general });
+    expect((await api('PUT', url, { sameTime: 9 })).statusCode).toBe(400);
+    await api('PUT', url, { sameTime: 4 });
+    expect((await api('PUT', url, { perDay: 0 })).json()).toEqual({ sameTime: 4, perDay: 0, general });
+    expect(projectLimits(t.db, shop)).toEqual({ sameTime: 4, perDay: 0 });
+    expect(projectLimits(t.db, site)).toEqual(general);
+    const usage = (await api('GET', `/api/projects/${shop}/usage`)).json();
+    expect(usage.maxAutoRunsPerProjectPerDay).toBe(0);
+    await api('PUT', url, { sameTime: null, perDay: null });
+    expect(projectLimits(t.db, shop)).toEqual(general);
   });
 });
 

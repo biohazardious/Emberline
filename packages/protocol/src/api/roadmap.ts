@@ -23,6 +23,8 @@ export const RoadmapItem = z.object({
   status: RoadmapItemStatus.default('planned'),
   ticketId: z.string().nullable().default(null),
   ticketKey: z.string().nullable().default(null),
+  /** Ids of the items that come first: the task of this one waits for theirs. */
+  dependsOn: z.array(z.string()).max(20).optional(),
   createdAt: z.string(),
 });
 export type RoadmapItem = z.infer<typeof RoadmapItem>;
@@ -114,6 +116,7 @@ export const UpdateRoadmapItemBody = z
     preferredModel: AgentModelId,
     priority: TicketPriority,
     status: RoadmapItemStatus,
+    dependsOn: z.array(z.string().min(1).max(60)).max(20),
     /** Done although its task has work on a branch: that work stays out of the project. */
     withoutMerging: z.boolean(),
   })
