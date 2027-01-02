@@ -438,8 +438,11 @@ export class RepositoryService {
     const current = readRepositorySettings(this.db, projectId);
     const keepMainPushed = body.keepMainPushed ?? current.keepMainPushed;
     // Stored once chosen: a project that pushed its default branch before keeps doing so, one that
-    // opts in now pushes the integration branch, whatever is switched later.
-    const pushTarget = body.pushTarget ?? effectivePushTarget(current);
+    // opts in now pushes the integration branch, whatever is switched later. Before that nobody chose
+    // one, and a push that a person asks for goes to the default branch (askedPushBranch).
+    const pushTarget =
+      body.pushTarget ??
+      (keepMainPushed || current.keepMainPushed ? effectivePushTarget(current) : current.pushTarget);
     const integrationBranch = body.integrationBranch ?? current.integrationBranch;
     if (integrationBranch !== undefined && integrationBranch === row.defaultBranch) {
       throw badRequest(
@@ -454,7 +457,7 @@ export class RepositoryService {
     const stale = branchChanged || (!keepMainPushed && current.lastMainPushError === RUNNER_WAITING_MESSAGE);
     writeRepositorySettings(this.db, projectId, {
       keepMainPushed,
-      pushTarget,
+      ...(pushTarget !== undefined ? { pushTarget } : {}),
       ...(integrationBranch !== undefined ? { integrationBranch } : {}),
       ...(body.commitIdentity !== undefined ? { commitIdentity: body.commitIdentity } : {}),
       ...(stale ? { lastMainPushError: null } : {}),

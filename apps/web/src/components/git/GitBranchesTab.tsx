@@ -14,7 +14,7 @@ import { t, tc, tx } from '../../i18n';
 
 const KIND_LABEL: Record<GitBranch['kind'], string> = {
   working: tc('branch', 'working'),
-  main: 'main',
+  main: tc('branch', 'default'),
   person: tc('branch', 'yours'),
   run: tc('branch', 'run'),
   backup: tc('branch', 'backup'),
@@ -22,7 +22,7 @@ const KIND_LABEL: Record<GitBranch['kind'], string> = {
 };
 
 /**
- * Only merged branches go, never the working branch, main, or a run branch a live run still uses. A
+ * Only merged branches go, never the working branch, the default branch, or a run branch a live run still uses. A
  * branch only on origin goes there alone (core needs the tick for it).
  */
 function canDelete(b: GitBranch, workingBranch: string, hasOrigin: boolean): boolean {
@@ -227,7 +227,9 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
   const client = useQueryClient();
   const base = `/api/projects/${projectId}/git`;
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** What is under way, in words. */
+  const [doing, setDoing] = useState<string | null>(null);
+  const busy = doing !== null;
   const [showRuns, setShowRuns] = useState(false);
   const [pair, setPair] = useState<Pair | null>(null);
   const [deleting, setDeleting] = useState<GitBranch | null>(null);
@@ -239,8 +241,8 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
     queryFn: () => api<GitBranch[]>(`${base}/branches`),
   });
   const refresh = () => client.invalidateQueries({ queryKey: ['git', projectId] });
-  const act = async (work: () => Promise<unknown>) => {
-    setBusy(true);
+  const act = async (words: string, work: () => Promise<unknown>) => {
+    setDoing(words);
     setProblem(null);
     try {
       await work();
@@ -248,7 +250,7 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
     } catch (e) {
       setProblem(problemOf(e));
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
@@ -309,7 +311,9 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
               className="btn btn-sm"
               disabled={busy}
               onClick={() =>
-                void act(() => api(`${base}/branches`, 'POST', { name: b.name, from: 'origin' }))
+                void act(t('Checking out {branch}…', { branch: b.name }), () =>
+                  api(`${base}/branches`, 'POST', { name: b.name, from: 'origin' }),
+                )
               }
             >
               {t('Check out')}
@@ -320,7 +324,11 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
               type="button"
               className="btn btn-sm"
               disabled={busy}
-              onClick={() => void act(() => api(`${base}/working-branch`, 'POST', { branch: b.name }))}
+              onClick={() =>
+                void act(t('Switching to {branch}…', { branch: b.name }), () =>
+                  api(`${base}/working-branch`, 'POST', { branch: b.name }),
+                )
+              }
             >
               {t('Set working branch')}
             </button>
@@ -336,7 +344,7 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
   };
 
   const create = () =>
-    void act(async () => {
+    void act(t('Creating {branch}…', { branch: name.trim() }), async () => {
       await api(`${base}/branches`, 'POST', { name: name.trim(), from });
       setName('');
     });
@@ -359,7 +367,7 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
         />
         <label>
           <input type="radio" name="from" checked={from === 'main'} onChange={() => setFrom('main')} />{' '}
-          {t('From main')}
+          {t('From {defaultBranch}', { defaultBranch: status.defaultBranch })}
         </label>
         <label>
           <input type="radio" name="from" checked={from === 'working'} onChange={() => setFrom('working')} />{' '}
@@ -368,6 +376,10 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
         <button type="submit" className="btn btn-sm" disabled={busy || !name.trim()}>
           {t('Create branch')}
         </button>
+        {/* Always there: a screen reader reads only what comes into a region it knows. */}
+        <span role="status" className="muted small">
+          {doing}
+        </span>
       </form>
 
       {problem && (

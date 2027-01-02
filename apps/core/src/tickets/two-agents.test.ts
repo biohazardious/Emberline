@@ -252,6 +252,19 @@ describe('two agents on one task', () => {
     expect(usage.runs + usage.uncounted.reduce((n, u) => n + u.runs, 0)).toBe(2);
   });
 
+  it('ends one that was not kept while it waited for its limit, and never starts it again', async () => {
+    const { ticket, a, b } = await two();
+    await finishes(a, 'a.txt');
+    await h.t.runs.stop(b.id);
+    await expect.poll(() => get(b.id).endedAt, { timeout: 10_000 }).not.toBeNull();
+    // Its process ended, and it waits for its limit.
+    h.t.db.update(runs).set({ state: 'rate_limited', cancelledAt: null }).where(eq(runs.id, b.id)).run();
+    await expect.poll(() => status(ticket.id)).toBe('review');
+    expect((await keep(ticket.id, a.id)).statusCode).toBe(200);
+    await expect.poll(() => row(b.id).state).toBe('failed');
+    await expect.poll(() => existsSync(b.worktreePath), { timeout: 15_000 }).toBe(false);
+  });
+
   it('finishes a removal that a restart cut off', async () => {
     const { ticket, a, b } = await two();
     await finishes(a, 'a.txt');

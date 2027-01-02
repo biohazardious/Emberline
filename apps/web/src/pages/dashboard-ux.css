@@ -87,6 +87,19 @@
   flex: 1 1 280px;
 }
 
+.scheduled-job-wake {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.scheduled-job-wake p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
 .scheduled-job-actions {
   display: inline-flex;
   align-items: center;

@@ -152,6 +152,7 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
   return (
     <section className="project-workspace" aria-label={view === 'preview' ? t('Preview') : t('Worktrees')}>
       <SyncBanners
+        defaultBranch={project.defaultBranch}
         blockedSync={blockedSync}
         onConfirmBlockedSync={({ runId, consent }) => void syncToMain(runId, { ...consent, force: true })}
         onClearBlockedSync={() => setBlockedSync(undefined)}
@@ -218,6 +219,7 @@ export function ProjectWorkspaceView({ project, view }: { project: Project; view
               if (!target.demoUrl) void buildTarget(target);
             }}
             onBuildAndPlay={(target) => void buildTarget(target)}
+            defaultBranch={project.defaultBranch}
             onSyncToMain={(runId) => void syncToMain(runId)}
           />
         </>

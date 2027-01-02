@@ -43,7 +43,7 @@ function WaitRow({ run }: { run: Run }) {
       <p>{statusLine(run.status, now)}</p>
       {canResumeNow(run) && (
         <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void resume()}>
-          {t('Resume now')}
+          {busy ? t('Starting…') : t('Resume now')}
         </button>
       )}
       {run.status.reason === 'server_away' && (
@@ -94,7 +94,7 @@ function StartWorkRow({ run }: { run: Run }) {
     <div className="run-wait">
       <p>{t('This run was started as Plan only, so its agent changes nothing yet.')}</p>
       <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void start()}>
-        {t('Start the work')}
+        {busy ? t('Starting…') : t('Start the work')}
       </button>
       {error && (
         <p className="form-error" role="alert">

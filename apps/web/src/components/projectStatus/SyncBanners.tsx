@@ -19,6 +19,7 @@ export interface LeftFilesSync {
 
 /** What came of a merge or a build started here, and the merges that ask first. */
 export function SyncBanners({
+  defaultBranch,
   blockedSync,
   onConfirmBlockedSync,
   onClearBlockedSync,
@@ -31,6 +32,7 @@ export function SyncBanners({
   banner,
   onClearBanner,
 }: {
+  defaultBranch: string;
   blockedSync: BlockedSync | undefined;
   onConfirmBlockedSync: (sync: BlockedSync) => void;
   onClearBlockedSync: () => void;
@@ -78,7 +80,11 @@ export function SyncBanners({
 
       {missingSync && (
         <div className="banner banner-warn panel-blocked-sync" role="alert">
-          <span>{t("The run's worktree is gone and its work isn't in main. Nothing was merged.")}</span>
+          <span>
+            {t("The run's worktree is gone and its work isn't in {defaultBranch}. Nothing was merged.", {
+              defaultBranch,
+            })}
+          </span>
           <button
             type="button"
             className="btn btn-sm"

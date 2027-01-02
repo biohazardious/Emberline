@@ -33,6 +33,7 @@ import { api, ApiRequestError, errorMessage } from './api';
 import { CodeField } from './components/CodeField';
 import { PageLoading } from './components/ErrorBoundary';
 import { CopyButton } from './components/ui/CopyButton';
+import { WorkingNotice } from './components/WorkingNotice';
 import { Toasts } from './toast';
 import { LanguageChoice } from './components/LanguageChoice';
 import { asSentence } from './sentence';
@@ -264,6 +265,7 @@ function AuthLayout({
         </section>
       </main>
       <Toasts />
+      <WorkingNotice />
     </>
   );
 }

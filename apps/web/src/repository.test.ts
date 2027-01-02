@@ -93,7 +93,7 @@ describe('pushMainBlocked and lastPushText', () => {
   it('says why Push main is off', () => {
     expect(pushMainBlocked({ ...base, mainState: 'ahead', ahead: 1 })).toBeNull();
     expect(pushMainBlocked({ ...base, mainState: 'unpublished' })).toBeNull();
-    expect(pushMainBlocked(base)).toBe('Main is up to date.');
+    expect(pushMainBlocked(base)).toBe('main is up to date.');
     expect(pushMainBlocked({ ...base, originUrl: null, mainState: 'no_remote' })).toBe(
       'Connect a repository first.',
     );
@@ -105,7 +105,7 @@ describe('pushMainBlocked and lastPushText', () => {
     expect(pushMainBlocked({ ...base, branch: 'dev', mainState: 'ahead', ahead: 1 })).toBe(
       'The main workspace is on dev, not main.',
     );
-    expect(pushMainBlocked({ ...base, hasCommits: false, mainTip: null })).toBe('Main has no commits yet.');
+    expect(pushMainBlocked({ ...base, hasCommits: false, mainTip: null })).toBe('main has no commits yet.');
     expect(pushMainBlocked({ ...base, isGitRepo: false })).toBe(
       'This project folder is not a git repository.',
     );
@@ -113,7 +113,7 @@ describe('pushMainBlocked and lastPushText', () => {
   it('shows the last automatic failure', () => {
     expect(lastPushText(base)).toBeNull();
     expect(lastPushText({ ...base, lastMainPushError: 'Push failed: x' })).toBe(
-      "Main isn't pushed to emberline/integration: Push failed: x",
+      "main isn't pushed to emberline/integration: Push failed: x",
     );
     expect(
       lastPushText({
@@ -122,7 +122,7 @@ describe('pushMainBlocked and lastPushText', () => {
         keepPushedBranch: 'main',
         lastMainPushError: 'Push failed: x',
       }),
-    ).toBe("Main isn't pushed to main: Push failed: x");
+    ).toBe("main isn't pushed to main: Push failed: x");
   });
 
   it('names the branch Keep main pushed pushes to', () => {

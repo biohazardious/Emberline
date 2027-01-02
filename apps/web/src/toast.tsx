@@ -50,6 +50,8 @@ function push(
   text: string,
   { ms, ...more }: Pick<Toast, 'action' | 'gone'> & { ms?: number } = {},
 ): () => void {
+  // The same error again is the one that is still there.
+  if (kind === 'error') toasts = toasts.filter((toast) => toast.kind !== 'error' || toast.text !== text);
   const id = nextId++;
   const dropped = toasts.slice(0, -3);
   toasts = [...toasts.slice(-3), { id, kind, text, ...more }];
@@ -61,7 +63,8 @@ function push(
     if (held) setTimeout(expire, 1_000);
     else close();
   };
-  setTimeout(expire, ms ?? (kind === 'error' ? 8_000 : 4_000));
+  // An error stays until it is closed: nobody else says what went wrong.
+  if (kind !== 'error') setTimeout(expire, ms ?? 4_000);
   return close;
 }
 

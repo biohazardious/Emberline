@@ -26,7 +26,9 @@ export function AskPanel({
   /** The run is open already. */ onRunPage?: boolean;
 }) {
   const client = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  /** What is under way: the path of its request. */
+  const [doing, setDoing] = useState<string | null>(null);
+  const busy = doing !== null;
   const [error, setError] = useState<string>();
   const [prepared, setPrepared] = useState<{ text: string }>();
   const held = recoveryApplies(run);
@@ -72,7 +74,7 @@ export function AskPanel({
   }
 
   const act = async (path: string) => {
-    setBusy(true);
+    setDoing(path);
     setError(undefined);
     try {
       await api(`/api/runs/${run.id}/${path}`, 'POST', {});
@@ -80,7 +82,7 @@ export function AskPanel({
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setBusy(false);
+      setDoing(null);
     }
   };
 
@@ -100,16 +102,16 @@ export function AskPanel({
               disabled={busy}
               onClick={() => void act('resume')}
             >
-              {t('Go on')}
+              {doing === 'resume' ? t('Starting…') : t('Go on')}
             </button>
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act('stop')}>
-              {t('Stop run')}
+              {doing === 'stop' ? t('Stopping…') : t('Stop run')}
             </button>
           </>
         )}
         {run.resumable && !cause && (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act('resume')}>
-            {t('Try again')}
+            {doing === 'resume' ? t('Starting…') : t('Try again')}
           </button>
         )}
         {!failed && run.terminalId && (

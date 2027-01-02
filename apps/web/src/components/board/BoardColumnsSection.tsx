@@ -157,7 +157,8 @@ export function BoardColumnsSection({
       {conflictDrop && (
         <div className="banner banner-warn board-blocked-drop" role="alert">
           <span>
-            {t('{key} conflicts with main in {shortFileList}. Nothing was merged.', {
+            {t('{key} conflicts with {defaultBranch} in {shortFileList}. Nothing was merged.', {
+              defaultBranch: project?.defaultBranch ?? 'main',
               key: conflictDrop.ticket.key,
               shortFileList: shortFileList(conflictDrop.files),
             })}

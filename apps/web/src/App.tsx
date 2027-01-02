@@ -44,6 +44,7 @@ import { setProjectHues } from './projectHue';
 import { rememberPage } from './terminalPage';
 import { clockTime } from './runStatus';
 import { movedPath, projectPath, runPath, taskPath } from './projectPaths';
+import { WorkingNotice } from './components/WorkingNotice';
 import { Toasts } from './toast';
 import { syncLanguage, t } from './i18n';
 
@@ -188,6 +189,7 @@ function Shell() {
         </a>
         <LiveEvents />
         <Toasts />
+        <WorkingNotice />
         <AppSidebar
           instanceName={instanceName}
           collapsed={collapsed}

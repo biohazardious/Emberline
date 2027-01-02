@@ -188,9 +188,11 @@ export class TaskContenders {
     for (const row of rows) {
       // One that was handed off shares its successor's worktree.
       if (row.handedOffTo) continue;
-      const stopped = row.endedAt
-        ? Promise.resolve()
-        : this.runService.stop(row.id, { source: 'system', reason: 'not_kept' });
+      // One that waits for its limit has no session, but would start again by itself.
+      const stopped =
+        row.endedAt && row.state !== 'rate_limited'
+          ? Promise.resolve()
+          : this.runService.stop(row.id, { source: 'system', reason: 'not_kept' });
       void stopped.catch(() => undefined).then(() => this.goOnRemoving(row.id));
     }
   }

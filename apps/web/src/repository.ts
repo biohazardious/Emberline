@@ -20,8 +20,11 @@ export function mainStateText(s: RepositoryStatus): string {
     case 'behind':
     case 'diverged':
       return s.behind
-        ? t("Remote has {commits} main doesn't have", { commits: commits(s.behind) })
-        : t("Remote has commits main doesn't have");
+        ? t("Remote has {commits} {defaultBranch} doesn't have", {
+            commits: commits(s.behind),
+            defaultBranch: s.defaultBranch,
+          })
+        : t("Remote has commits {defaultBranch} doesn't have", { defaultBranch: s.defaultBranch });
     default:
       if (s.remoteError) return t("Couldn't read origin: {remoteError}", { remoteError: s.remoteError });
       return s.checkedAt ? t("Couldn't read origin") : t('Not checked yet');
@@ -55,10 +58,11 @@ export function pushMainBlocked(s: RepositoryStatus): string | null {
       branch: s.branch,
       defaultBranch: s.defaultBranch,
     });
-  if (!s.hasCommits) return t('Main has no commits yet.');
+  if (!s.hasCommits) return t('{defaultBranch} has no commits yet.', { defaultBranch: s.defaultBranch });
   if (!s.originUrl) return t('Connect a repository first.');
   if (!s.connected) return t('Connect origin under "Connect an existing repository" first.');
-  if (s.mainState === 'up_to_date') return t('Main is up to date.');
+  if (s.mainState === 'up_to_date')
+    return t('{defaultBranch} is up to date.', { defaultBranch: s.defaultBranch });
   return null;
 }
 
@@ -69,7 +73,8 @@ export function mainTipText(s: RepositoryStatus): string | null {
 
 export function lastPushText(s: RepositoryStatus): string | null {
   return s.lastMainPushError
-    ? t("Main isn't pushed to {keepPushedBranch}: {lastMainPushError}", {
+    ? t("{defaultBranch} isn't pushed to {keepPushedBranch}: {lastMainPushError}", {
+        defaultBranch: s.defaultBranch,
         keepPushedBranch: s.keepPushedBranch,
         lastMainPushError: s.lastMainPushError,
       })
@@ -88,12 +93,16 @@ export function keepPushedText(s: RepositoryStatus): string {
     );
   return s.pushTarget === 'integration_branch'
     ? t(
-        "Keep pushed pushes main to {keepPushedBranch} after each merge; you merge that branch into {defaultBranch} on the forge. It is Emberline's branch: pushes only fast-forward it and are never forced.",
+        "Keep pushed pushes {defaultBranch} to {keepPushedBranch} after each merge; you merge that branch into {defaultBranch} on the forge. It is Emberline's branch: pushes only fast-forward it and are never forced.",
         { keepPushedBranch: s.keepPushedBranch, defaultBranch: s.defaultBranch },
       )
-    : t('Keep pushed pushes main to {keepPushedBranch} after each merge. It never forces a push.', {
-        keepPushedBranch: s.keepPushedBranch,
-      });
+    : t(
+        'Keep pushed pushes {defaultBranch} to {keepPushedBranch} after each merge. It never forces a push.',
+        {
+          defaultBranch: s.defaultBranch,
+          keepPushedBranch: s.keepPushedBranch,
+        },
+      );
 }
 
 /** The commit identity in `Name <email>` form. */

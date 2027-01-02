@@ -1,6 +1,7 @@
 import { CSRF_HEADER } from '@emberline/protocol';
 import { getSessionKey } from './sessionKey';
 import { t, tServer } from './i18n';
+import { pressWaitsFor } from './pressed';
 
 export class ApiRequestError extends Error {
   constructor(
@@ -37,7 +38,12 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
  * once signed in, `1` before (setup, login). Reads send the key too, so `/api/auth/state` can tell a
  * key from another sign-in.
  */
-export async function api<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
+export function api<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
+  const answer = request<T>(path, method, body);
+  return method === 'GET' ? answer : pressWaitsFor(answer);
+}
+
+async function request<T>(path: string, method: Method, body: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   const key = getSessionKey();
   if (method !== 'GET') headers[CSRF_HEADER] = key ?? '1';

@@ -162,7 +162,9 @@ export function RepositoryPanel({ project }: { project: Project }) {
                         )
                       }
                     >
-                      {pushing ? t('Pushing…') : t('Push main')}
+                      {pushing
+                        ? t('Pushing…')
+                        : t('Push {defaultBranch}', { defaultBranch: s.defaultBranch })}
                     </button>
                   )}
                   {s.isGitRepo && s.originUrl && (

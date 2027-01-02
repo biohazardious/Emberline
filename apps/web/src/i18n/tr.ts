@@ -536,7 +536,6 @@ const tr: Catalog = {
   'Not pushed: {reason}': 'Gönderilemedi: {reason}',
   'What the push does': "Push'un yaptıkları",
   'Close the output': 'Çıktıyı kapat',
-  'Push main': "main'i push et",
   Refresh: 'Yenile',
   'Edit remote': 'Uzak depoyu düzenle',
   'Working branch': 'Çalışma dalı',
@@ -827,8 +826,6 @@ const tr: Catalog = {
   Decide: 'Karar ver',
   'fix of the found problems requested': 'bulunan sorunların düzeltilmesi istendi',
   'files of the check accepted': 'kontrolün dosyaları kabul edildi',
-  '{key} conflicts with main in {shortFileList}. Nothing was merged.':
-    '{key} şu dosyalarda main ile çakışıyor: {shortFileList}. Hiçbir şey birleştirilmedi.',
   'Open run': 'Çalıştırmayı aç',
   'Move to Done without merging': "Birleştirmeden Bitti'ye taşı",
   'Loading tasks…': 'Görevler yükleniyor…',
@@ -1243,7 +1240,6 @@ const tr: Catalog = {
   'Check out': 'Bu dala geç',
   'Set working branch': 'Çalışma dalı yap',
   'New branch name': 'Yeni dalın adı',
-  'From main': "main'den",
   'From the working branch': 'Çalışma dalından',
   'Create branch': 'Dal oluştur',
   Branch: 'Dal',
@@ -1730,8 +1726,6 @@ const tr: Catalog = {
   'Moved to Done without merging.': "Birleştirmeden Bitti'ye taşındı.",
   'Clean up finished': 'Bitenleri temizle',
   '{blockingMessage}. Nothing was merged.': '{blockingMessage}. Hiçbir şey birleştirilmedi.',
-  "The run's worktree is gone and its work isn't in main. Nothing was merged.":
-    "Çalıştırmanın worktree'si silinmiş ve işi main'de değil. Hiçbir şey birleştirilmedi.",
   'Showing {count} of {count2} workspaces.': '{count2} çalışma alanından {count} tanesi gösteriliyor.',
   'Hide completed ({completedWorktreesCount})': 'Bitenleri gizle ({completedWorktreesCount})',
   MAIN: 'ANA',
@@ -1743,7 +1737,6 @@ const tr: Catalog = {
   'Open preview': 'Önizlemeyi aç',
   'Build preview': 'Önizlemeyi derle',
   Rebuild: 'Yeniden derle',
-  'Sync to main': 'main ile eşitle',
   'Open review': 'İncelemeyi aç',
   'Built interactive bundle ({demoEntryRelPath}) for {label}.':
     '{label} için etkileşimli paket derlendi ({demoEntryRelPath}).',
@@ -1879,7 +1872,6 @@ const tr: Catalog = {
   'What should change?': 'Ne değişmeli?',
   'Who does it': 'Kim yapacak',
   'This run goes on': 'Bu çalıştırma devam etsin',
-  'A new run starts over from main': "Yeni bir çalıştırma main'den baştan başlasın",
   "The new run gets your comments, but not this run's changes.":
     'Yeni çalıştırma yorumlarınızı alır ama bu çalıştırmanın değişikliklerini almaz.',
   'Start a new run in Autonomous mode': 'Otonom modda yeni bir çalıştırma başlat',
@@ -3319,8 +3311,6 @@ const tr: Catalog = {
   '{n} commits': '{n} commit',
   'Not published yet': 'Henüz yayımlanmadı',
   '{commits} not pushed': '{commits} push edilmedi',
-  "Remote has {commits} main doesn't have": "Uzak depoda main'de olmayan {commits} var",
-  "Remote has commits main doesn't have": "Uzak depoda main'de olmayan commit'ler var",
   "Couldn't read origin: {remoteError}": 'Origin okunamadı: {remoteError}',
   "Couldn't read origin": 'Origin okunamadı',
   'None: an ssh origin uses the SSH key below': 'Yok: ssh origin aşağıdaki SSH anahtarını kullanır',
@@ -3329,19 +3319,11 @@ const tr: Catalog = {
   'The main workspace is not on a branch.': 'Ana çalışma alanı bir dalda değil.',
   'The main workspace is on {branch}, not {defaultBranch}.':
     'Ana çalışma alanı {defaultBranch} yerine {branch} dalında.',
-  'Main has no commits yet.': "main'de henüz commit yok.",
   'Connect a repository first.': 'Önce bir depo bağlayın.',
   'Connect origin under "Connect an existing repository" first.':
     'Önce "Var olan bir depoyu bağla" altında origin\'i bağlayın.',
-  'Main is up to date.': 'main güncel.',
-  "Main isn't pushed to {keepPushedBranch}: {lastMainPushError}":
-    'main, {keepPushedBranch} dalına push edilmedi: {lastMainPushError}',
   'Pushes {workingBranch} after each factory merge; {defaultBranch} is pushed by Promote and Release on the Git page.':
     'Her fabrika birleştirmesinden sonra {workingBranch} dalını push eder; {defaultBranch}, Git sayfasındaki Ana dala aktar ve Sürüm ile push edilir.',
-  "Keep pushed pushes main to {keepPushedBranch} after each merge; you merge that branch into {defaultBranch} on the forge. It is Emberline's branch: pushes only fast-forward it and are never forced.":
-    "Sürekli push, her birleştirmeden sonra main'i {keepPushedBranch} dalına push eder; o dalı {defaultBranch} ile git sunucusunda siz birleştirirsiniz. Bu Emberline'ın dalıdır: push'lar onu yalnızca ileri sarar, asla zorlamaz.",
-  'Keep pushed pushes main to {keepPushedBranch} after each merge. It never forces a push.':
-    "Sürekli push, her birleştirmeden sonra main'i {keepPushedBranch} dalına push eder. Asla zorla push yapmaz.",
   "The remote URL may hold a password (shown as ***), so Connect is left empty: type the repository's address there without it to use the forge account.":
     'Uzak depo adresinde bir parola olabilir (*** olarak gösterilir), bu yüzden Bağla boş bırakıldı: git hesabını kullanmak için deponun adresini parolasız olarak yazın.',
   "The remote URL holds more than the repository's address, such as a user name or token, which is not shown. Connect the clean URL to use the forge account instead.":
@@ -5735,6 +5717,35 @@ const tr: Catalog = {
   'not started': 'başlamadı',
   skipped: 'atlandı',
   'Push {branch}': '{branch} dalını push et',
+  'From {defaultBranch}': '{defaultBranch} dalından',
+  'Push {defaultBranch}': '{defaultBranch} dalını push et',
+  '{key} conflicts with {defaultBranch} in {shortFileList}. Nothing was merged.':
+    '{key}, {shortFileList} içinde {defaultBranch} dalıyla çakışıyor. Hiçbir şey birleştirilmedi.',
+  "Remote has {commits} {defaultBranch} doesn't have":
+    'Uzak depoda {defaultBranch} dalında olmayan {commits} var',
+  "Remote has commits {defaultBranch} doesn't have":
+    "Uzak depoda {defaultBranch} dalında olmayan commit'ler var",
+  '{defaultBranch} has no commits yet.': '{defaultBranch} dalında henüz commit yok.',
+  '{defaultBranch} is up to date.': '{defaultBranch} dalı güncel.',
+  "{defaultBranch} isn't pushed to {keepPushedBranch}: {lastMainPushError}":
+    '{defaultBranch}, {keepPushedBranch} dalına push edilmedi: {lastMainPushError}',
+  "Keep pushed pushes {defaultBranch} to {keepPushedBranch} after each merge; you merge that branch into {defaultBranch} on the forge. It is Emberline's branch: pushes only fast-forward it and are never forced.":
+    "Sürekli push, her birleştirmeden sonra {defaultBranch} dalını {keepPushedBranch} dalına push eder; o dalı {defaultBranch} ile git sunucusunda siz birleştirirsiniz. Bu Emberline'ın dalıdır: push'lar onu yalnızca ileri sarar, asla zorlamaz.",
+  'Keep pushed pushes {defaultBranch} to {keepPushedBranch} after each merge. It never forces a push.':
+    'Sürekli push, her birleştirmeden sonra {defaultBranch} dalını {keepPushedBranch} dalına push eder. Asla zorla push yapmaz.',
+  "The run's worktree is gone and its work isn't in {defaultBranch}. Nothing was merged.":
+    'Çalıştırmanın çalışma klasörü yok olmuş ve işi {defaultBranch} dalında değil. Hiçbir şey birleştirilmedi.',
+  'Sync to {defaultBranch}': '{defaultBranch} ile eşitle',
+  'A new run starts over': 'Yeni bir çalıştırma baştan başlasın',
+  'branch|default': 'varsayılan',
+  'Checking out {branch}…': '{branch} alınıyor…',
+  'Switching to {branch}…': '{branch} dalına geçiliyor…',
+  'Creating {branch}…': '{branch} oluşturuluyor…',
+  'Making a backup…': 'Yedek alınıyor…',
+  'Uploading the backup…': 'Yedek yükleniyor…',
+  'Preparing the download…': 'İndirme hazırlanıyor…',
+  'Deleting the backup…': 'Yedek siliniyor…',
+  'Turn it on': 'Aç',
 };
 
 export default tr;

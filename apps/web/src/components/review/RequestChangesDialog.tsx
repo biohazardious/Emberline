@@ -88,7 +88,7 @@ export function RequestChangesDialog({ runId, comments, targets, onSend, onClose
                 checked={target === 'new'}
                 onChange={() => setTarget('new')}
               />
-              {t('A new run starts over from main')}
+              {t('A new run starts over')}
             </label>
             {target === 'new' && (
               <p className="muted">{t("The new run gets your comments, but not this run's changes.")}</p>

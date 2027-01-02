@@ -18,6 +18,7 @@ export function WorktreesSectionView({
   buildingTargetId,
   onOpenDemo,
   onBuildAndPlay,
+  defaultBranch,
   onSyncToMain,
 }: {
   targets: WorkspaceDemoTarget[];
@@ -29,6 +30,7 @@ export function WorktreesSectionView({
   buildingTargetId: string | undefined;
   onOpenDemo: (target: WorkspaceDemoTarget) => void;
   onBuildAndPlay: (target: WorkspaceDemoTarget) => void;
+  defaultBranch: string;
   onSyncToMain: (runId: string) => void;
 }) {
   const [, navigate] = useLocation();
@@ -163,7 +165,8 @@ export function WorktreesSectionView({
                       t('Syncing…')
                     ) : (
                       <>
-                        <ArrowLeftRight className="icon" aria-hidden /> {t('Sync to main')}
+                        <ArrowLeftRight className="icon" aria-hidden />{' '}
+                        {t('Sync to {defaultBranch}', { defaultBranch })}
                       </>
                     )}
                   </button>

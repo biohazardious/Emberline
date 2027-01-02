@@ -123,6 +123,17 @@ describe('Project settings → Schedules', () => {
     }
   });
 
+  it('says what a mode lets the agent do before a paused schedule is turned on again', async () => {
+    jobs = [{ ...JOB, enabled: false, pausedReason: 'the agent asked' }];
+    const page = await open();
+    await choose(page.querySelector<HTMLButtonElement>('.scheduled-job-mode-select')!, 'auto');
+    expect(sent).toEqual([]);
+    expect(page.querySelector('.scheduled-job-wake')!.textContent!.length).toBeGreaterThan(20);
+    await click(getButton('Turn it on', page));
+    expect(sent).toMatchObject([{ route: 'edit', body: { enabled: true, permissionMode: 'auto' } }]);
+    await waitFor(() => expect(page.querySelector('.scheduled-job-wake')).toBeNull());
+  });
+
   it('says why the last start failed', async () => {
     jobs = [{ ...JOB, lastError: 'This project is being deleted.' }];
     expect((await open()).textContent).toContain('The last start failed: This project is being deleted.');

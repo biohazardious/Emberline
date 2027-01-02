@@ -20,7 +20,7 @@ import { Switch } from './ui/Switch';
 import '../pages/dashboard-ux.css';
 import { runPath } from '../projectPaths';
 import { personaMeta } from './PersonaBadge';
-import { CRON_MODES, modeLabel } from './PermissionModePicker';
+import { CRON_MODES, modeHint, modeLabel } from './PermissionModePicker';
 import { Select } from './ui/Select';
 import { t, tServer } from '../i18n';
 
@@ -43,6 +43,8 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
   );
   /** The job whose web address is open. */
   const [hookId, setHookId] = useState<string | null>(null);
+  /** The paused job that is being turned on again, and how its agent would work. */
+  const [waking, setWaking] = useState<{ id: string; mode: CronPermissionMode } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -125,6 +127,7 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
         ...(mode ? { permissionMode: mode } : {}),
       });
       replaceJob(updated);
+      setWaking(null);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -304,9 +307,9 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                   <Select
                     className="input scheduled-job-mode-select"
                     aria-label={t('Re-enable {name} with a permission mode', { name: job.name })}
-                    value=""
+                    value={waking?.id === job.id ? waking.mode : ''}
                     disabled={busyId === job.id}
-                    onChange={(chosen) => void handleToggleEnabled(job, chosen as CronPermissionMode)}
+                    onChange={(chosen) => setWaking({ id: job.id, mode: chosen as CronPermissionMode })}
                   >
                     <option value="" disabled>
                       {t('Enable as…')}
@@ -335,6 +338,22 @@ export function ScheduledJobsPanel({ projects, onRunCreated }: Props) {
                   <X className="icon" aria-hidden />
                 </button>
               </div>
+              {waking?.id === job.id && (
+                <div className="scheduled-job-wake" role="group" aria-label={modeLabel(waking.mode)}>
+                  <p className="muted small">{modeHint(waking.mode)}</p>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    disabled={busyId === job.id}
+                    onClick={() => void handleToggleEnabled(job, waking.mode)}
+                  >
+                    {busyId === job.id ? t('One moment…') : t('Turn it on')}
+                  </button>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => setWaking(null)}>
+                    {t('Cancel')}
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>

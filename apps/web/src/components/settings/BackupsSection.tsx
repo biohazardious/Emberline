@@ -132,7 +132,7 @@ function ScheduleGroup({
 /** Makes, schedules, downloads and restores copies of Emberline's own database. */
 export function BackupsSection() {
   const query = useApi<BackupsResponse>('/api/backups', 30_000);
-  const { act, busy, message } = useAct();
+  const { act, busy, doing, message } = useAct();
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState<Backup | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -162,21 +162,21 @@ export function BackupsSection() {
     act(async () => {
       query.setData(await api<BackupsResponse>('/api/backups', 'POST'));
       return t('Backup made.');
-    });
+    }, t('Making a backup…'));
 
   const upload = (file: File) =>
     act(async () => {
       const url = `/api/backups/upload?name=${encodeURIComponent(file.name)}`;
       query.setData(await api<BackupsResponse>(url, 'POST', file));
       return t('Backup uploaded. It is in the list below, and nothing changes before you restore it.');
-    });
+    }, t('Uploading the backup…'));
 
   const download = (backup: Backup) =>
     act(async () => {
       const { url } = await api<BackupDownloadResponse>(`${backupPath(backup)}/download-link`, 'POST');
       window.location.assign(url);
       return null;
-    });
+    }, t('Preparing the download…'));
 
   const remove = (backup: Backup) => {
     const time = when(backup.createdAt);
@@ -184,7 +184,7 @@ export function BackupsSection() {
     void act(async () => {
       query.setData(await api<BackupsResponse>(backupPath(backup), 'DELETE'));
       return t('Backup deleted.');
-    });
+    }, t('Deleting the backup…'));
   };
 
   return (
@@ -202,7 +202,7 @@ export function BackupsSection() {
           summary={t('The newest {count} backups you make are kept.', { count: data.manualKeep })}
           control={
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void backUp()}>
-              {busy ? t('One moment…') : t('Back up now')}
+              {t('Back up now')}
             </button>
           }
         />
@@ -237,6 +237,10 @@ export function BackupsSection() {
             </>
           }
         />
+        {/* Always there: a screen reader reads only what comes into a region it knows. */}
+        <div role="status" className={doing ? 'backup-message muted small' : 'sr-only'}>
+          {doing}
+        </div>
         {message && <div className="backup-message">{message}</div>}
         {data.lastRestore && (
           <p className="muted small backup-last-restore">

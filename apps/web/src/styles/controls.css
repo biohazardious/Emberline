@@ -320,3 +320,33 @@
   flex-wrap: wrap;
   overflow-x: visible;
 }
+
+/* --- a press that is being worked on (pressed.ts) ------------------------------ */
+
+button[aria-busy='true'] {
+  background-image: linear-gradient(currentcolor, currentcolor);
+  background-position: -60% 100%;
+  background-repeat: no-repeat;
+  background-size: 0 2px;
+  animation: pressed 1.1s ease-in-out 0.3s infinite;
+}
+
+@keyframes pressed {
+  from {
+    background-position: -60% 100%;
+    background-size: 38% 2px;
+  }
+
+  to {
+    background-position: 160% 100%;
+    background-size: 38% 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button[aria-busy='true'] {
+    background-position: 0 100%;
+    background-size: 100% 2px;
+    animation: none;
+  }
+}

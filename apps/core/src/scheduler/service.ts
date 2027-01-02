@@ -519,13 +519,14 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
           continue; // stopped meanwhile
         }
       }
-      if (!isLocalModel(route.model)) slots--;
       try {
         if (candidate.state === 'queued') await this.runs.launch(candidate.id);
         else await this.runs.resume(candidate.id);
       } catch {
-        // Recorded on the run (spawn_failed / resume_failed); move on to the next one.
+        // Recorded on the run (spawn_failed / resume_failed); its place is free for the next one.
+        continue;
       }
+      if (!isLocalModel(route.model)) slots--;
     }
   }
 
@@ -597,6 +598,7 @@ export class Scheduler extends EventEmitter<SchedulerEvents> {
           and(
             eq(runs.state, state),
             isNull(runs.handedOffTo),
+            isNull(runs.cancelledAt),
             // An automatic retry waits for its own time, independent of quota windows.
             or(isNull(runs.autoRetryAt), lte(runs.autoRetryAt, new Date())),
           ),

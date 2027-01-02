@@ -28,6 +28,7 @@ import {
   RUNNER_WAITING_MESSAGE,
 } from './git.js';
 import { KeepMainPushed } from './keep-pushed.js';
+import { askedPushBranch } from './service.js';
 
 let t: TestApp;
 let cookie: string;
@@ -653,6 +654,16 @@ describe('keep main pushed to an integration branch', () => {
     await t.mainPush.idle();
     expect(remoteMain()).toBe(git(projectPath, 'rev-parse', 'HEAD'));
     expect(remoteBranch(INTEGRATION)).toBe('');
+  });
+
+  it('another setting chooses no push target, so a push that is asked for goes to the default branch', async () => {
+    const commitIdentity = { name: 'Shop', email: 'shop@example.com' };
+    await t.repository.update(projectId, { commitIdentity });
+    const settings = readRepositorySettings(t.db, projectId);
+    expect(settings.pushTarget).toBeUndefined();
+    expect(askedPushBranch(settings, 'main')).toBe('main');
+    await t.repository.update(projectId, { keepMainPushed: true });
+    expect(askedPushBranch(readRepositorySettings(t.db, projectId), 'main')).toBe(INTEGRATION);
   });
 
   it('refuses the default branch as the integration branch; a new target drops the old failure', async () => {
