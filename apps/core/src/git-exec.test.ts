@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -59,6 +59,17 @@ describe('hardened git execution', () => {
 
     expect(existsSync(marker)).toBe(false);
     expect((await runGit(repo, ['log', '--oneline'])).trim()).toMatch(/init$/);
+  });
+
+  it('does not write the index when it only looks, so an agent can commit at the same time', async () => {
+    await runGit(repo, ['add', '-A']);
+    await runGit(repo, ['commit', '-q', '-m', 'init']);
+    const index = () => readFileSync(path.join(repo, '.git', 'index'));
+    const before = index();
+    // Same content with another time: git would like to note that in the index, under its lock.
+    utimesSync(path.join(repo, 'a.txt'), 1_000_000_000, 1_000_000_000);
+    expect(await runGit(repo, ['status', '--porcelain'])).toBe('');
+    expect(index().equals(before)).toBe(true);
   });
 
   it.each([

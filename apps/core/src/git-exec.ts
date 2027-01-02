@@ -172,6 +172,8 @@ export function hardenedGitEnv(): Record<string, string> {
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_TERMINAL_PROMPT: '0',
+    // `git status` would take the index lock to note file times, and an agent's commit would fail on it.
+    GIT_OPTIONAL_LOCKS: '0',
     GIT_ASKPASS: '',
     SSH_ASKPASS: '',
     SSH_ASKPASS_REQUIRE: 'never',

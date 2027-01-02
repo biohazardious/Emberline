@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent's commit no longer fails now and then because Emberline looks at the same files at that moment.
+
 ## [0.28.1] - 2027-01-02
 
 ### Changed
