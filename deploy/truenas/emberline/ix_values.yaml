@@ -1,10 +1,10 @@
 images:
   image:
     repository: ghcr.io/biohazardious/emberline-core
-    tag: "0.27.4@sha256:a46e833c8f9ed73560cd61b00b0bfb9f7eb3afb6ec94449bb8ad13d3e85aef5a"
+    tag: "0.28.0@sha256:cf5afcc9bb8b8e7ce8c576fec2d80873e9abef0a71535410b7e3d0beb22a74f5"
   runner_image:
     repository: ghcr.io/biohazardious/emberline-runner
-    tag: "0.27.4@sha256:81d7c502c2ac28afb2c0fb42bbc8961e9347f54f3ed7d8707e7c20215cad6d9f"
+    tag: "0.28.0@sha256:aa8929bfc3452f9d39006615b250222db2ada5a0e2827c2f51faf8d34d005d5f"
   docker_image:
     repository: docker
     tag: "29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9"
