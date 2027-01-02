@@ -12,6 +12,7 @@ import { GitStatusStrip } from '../components/git/GitStatusStrip';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useProject } from '../hooks/useProjects';
 import { GIT_TABS, type GitTab, gitRefetchMs, tabFromHash } from '../gitPage';
+import '../styles/tabs.css';
 import '../git-page.css';
 import { t } from '../i18n';
 

@@ -316,36 +316,32 @@ export async function listWorkspaceFilesFlat(
       if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
+    // Asked for together: one after the other takes many times as long in a large folder.
+    const shown = items.filter((item) => !EXPLORER_IGNORED.has(item.name)).slice(0, max - entries.length);
+    const stats = new Map(
+      await Promise.all(
+        // A broken symlink has none.
+        shown.map(async (item) => [item, await stat(path.join(dir, item.name)).catch(() => null)] as const),
+      ),
+    );
     for (const item of items) {
       if (dir === absRoot && item.name === '.emberline' && item.isDirectory()) {
         entries.push(...(await worktreeYmlEntries(absRoot)));
         continue;
       }
-      if (EXPLORER_IGNORED.has(item.name)) continue;
+      const st = stats.get(item);
+      if (!st) continue;
       const fullPath = path.join(dir, item.name);
-      const relPath = path.relative(absRoot, fullPath);
-      try {
-        const st = await stat(fullPath);
-        if (item.isDirectory()) {
-          entries.push({
-            path: relPath,
-            name: item.name,
-            kind: 'directory',
-            sizeBytes: 0,
-            mtime: st.mtime.toISOString(),
-          });
-          await walk(fullPath, depth + 1);
-        } else if (item.isFile()) {
-          entries.push({
-            path: relPath,
-            name: item.name,
-            kind: 'file',
-            sizeBytes: st.size,
-            mtime: st.mtime.toISOString(),
-          });
-        }
-      } catch {
-        // ignore broken symlink
+      const entry = {
+        path: path.relative(absRoot, fullPath),
+        name: item.name,
+        mtime: st.mtime.toISOString(),
+      };
+      if (item.isDirectory()) {
+        entries.push({ ...entry, kind: 'directory', sizeBytes: 0 });
+        await walk(fullPath, depth + 1);
+      } else if (item.isFile()) {
+        entries.push({ ...entry, kind: 'file', sizeBytes: st.size });
       }
       if (entries.length >= max) return;
     }

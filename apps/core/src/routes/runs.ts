@@ -25,6 +25,7 @@ import {
   type RunBrowser,
   type RunBuildOutputsResponse,
   type RunDetail,
+  type RunEvent,
   type RunDiffSummary,
   type RunFileDiff,
   type RunQuestion,
@@ -59,6 +60,8 @@ export const ANSWER_BODY_LIMIT = 36 * 1024 * 1024;
 const HOOK_SETTLE_MS = 1_200;
 /** The `preview` tool sends `{}` or `{"restart":true}`. */
 const PREVIEW_TOOL_BODY_LIMIT = 1024;
+/** A list of runs waits at most this long for the figures of logs that were not read before. */
+const USAGE_WAIT_MS = 2_000;
 
 export function registerRunRoutes(
   app: FastifyInstance,
@@ -74,14 +77,26 @@ export function registerRunRoutes(
   recheck: (runId: string) => Run,
 ): void {
   /** Without the prompts, like the run events: they can be long, and a list needs only what the run is about. `ids`: only these. */
-  app.get<{ Querystring: { ids?: string } }>('/api/runs', async (request): Promise<Run[]> =>
-    (request.query.ids === undefined ? runs.list() : runs.listOf(request.query.ids.split(','))).map(
-      (run) => ({ ...run, prompt: isBrowserCheck(run) ? BROWSER_CHECK_TITLE : '' }),
-    ),
-  );
+  app.get<{ Querystring: { ids?: string } }>('/api/runs', async (request): Promise<Run[]> => {
+    const read = () =>
+      request.query.ids === undefined ? runs.list() : runs.listOf(request.query.ids.split(','));
+    const first = read();
+    const list = (await runs.usageRead(USAGE_WAIT_MS)) ? read() : first;
+    return list.map((run) => ({ ...run, prompt: isBrowserCheck(run) ? BROWSER_CHECK_TITLE : '' }));
+  });
 
   app.get<{ Params: { id: string } }>('/api/runs/:id', async (request): Promise<RunDetail> =>
     runs.get(request.params.id),
+  );
+
+  /** What happened in the run after the event with the id `after`: a page that follows it asks for no more. */
+  app.get<{ Params: { id: string }; Querystring: { after?: string } }>(
+    '/api/runs/:id/events',
+    async (request): Promise<RunEvent[]> => {
+      const after = Number(request.query.after ?? 0);
+      if (!Number.isSafeInteger(after) || after < 0) throw badRequest('after is the id of an event');
+      return runs.events(request.params.id, after);
+    },
   );
 
   /** The run's Activity: turns, steps and answers. */

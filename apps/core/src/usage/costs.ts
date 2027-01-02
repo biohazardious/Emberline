@@ -14,7 +14,7 @@ import {
   type ProjectCosts,
   type RunBilling,
 } from '@emberline/protocol';
-import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import { wallClockMs, wallClockToInstant } from '../cron/schedule.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { readProjectSettings, writeProjectSettings } from '../db/project-settings.js';
@@ -23,9 +23,10 @@ import { runModel } from '../runs/route.js';
 import type { RunService } from '../runs/service.js';
 import { type CostHold, costHold, holdForCosts, paidPerToken, projectCostHold } from './cost-hold.js';
 import { onAnswerCost } from './answer-costs.js';
+import type { Turn } from './claude-usage.js';
 import { turnCost } from './prices.js';
 import { RunLogs } from './run-logs.js';
-import { runClock } from './run-turns.js';
+import { runClock, type TurnFigure } from './run-turns.js';
 import type { StepWatch } from './step-watch.js';
 import { billingOf } from './ticket-usage.js';
 
@@ -78,6 +79,12 @@ export interface CostOptions {
 export const monthOf = (ms: number, timeZone: string): string =>
   new Date(wallClockMs(ms, timeZone)).toISOString().slice(0, 7);
 
+/** The month `count` months before `month`. */
+function monthsBefore(month: string, count: number): string {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(Date.UTC(year!, number! - 1 - count, 1)).toISOString().slice(0, 7);
+}
+
 /** When the month after `month` begins there. */
 export function monthEnd(month: string, timeZone: string): Date {
   const [year, number] = month.split('-').map(Number);
@@ -99,6 +106,31 @@ export function monthFinder(timeZone: string): (ms: number) => string {
     else known.push({ month, from: ms, to: monthEnd(month, timeZone).getTime() });
     return month;
   };
+}
+
+/** What the turns of a run cost in each month. */
+class MonthSums implements TurnFigure {
+  readonly months = new Map<string, { turns: number; usd: number; unpriced: number }>();
+
+  constructor(
+    private readonly from: number,
+    private readonly priced: boolean,
+    private readonly monthAt: (ms: number) => string,
+  ) {}
+
+  add = (turn: Turn): void => this.count(turn, 1);
+  take = (turn: Turn): void => this.count(turn, -1);
+
+  private count(turn: Turn, sign: 1 | -1): void {
+    if (turn.ts < this.from) return;
+    const month = this.monthAt(turn.ts);
+    const sum = this.months.get(month) ?? { turns: 0, usd: 0, unpriced: 0 };
+    this.months.set(month, sum);
+    const usd = this.priced ? turnCost(turn) : null;
+    sum.turns += sign;
+    if (usd === null) sum.unpriced += sign;
+    else sum.usd += sign * usd;
+  }
 }
 
 /** What is known of a paid run at work. */
@@ -256,6 +288,7 @@ export class CostService {
         unpriced: sql<number>`max(${costs.unpriced} and ${costs.billing} in ('api_key', 'credits'))`,
       })
       .from(costs)
+      .where(gte(costs.month, monthsBefore(month, EARLIER_MONTHS)))
       .groupBy(costs.month, costs.agent)
       .all();
     const total = (rows: typeof sums) => ({
@@ -303,7 +336,7 @@ export class CostService {
         );
       const ids = new Set(working.map((run) => run.id));
       for (const id of this.watched.keys()) if (!ids.has(id)) this.watched.delete(id);
-      this.steps.keep(ids);
+      this.steps.keep('costs', ids);
       for (const run of working) {
         await this.checkRun(run);
         if (this.stopped) return;
@@ -425,19 +458,27 @@ export class CostService {
       const now = this.now();
       const { from } = runClock(run, now);
       // A run that branched off another one has that one's turns in its log too.
-      const turns = (await this.logs.turns(run, now))?.filter((turn) => turn.ts >= from);
+      const priced = billing !== 'credits';
+      const sums = await this.logs.figure(
+        run,
+        `months:${priced}`,
+        () => new MonthSums(from, priced, monthFinder(this.options.timeZone)),
+        now,
+      );
       if (this.stopped) return;
-      const months = new Map<string, { usd: number; unpriced: boolean }>();
-      const monthAt = monthFinder(this.options.timeZone);
-      const add = (at: number, usd: number | null) => {
-        const month = monthAt(at);
-        const sum = months.get(month) ?? { usd: 0, unpriced: false };
-        months.set(month, { usd: sum.usd + (usd ?? 0), unpriced: sum.unpriced || usd === null });
-      };
-      for (const turn of turns ?? []) add(turn.ts, billing === 'credits' ? null : turnCost(turn));
+      const months = [...(sums?.months ?? [])]
+        .filter(([, sum]) => sum.turns > 0)
+        .map(([month, sum]): [string, { usd: number; unpriced: boolean }] => [
+          month,
+          { usd: sum.usd, unpriced: sum.unpriced > 0 },
+        ]);
+      const counted = months.length > 0;
       // One that never got to work cost nothing; Aider's log has no counts, however it ended.
-      if (!turns?.length && (run.state === 'done' || (run.agent === 'aider' && run.endedAt)))
-        add((run.endedAt ?? run.stateChangedAt).getTime(), null);
+      if (!counted && (run.state === 'done' || (run.agent === 'aider' && run.endedAt)))
+        months.push([
+          monthOf((run.endedAt ?? run.stateChangedAt).getTime(), this.options.timeZone),
+          { usd: 0, unpriced: true },
+        ]);
       const updatedAt = new Date(now);
       for (const [month, sum] of months)
         this.db
@@ -456,7 +497,7 @@ export class CostService {
             set: {
               usd: sql`max(${costs.usd}, excluded.usd)`,
               // A log that is gone says nothing against what was read from it.
-              unpriced: turns?.length ? sum.unpriced : sql`${costs.unpriced}`,
+              unpriced: counted ? sum.unpriced : sql`${costs.unpriced}`,
               updatedAt,
             },
           })

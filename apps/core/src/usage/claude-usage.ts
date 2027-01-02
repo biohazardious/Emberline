@@ -137,13 +137,24 @@ export type LineReader = (line: string, file: Candidate, index: number) => Turn 
 /** The turns of one log, read on from where the last look ended. */
 export class TurnLog {
   private readonly turns = new Map<string, Turn>();
+  /** Those since the last {@link fresh}; absent until someone asks for them. */
+  private since: Map<string, Turn> | undefined;
   private readonly tail: LineTail;
 
   constructor(read: LineReader) {
     this.tail = new LineTail((line, i, file) => {
       const turn = read(line, file, i);
-      if (turn) this.turns.set(turn.key, turn);
+      if (!turn) return;
+      this.turns.set(turn.key, turn);
+      this.since?.set(turn.key, turn);
     });
+  }
+
+  /** The turns that came or changed since this was last asked, at first all. */
+  fresh(): Turn[] {
+    const turns = [...(this.since ?? this.turns).values()];
+    this.since = new Map();
+    return turns;
   }
 
   /** As {@link LineTail.read}. */

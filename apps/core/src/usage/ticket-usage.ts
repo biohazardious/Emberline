@@ -8,7 +8,9 @@ import type { Db } from '../db/index.js';
 import { removedRuns, runs, runUsage } from '../db/schema.js';
 import type { RunService } from '../runs/service.js';
 import { turnCost } from './prices.js';
+import type { Turn } from './claude-usage.js';
 import { RunLogs } from './run-logs.js';
+import type { TurnFigure } from './run-turns.js';
 
 /** An agent writes the end of its log around the time it reports that it is done. */
 const SETTLE_MS = 3_000;
@@ -28,6 +30,24 @@ export function billingOf(run: Pick<RunRow, 'agent' | 'model' | 'credential'>): 
 const totalOf = (
   row: Pick<UsageRow, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'>,
 ) => row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens;
+
+/** The tokens of a run's turns, and what they cost. */
+class TokenSum implements TurnFigure {
+  readonly tokens = { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 };
+  usd = 0;
+  unpriced = 0;
+
+  add = (turn: Turn): void => this.count(turn, 1);
+  take = (turn: Turn): void => this.count(turn, -1);
+
+  private count(turn: Turn, sign: 1 | -1): void {
+    for (const key of ['input', 'output', 'cacheRead', 'cacheCreation'] as const)
+      this.tokens[key] += sign * turn.tokens[key];
+    const usd = turnCost(turn);
+    if (usd === null) this.unpriced += sign;
+    else this.usd += sign * usd;
+  }
+}
 
 export class TicketUsageService {
   private readonly timers = new Map<string, NodeJS.Timeout>();
@@ -89,23 +109,21 @@ export class TicketUsageService {
       run.ticketId ?? this.db.select().from(runUsage).where(eq(runUsage.runId, run.id)).get()?.ticketId;
     if (!ticketId) return;
     try {
-      const turns = await this.logs.turns(run);
+      const used = await this.logs.figure(run, 'tokens', () => new TokenSum());
       if (this.stopped) return;
-      const sum = (of: (turn: NonNullable<typeof turns>[number]) => number) =>
-        (turns ?? []).reduce((total, turn) => total + of(turn), 0);
+      const { tokens } = used ?? new TokenSum();
       const billing = billingOf(run);
-      const costs = billing === 'api_key' ? turns?.map(turnCost) : undefined;
       const values = {
         ticketId,
         agent: run.agent,
         billing,
-        measured: turns !== null,
-        inputTokens: sum((t) => t.tokens.input),
-        outputTokens: sum((t) => t.tokens.output),
-        cacheReadTokens: sum((t) => t.tokens.cacheRead),
-        cacheWriteTokens: sum((t) => t.tokens.cacheCreation),
+        measured: used !== null,
+        inputTokens: tokens.input,
+        outputTokens: tokens.output,
+        cacheReadTokens: tokens.cacheRead,
+        cacheWriteTokens: tokens.cacheCreation,
         // One turn without a price makes the sum a wrong one, not a smaller estimate.
-        costUsd: costs?.every((c) => c !== null) ? costs.reduce((a, b) => a + b, 0) : null,
+        costUsd: billing === 'api_key' && used?.unpriced === 0 ? used.usd : null,
         measuredAt: new Date(),
       };
       const stored = this.db.select().from(runUsage).where(eq(runUsage.runId, run.id)).get();

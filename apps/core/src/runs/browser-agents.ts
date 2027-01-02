@@ -2,6 +2,8 @@ import type { RunBrowserMode } from '@emberline/protocol';
 import { browsableHref } from '../factory/browser-daemon.js';
 
 export const BROWSER_AGENT_WINDOW_MS = 60_000;
+/** The newest tool calls of a run that are looked through for one in that time. */
+export const BROWSER_AGENT_EVENTS = 200;
 
 /** A tool call that drives a browser: Playwright MCP, or a Bash command that runs Playwright or Chromium. */
 export function isBrowserToolCall(toolName: string, detail: string): boolean {

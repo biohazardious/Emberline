@@ -37,9 +37,7 @@ import { type BrowserTabOptions, ProjectBrowserTabs } from '../factory/project-b
 import {
   captureBrowserViewportSnapshot,
   exportProjectTarGz,
-  listWorkspaceFilesFlat,
   searchWorkspaceFiles,
-  versionOf,
   readWorkspaceFileContent,
   readWorkspaceFileRaw,
   serveWorkspaceDemoAsset,
@@ -47,6 +45,7 @@ import {
   writeWorkspaceFileContent,
 } from '../factory/service.js';
 import { FileOperations } from '../factory/file-operations.js';
+import { RecentLists } from '../factory/recent-lists.js';
 import { DemoTokens, demoBasePath, UI_DEMO_TOKEN_TTL_MS } from '../demo-token.js';
 import {
   contentDisposition,
@@ -185,6 +184,11 @@ export function registerProjectWorkspaceRoutes(
   app.addHook('onListen', async () => fileOperations.start());
   app.addHook('onClose', async () => fileOperations.stop());
 
+  const recentLists = new RecentLists();
+  app.addHook('onResponse', async (request) => {
+    if (request.method !== 'GET' && request.url.includes('/files')) recentLists.clear();
+  });
+
   const resolveProjectTargetPath = (
     projectId: string,
     targetId = 'main',
@@ -200,15 +204,16 @@ export function registerProjectWorkspaceRoutes(
     return { project, workspacePath: run.worktreePath };
   };
 
-  app.get<{ Params: { id: string }; Querystring: { targetId?: string; have?: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { targetId?: string; have?: string; now?: string } }>(
     '/api/projects/:id/files',
     async (request): Promise<WorkspaceFileListUpdate> => {
       const targetId = request.query.targetId ?? 'main';
       const { workspacePath } = resolveProjectTargetPath(request.params.id, targetId);
-      const entries = await listWorkspaceFilesFlat(workspacePath);
-      const list = { targetId, workspacePath, entries };
-      const version = versionOf(Buffer.from(JSON.stringify(list)));
-      return request.query.have === version ? { unchanged: true } : { ...list, version };
+      const { have, now } = request.query;
+      // `now`: a person asked, not the page by itself.
+      const recent = have !== undefined && now === undefined;
+      const { entries, version } = await recentLists.of(workspacePath, recent);
+      return have === version ? { unchanged: true } : { targetId, workspacePath, entries, version };
     },
   );
 

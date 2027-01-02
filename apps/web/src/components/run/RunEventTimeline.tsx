@@ -1,7 +1,5 @@
-import type { Run, RunDetail, RunEvent } from '@emberline/protocol';
-import { useEffect, useState } from 'react';
+import type { Run } from '@emberline/protocol';
 import { Link } from 'wouter';
-import { api } from '../../api';
 import { completionEventText } from '../../completionSignal';
 import { runPath } from '../../projectPaths';
 import { EVENT_LABEL } from '../../runEventLabels';
@@ -9,6 +7,7 @@ import { timeAgo } from '../../time';
 import { ConflictEventDetail, conflictEventInfo, ExpandableText } from '../RunOutcome';
 import { Disclosure } from '../ui/Disclosure';
 import { droppedDependencyText, handoffTarget, payloadSummary } from './runEvents';
+import { useRunEvents } from './useRunDetail';
 import './run-parts.css';
 import { t } from '../../i18n';
 
@@ -17,27 +16,10 @@ function hasEventPayload(payload: unknown): boolean {
 }
 
 export function RunEventTimeline({ run }: { run: Run }) {
-  const [detail, setDetail] = useState<RunDetail>();
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    void api<RunDetail>(`/api/runs/${run.id}`)
-      .then((res) => {
-        if (!cancelled) setDetail(res);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [run.id, run.state, run.stateChangedAt, run.lastEvent]);
+  const { events: all, loading } = useRunEvents(run);
 
   // The saved last screen is shown on its own above the timeline, not as an entry in it.
-  const events: RunEvent[] = (detail?.events ?? []).filter((e) => e.type !== 'last_screen');
+  const events = all.filter((e) => e.type !== 'last_screen');
 
   if (loading && events.length === 0) {
     return <p className="muted small">{t('Loading the events…')}</p>;

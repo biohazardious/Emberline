@@ -11,6 +11,7 @@ import { Modal } from '../ui/Modal';
 import { Select } from '../ui/Select';
 import { DeploymentLogView } from './DeploymentLogView';
 import { MissingFiles } from './MissingFiles';
+import '../../git-page.css';
 import './deploy.css';
 
 const when = (iso: string) =>

@@ -202,6 +202,7 @@ import { listBuildOutputs } from '../outputs/find.js';
 import { openFileUnder, realDirUnder, streamOpenedFile } from '../outputs/safe-fs.js';
 import { browserFilesFor, ensureRunnerBrowserDaemon, RUNNER_BROWSER_DIR } from '../factory/browser-daemon.js';
 import {
+  BROWSER_AGENT_EVENTS,
   BROWSER_AGENT_WINDOW_MS,
   type BrowserAgentActivity,
   browserAgentActivity,
@@ -333,7 +334,10 @@ import { providerListRead } from '../models/catalog.js';
 import {
   isAcceptableTranscriptPath,
   readLastAssistantText,
+  readingTranscripts,
   readTranscriptUsage,
+  transcriptsRead,
+  transcriptUsage,
 } from './transcript-usage.js';
 
 type RunRow = typeof runs.$inferSelect;
@@ -901,6 +905,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
   readonly outputs: BuildOutputArchive;
   /** Looks at working (or starting) runs for agents that no longer get anywhere (stuck.ts). */
   private readonly stuckWatch: StuckWatch;
+  /** Shared by all who read the agents' logs, so that each line is read once. */
+  readonly timelines: TimelineService;
   /**
    * Runs whose worktree.yml setup is running (in the runner) before their agent is spawned. They are
    * `starting` without a terminal on purpose, so the starting watchdog leaves them alone.
@@ -1007,7 +1013,7 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     this.demoTokens = new DemoTokens(db);
     this.keptWorktrees = new KeptWorktrees(db);
     this.points = new RunPoints(db);
-    const timelines = new TimelineService(db, config.transcriptsDir);
+    const timelines = (this.timelines = new TimelineService(db, config.transcriptsDir));
     this.stuckWatch = new StuckWatch({
       screen: async (sessionId, lines) => (await this.ptyd.get().snapshot(sessionId, lines)).data ?? '',
       timeline: (runId) => timelines.get(runId),
@@ -1273,6 +1279,19 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return this.withAttention(rows.map((row) => toRun(row)));
   }
 
+  /**
+   * Resolves once the long transcripts are read that a list asked for, or after `maxMs`: the first list
+   * after an update then has their figures, and no one waits long for it. False when there were none.
+   */
+  async usageRead(maxMs: number): Promise<boolean> {
+    if (!readingTranscripts()) return false;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, maxMs)));
+    await Promise.race([transcriptsRead(), late]);
+    clearTimeout(timer);
+    return true;
+  }
+
   private telemetryOfRows(rows: readonly RunRow[]): Map<string, RunTelemetry> {
     if (rows.length === 0) return new Map();
     // Counted in SQL (indexed by type, run) instead of loading every tool event into memory (B15). A
@@ -1353,12 +1372,13 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return hit;
   }
 
-  get(id: string): RunDetail {
-    const row = this.row(id);
-    const events = this.db
+  /** The newest events of a run, of those after the one with the id `after`. */
+  events(id: string, after = 0): RunEvent[] {
+    this.row(id);
+    return this.db
       .select()
       .from(runEvents)
-      .where(eq(runEvents.runId, id))
+      .where(and(eq(runEvents.runId, id), gt(runEvents.id, after)))
       .orderBy(desc(runEvents.id))
       .limit(MAX_EVENTS_IN_DETAIL)
       .all()
@@ -1373,12 +1393,16 @@ export class RunService extends EventEmitter<RunServiceEvents> {
         // The saved screen travels once, as `lastScreen`, not with every timeline entry.
         payload: e.type === 'last_screen' ? {} : (e.payload ?? null),
       }));
+  }
+
+  get(id: string): RunDetail {
+    const row = this.row(id);
     const [withAttention] = this.withAttention([
       { ...toRun(row), telemetry: this.telemetryOfRows([row]).get(id)! },
     ]);
     return {
       ...(withAttention as Run),
-      events,
+      events: this.events(id),
       finalMessage: this.finalMessage(row),
       lastScreen: this.lastScreen(id),
       // Asked of every event, not the tail above: a long run's merge note can be older than it.
@@ -1647,7 +1671,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     const toolCalls = liveToolCalls + (compaction?.toolCalls ?? 0);
 
     const measured = row.transcriptPath
-      ? readTranscriptUsage(row.transcriptPath, this.config.transcriptsDir)
+      ? readTranscriptUsage(row.transcriptPath, this.config.transcriptsDir, {
+          db: this.db,
+          runId: row.id,
+          ended: row.endedAt !== null,
+        })
       : null;
     const usage = measured ?? storedUsage(compaction);
     if (usage && usage.inputTokens + usage.outputTokens > 0) {
@@ -3138,7 +3166,14 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     agentActive: boolean;
   } {
     const projectRuns = this.db
-      .select({ id: runs.id, title: runs.title, persona: runs.persona, state: runs.state })
+      .select({
+        id: runs.id,
+        title: runs.title,
+        persona: runs.persona,
+        state: runs.state,
+        // For each run one look at the end of its events, all in this one statement.
+        newest: sql<number | null>`(select max(e.id) from run_events e where e.run_id = runs.id)`,
+      })
       .from(runs)
       .where(eq(runs.projectId, projectId))
       .orderBy(desc(runs.createdAt))
@@ -3151,14 +3186,8 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     let agentActive = false;
 
     for (const r of projectRuns) {
-      const newest = this.db
-        .select({ id: runEvents.id })
-        .from(runEvents)
-        .where(eq(runEvents.runId, r.id))
-        .orderBy(desc(runEvents.id))
-        .limit(1)
-        .get()?.id;
-      if (newest === undefined) continue;
+      const { newest } = r;
+      if (newest === null) continue;
       const known = before?.get(r.id);
       const call = known?.newest === newest ? known : this.readBrowserCalls(r.id, newest);
       calls.set(r.id, call);
@@ -3181,13 +3210,24 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * drives in the shared Chromium), and prefers the tab at that URL.
    */
   browserAgentActivity(now = Date.now()): Map<string, BrowserAgentActivity> {
-    const since = new Date(now - BROWSER_AGENT_WINDOW_MS);
+    const since = now - BROWSER_AGENT_WINDOW_MS;
+    // Newest first and only some of them: no index has the time of an event, and a run has thousands.
     const rows = this.db
-      .select({ projectId: runs.projectId, payload: runEvents.payload, ts: runEvents.ts })
-      .from(runEvents)
-      .innerJoin(runs, eq(runs.id, runEvents.runId))
-      .where(and(eq(runs.state, 'working'), eq(runEvents.type, 'PreToolUse'), gte(runEvents.ts, since)))
-      .all();
+      .select({ id: runs.id, projectId: runs.projectId })
+      .from(runs)
+      .where(eq(runs.state, 'working'))
+      .all()
+      .flatMap(({ id, projectId }) =>
+        this.db
+          .select({ payload: runEvents.payload, ts: runEvents.ts })
+          .from(runEvents)
+          .where(and(eq(runEvents.type, 'PreToolUse'), eq(runEvents.runId, id)))
+          .orderBy(desc(runEvents.id))
+          .limit(BROWSER_AGENT_EVENTS)
+          .all()
+          .filter((e) => e.ts.getTime() >= since)
+          .map((e) => ({ projectId, ...e })),
+      );
     return browserAgentActivity(
       rows.map((r) => {
         const p = (r.payload ?? {}) as Record<string, unknown>;
@@ -4844,8 +4884,16 @@ export class RunService extends EventEmitter<RunServiceEvents> {
    * whose worktree still exists (one that is gone cannot run a preview any more).
    */
   private activeComposePreviewPorts(exceptRunId: string | null): Set<number> {
-    const started = this.db
-      .select({ id: runs.id, worktree: runs.worktreePath })
+    const newest = (type: string) =>
+      sql<number>`coalesce((select max(e.id) from run_events e where e.type = ${type} and e.run_id = runs.id), 0)`;
+    const open = this.db
+      .select({
+        id: runs.id,
+        worktree: runs.worktreePath,
+        started: newest('preview_started'),
+        stopped: newest('preview_stopped'),
+        failed: newest('preview_failed'),
+      })
       .from(runs)
       .where(
         inArray(
@@ -4856,24 +4904,29 @@ export class RunService extends EventEmitter<RunServiceEvents> {
             .where(eq(runEvents.type, 'preview_started')),
         ),
       )
-      .all();
-    const newest = (runId: string, types: string[]) =>
+      .all()
+      .filter((run) => run.id !== exceptRunId && run.started > run.stopped);
+    if (open.length === 0) return new Set();
+    const payloads = new Map(
       this.db
-        .select({ type: runEvents.type, payload: runEvents.payload })
+        .select({ id: runEvents.id, payload: runEvents.payload })
         .from(runEvents)
-        .where(and(eq(runEvents.runId, runId), inArray(runEvents.type, types)))
-        .orderBy(desc(runEvents.id))
-        .limit(1)
-        .get();
+        .where(
+          inArray(
+            runEvents.id,
+            open.flatMap((run) => [run.started, run.failed]),
+          ),
+        )
+        .all()
+        .map((e) => [e.id, e.payload]),
+    );
     const ports = new Set<number>();
-    for (const { id, worktree } of started) {
-      if (id === exceptRunId || !worktree || !existsSync(worktree)) continue;
-      let last = newest(id, ['preview_started', 'preview_stopped', 'preview_failed']);
+    for (const { worktree, started, failed } of open) {
       // Its down failed: the containers of the preview before it may still run.
-      if (last?.type === 'preview_failed' && (last.payload as { downOk?: boolean } | null)?.downOk === false)
-        last = newest(id, ['preview_started', 'preview_stopped']);
-      if (last?.type !== 'preview_started') continue;
-      const p = (last.payload ?? {}) as PreviewPayload;
+      const gone =
+        failed > started && (payloads.get(failed) as { downOk?: boolean } | null)?.downOk !== false;
+      if (gone || !worktree || !existsSync(worktree)) continue;
+      const p = (payloads.get(started) ?? {}) as PreviewPayload;
       if (p.kind === 'compose' && typeof p.port === 'number') ports.add(p.port);
     }
     return ports;
@@ -6027,8 +6080,12 @@ export class RunService extends EventEmitter<RunServiceEvents> {
     return compactExpiredRunEvents(this.db, {
       retentionDays: this.config.eventRetentionDays,
       protectedTypes: PRUNE_PROTECTED_EVENT_TYPES,
-      usageOf: (run) =>
-        run.transcriptPath ? readTranscriptUsage(run.transcriptPath, this.config.transcriptsDir) : null,
+      usageOf: (run) => {
+        if (!run.transcriptPath) return null;
+        const keep = { db: this.db, runId: run.id, ended: true };
+        const { usage, behind } = transcriptUsage(run.transcriptPath, this.config.transcriptsDir, keep);
+        return behind ? undefined : usage;
+      },
       now,
     });
   }

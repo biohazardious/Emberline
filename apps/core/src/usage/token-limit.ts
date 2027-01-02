@@ -101,7 +101,7 @@ export class TokenLimitService {
               .all();
       const ids = new Set(working.map((run) => run.id));
       for (const id of this.watched.keys()) if (!ids.has(id)) this.watched.delete(id);
-      this.steps.keep(ids);
+      this.steps.keep('tokens', ids);
       for (const run of working) {
         await this.checkRun(run, limits.get(run.projectId)!);
         if (this.stopped) return;

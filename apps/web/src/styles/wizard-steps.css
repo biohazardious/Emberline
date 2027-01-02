@@ -159,43 +159,6 @@
   background: color-mix(in srgb, var(--warn) 8%, var(--surface));
 }
 
-.wizard-tabs {
-  display: grid;
-  gap: 0;
-  min-width: 0;
-}
-
-.wizard-tablist {
-  display: flex;
-  gap: 24px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--border);
-}
-
-.wizard-tab {
-  min-height: 40px;
-  padding: 6px 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-md);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.wizard-tab:hover {
-  color: var(--text);
-}
-
-.wizard-tab.active {
-  border-bottom-color: var(--text);
-  color: var(--text);
-  font-weight: 600;
-}
-
-.wizard-tab:focus-visible,
 .wizard-file-preview:focus-visible,
 .wizard-tail:focus-visible {
   outline: 2px solid var(--ember-2);

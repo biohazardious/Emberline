@@ -1,0 +1,85 @@
+/* What Add project shares with other pages: the room it opens in, long texts, and files that go along. */
+
+.wizard-backdrop.wizard-loading {
+  align-items: center;
+}
+
+.wizard-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.6);
+}
+
+.wizard-file {
+  position: relative;
+  cursor: pointer;
+}
+
+.wizard-file:focus-within {
+  outline: 2px solid var(--ember-2);
+  outline-offset: 2px;
+}
+
+/* Visually hidden but still focusable, so the label works from the keyboard. */
+.wizard-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+}
+
+.wizard-materials {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wizard-material {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.wizard-material-thumb,
+.wizard-material-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+}
+
+.wizard-material-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Long names wrap instead of scrolling the page sideways at 390 px. */
+.wizard-material-name {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.wizard-material-errors {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.wizard-textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.45;
+}

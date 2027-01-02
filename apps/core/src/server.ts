@@ -100,7 +100,6 @@ import { MergeCheckService } from './review/merge-check.js';
 import { ReviewService } from './review/service.js';
 import { QuestionService } from './runs/question-service.js';
 import { RunBranches } from './tickets/branches.js';
-import { TimelineService } from './runs/timeline-service.js';
 import { RecoveryService } from './runs/recovery-service.js';
 import type { RunService } from './runs/service.js';
 import type { Scheduler } from './scheduler/service.js';
@@ -260,10 +259,12 @@ export async function buildServer(
     log: (message, err) => app.log.warn({ err }, message),
   });
   const stopAnswerTokens = keepAnswerTokens(deps.db);
-  const tokenLimit = new TokenLimitService(deps.db, deps.runs, ticketUsage, new StepWatch(runnerHome), {
+  // One reader of the logs for both limits.
+  const steps = new StepWatch(runnerHome);
+  const tokenLimit = new TokenLimitService(deps.db, deps.runs, ticketUsage, steps, {
     log: (message, err) => app.log.warn({ err }, message),
   });
-  const costs = new CostService(deps.db, deps.runs, runnerHome, new StepWatch(runnerHome), {
+  const costs = new CostService(deps.db, deps.runs, runnerHome, steps, {
     logs: runLogs,
     timeZone: deps.config.timeZone,
     changed: () => deps.scheduler.wake(),
@@ -401,7 +402,7 @@ export async function buildServer(
     log: (message, err) => app.log.warn({ err }, message),
   });
   const reminders = new Reminders(deps.db, deps.runs, (message, err) => app.log.warn({ err }, message));
-  const timelines = new TimelineService(deps.db, deps.config.transcriptsDir);
+  const { timelines } = deps.runs;
   const branches = new RunBranches(deps.db, deps.runs, deps.tickets, timelines);
   const questions = new QuestionService(deps.db, deps.runs, recovery, {
     completionReminder: (run) => deps.tickets.completionReminder(run, '\n\n'),

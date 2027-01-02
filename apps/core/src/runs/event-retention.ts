@@ -21,8 +21,11 @@ export interface EventRetentionOptions {
   retentionDays: number;
   /** Event kinds logic reads back (PRUNE_PROTECTED_EVENT_TYPES); never removed. */
   protectedTypes: readonly string[];
-  /** The run's transcript token totals, recorded before its tool events go; null when unreadable. */
-  usageOf: (run: CompactionCandidate) => TranscriptUsage | null;
+  /**
+   * The run's transcript token totals, recorded before its tool events go; null when unreadable, and
+   * undefined while they are still counted: the run is then left for a later pass.
+   */
+  usageOf: (run: CompactionCandidate) => TranscriptUsage | null | undefined;
   now?: number;
   maxRuns?: number;
 }
@@ -69,8 +72,11 @@ export function compactExpiredRunEvents(db: Db, options: EventRetentionOptions):
     LIMIT ${maxRuns + 1}`);
 
   let eventsRemoved = 0;
+  let compacted = 0;
   for (const run of candidates.slice(0, maxRuns)) {
     const usage = options.usageOf({ id: run.id, transcriptPath: run.transcript_path });
+    if (usage === undefined) continue;
+    compacted += 1;
     eventsRemoved += db.transaction((tx) => {
       const through =
         tx.get<{ id: number | null } | undefined>(
@@ -108,9 +114,9 @@ export function compactExpiredRunEvents(db: Db, options: EventRetentionOptions):
     });
   }
   return {
-    runs: Math.min(candidates.length, maxRuns),
+    runs: compacted,
     eventsRemoved,
-    more: candidates.length > maxRuns,
+    more: candidates.length > compacted,
   };
 }
 

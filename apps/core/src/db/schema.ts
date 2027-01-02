@@ -36,6 +36,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import type { StoredFile } from '../assistant/files.js';
+import type { UsageSoFar } from '../runs/transcript-usage.js';
 import { openSecret, sealSecret } from '../secrets/box.js';
 
 /** Free-form key/value settings (JSON values). */
@@ -483,6 +484,20 @@ export const runEventCompactions = sqliteTable('run_event_compactions', {
   inputTokens: integer('input_tokens'),
   outputTokens: integer('output_tokens'),
   cachedTokens: integer('cached_tokens'),
+});
+
+/**
+ * What was counted of a run's transcript, and how far it was read (runs/transcript-usage.ts): after a
+ * restart only the rest is read. `file` and `ino` tell a transcript that is not the one it was.
+ */
+export const runTranscriptUsage = sqliteTable('run_transcript_usage', {
+  runId: text('run_id')
+    .primaryKey()
+    .references(() => runs.id, { onDelete: 'cascade' }),
+  file: text('file').notNull(),
+  ino: integer('ino').notNull(),
+  readTo: integer('read_to').notNull(),
+  soFar: text('so_far', { mode: 'json' }).$type<UsageSoFar>().notNull(),
 });
 
 /**

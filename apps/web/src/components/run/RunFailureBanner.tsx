@@ -1,30 +1,16 @@
 import { formatAgentDisplayName } from '../../agentLabel';
-import type { Run, RunDetail } from '@emberline/protocol';
+import type { Run } from '@emberline/protocol';
 import { TriangleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { api } from '../../api';
 import { statusDetail } from '../../runStatus';
 import { Disclosure } from '../ui/Disclosure';
 import { extractFailureDetails, failureFetchNeeded } from './runEvents';
+import { useRunDetail } from './useRunDetail';
 import './run-parts.css';
 import { t } from '../../i18n';
 
 export function RunFailureBanner({ run }: { run: Run }) {
-  const [detail, setDetail] = useState<RunDetail>();
   const fetchNeeded = failureFetchNeeded(run);
-
-  useEffect(() => {
-    if (!fetchNeeded) return;
-    let cancelled = false;
-    void api<RunDetail>(`/api/runs/${run.id}`)
-      .then((res) => {
-        if (!cancelled) setDetail(res);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [run.id, fetchNeeded, run.stateChangedAt]);
+  const detail = useRunDetail(run, fetchNeeded);
 
   if (!fetchNeeded) return null;
 

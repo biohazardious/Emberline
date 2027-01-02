@@ -4,7 +4,7 @@ import type {
   WorkspaceFileListUpdate,
 } from '@emberline/protocol';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { api } from '../api';
 import type { ApiQuery } from './useApi';
 
@@ -21,11 +21,14 @@ export function useWorkspaceFiles(
   const client = useQueryClient();
   const url = `/api/projects/${projectId}/files?targetId=${encodeURIComponent(targetId)}`;
   const queryKey = ['api', url];
+  // Someone wants to see the files as they are now, not as the server saw them a moment ago.
+  const now = useRef(false);
   const query = useQuery({
     queryKey,
     queryFn: async () => {
       const before = client.getQueryData<WorkspaceFileListResponse>(queryKey);
-      const have = before?.version ? `&have=${before.version}` : '';
+      const have = before?.version ? `&have=${before.version}${now.current ? '&now=1' : ''}` : '';
+      now.current = false;
       const update = await api<WorkspaceFileListUpdate>(`${url}${have}`);
       return 'unchanged' in update ? before! : update;
     },
@@ -34,6 +37,7 @@ export function useWorkspaceFiles(
   });
   const { refetch } = query;
   const refresh = useCallback(async () => {
+    now.current = true;
     await refetch();
   }, [refetch]);
   return { data: query.data, error: query.error ?? undefined, loading: query.isPending, refresh };

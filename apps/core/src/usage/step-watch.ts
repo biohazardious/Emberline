@@ -140,15 +140,19 @@ export class StepWatch {
     string,
     { tails: Map<string, LogTail>; session?: string; lookedAt: number }
   >();
+  /** The runs each of those who ask is interested in. */
+  private readonly wanted = new Map<string, ReadonlySet<string>>();
 
   constructor(
     private readonly homeDir: string,
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** Forgets every run but these. */
-  keep(runIds: ReadonlySet<string>): void {
-    for (const id of this.runs.keys()) if (!runIds.has(id)) this.runs.delete(id);
+  /** From now on `who` asks for these runs only; one that nobody asks for is forgotten. */
+  keep(who: string, runIds: ReadonlySet<string>): void {
+    this.wanted.set(who, runIds);
+    const wanted = [...this.wanted.values()];
+    for (const id of this.runs.keys()) if (!wanted.some((ids) => ids.has(id))) this.runs.delete(id);
   }
 
   /** Null while the agent logged no answer, and for one whose log does not tell its steps. */
@@ -205,13 +209,14 @@ export class StepWatch {
     file: Candidate,
     readers: () => [LineReader, StepReader],
   ): Promise<LogTail> {
-    let tail = tails.get(file.rel) ?? new LogTail(...readers());
-    if (!(await tail.read(realHome, file))) {
-      tail = new LogTail(...readers());
-      await tail.read(realHome, file);
-    }
-    tails.set(file.rel, tail);
-    return tail;
+    // Known before it is read: two who ask at once share one reading.
+    const known = tails.get(file.rel) ?? new LogTail(...readers());
+    tails.set(file.rel, known);
+    if (await known.read(realHome, file)) return known;
+    const other = new LogTail(...readers());
+    tails.set(file.rel, other);
+    await other.read(realHome, file);
+    return other;
   }
 
   private stateOf([main, ...others]: LogTail[]): StepState | null {

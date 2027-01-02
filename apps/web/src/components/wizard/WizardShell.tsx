@@ -43,6 +43,9 @@ import {
   stepProblem,
   stepsFor,
 } from './wizardLogic';
+import '../../styles/wizard.css';
+import '../../styles/wizard-steps.css';
+import '../../styles/tabs.css';
 import './wizard-ux.css';
 import { t } from '../../i18n';
 

@@ -19,6 +19,8 @@ import {
   ImportSshFailureBox,
 } from './ImportSshHelp';
 import { cloneFailedText, isNameConflict } from './wizardLogic';
+import '../../styles/wizard.css';
+import '../../styles/wizard-steps.css';
 import './wizard-ux.css';
 import { t } from '../../i18n';
 

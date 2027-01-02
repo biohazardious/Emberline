@@ -2,7 +2,6 @@ import {
   isLocalModel,
   type KnownTimeline,
   type Run,
-  type RunDetail,
   type RunTimeline,
   type RunTimelineUpdate,
   type TimelineTurn,
@@ -25,6 +24,7 @@ import { Disclosure } from '../ui/Disclosure';
 import { AttemptChain } from './AttemptChain';
 import { BranchDialog } from './BranchDialog';
 import { RunEventTimeline } from './RunEventTimeline';
+import { useRunDetail } from './useRunDetail';
 import { RunFiles } from './RunFiles';
 import { FailedSteps, TurnCard } from './TurnCard';
 import { t, tx } from '../../i18n';
@@ -89,13 +89,9 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
   }, [data, onlyFailed]);
 
   const closed = !run.terminalId && (Boolean(run.endedAt) || pausedAtLimit(run));
-  const detail = useQuery({
-    queryKey: ['run-last-screen', run.id, run.stateChangedAt],
-    queryFn: () => api<RunDetail>(`/api/runs/${run.id}`),
-    enabled: closed || isLocalModel(run.model),
-  });
+  const detail = useRunDetail(run, closed || isLocalModel(run.model));
   // A live update brings the run without its token counts; the run by itself always has them.
-  const usage = localUsage({ model: run.model, telemetry: detail.data?.telemetry ?? run.telemetry });
+  const usage = localUsage({ model: run.model, telemetry: detail?.telemetry ?? run.telemetry });
 
   return (
     <>
@@ -196,7 +192,7 @@ export function RunActivity({ run, timeline }: { run: Run; timeline: UseQueryRes
             </button>
           )}
           <RunFiles runId={run.id} refreshKey={run.stateChangedAt} />
-          {closed && detail.data?.lastScreen && <LastScreen text={detail.data.lastScreen} />}
+          {closed && detail?.lastScreen && <LastScreen text={detail.lastScreen} />}
           {!timeline.isPending && (
             <Disclosure label={t('Event log')}>
               <RunEventTimeline run={run} />

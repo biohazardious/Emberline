@@ -9,7 +9,7 @@ import { readTranscriptUsage } from './runs/transcript-usage.js';
 import { homeOf, sessionLog, signInAccess, signInFor } from './sign-ins.js';
 import { createTestApp, type TestApp } from './test-utils.js';
 import { claudeUsageTelemetry } from './usage/claude-usage.js';
-import { runTurns } from './usage/run-turns.js';
+import { RunTurns } from './usage/run-turns.js';
 
 let dir: string;
 let home: string;
@@ -158,7 +158,11 @@ describe('reading from the new place', () => {
       createdAt: new Date(Date.now() - 1000),
       endedAt: null,
     };
-    expect(await runTurns(home, run)).toHaveLength(1);
+    const turns = new RunTurns(home);
+    expect(await turns.read(run)).toBe(true);
+    const seen: string[] = [];
+    turns.figure('keys', () => ({ add: ({ key }) => seen.push(key), take: () => undefined }));
+    expect(seen).toHaveLength(1);
     const usage = await claudeUsageTelemetry(home, { forceRefresh: true });
     expect(usage.providerTokens?.claude?.weeklyTokens.totalTokens).toBe(100);
     expect(Object.values(usage.providerTokens ?? {}).map((p) => p?.weeklyTokens.totalTokens)).toEqual(
