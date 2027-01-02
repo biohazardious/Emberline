@@ -5746,6 +5746,15 @@ const tr: Catalog = {
   'Preparing the download…': 'İndirme hazırlanıyor…',
   'Deleting the backup…': 'Yedek siliniyor…',
   'Turn it on': 'Aç',
+  'Password on your own network': 'Kendi ağınızda parola',
+  'Asked for everywhere, also on your own network.': 'Her yerde sorulur, kendi ağınızda da.',
+  'Not asked for on your own network: every device there can open Emberline.':
+    "Kendi ağınızda sorulmaz: oradaki her cihaz Emberline'ı açabilir.",
+  'Do not ask there': 'Orada sorma',
+  'Ask again': 'Yeniden sor',
+  'Everyone on your network can then use Emberline like you: guests in your Wi-Fi, and any device there. Visitors from the internet still need the password. Leave it as it is when a reverse proxy brings visitors without saying where they come from.':
+    "O zaman ağınızdaki herkes Emberline'ı sizin gibi kullanabilir: Wi-Fi'nizdeki misafirler ve oradaki her cihaz. İnternetten gelenlere parola yine sorulur. Bir ters vekil sunucu, nereden geldiklerini söylemeden ziyaretçi getiriyorsa bunu olduğu gibi bırakın.",
+  'Open without the password': 'Parolasız aç',
 };
 
 export default tr;

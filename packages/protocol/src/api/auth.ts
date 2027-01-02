@@ -6,6 +6,8 @@ export const AuthState = z.object({
   /** Why this visitor may not choose the first password (not on the home network). */
   setupRefused: z.string().optional(),
   authenticated: z.boolean(),
+  /** This visitor gets in without the password (`POST /api/auth/enter`): the home network needs none here. */
+  openAtHome: z.literal(true).optional(),
   /** Why a session cookie the browser holds no longer signs it in (e.g. its network address changed). */
   signedOut: z.string().optional(),
   /** What this install is called (EMBERLINE_INSTANCE_NAME), to tell two of them apart. */
@@ -47,6 +49,15 @@ export const ChangePasswordBody = z.object({
   newPassword: z.string().min(MIN_PASSWORD_LENGTH).max(1024),
 });
 export type ChangePasswordBody = z.infer<typeof ChangePasswordBody>;
+
+/** Whether the password is asked for on the home network (`/api/auth/at-home`). */
+export const AtHome = z.object({ ask: z.boolean() });
+export type AtHome = z.infer<typeof AtHome>;
+export const SetAtHomeBody = AtHome.extend({
+  /** Needed to stop asking. */
+  password: z.string().max(1024).optional(),
+  code: SecondStepCode.optional(),
+});
 
 /** A browser that is signed in. */
 export const SignIn = z.object({

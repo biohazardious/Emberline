@@ -35,6 +35,8 @@ export interface CoreConfig {
   trustProxy: TrustProxy;
   /** `EMBERLINE_SETUP_FROM_ANYWHERE`: the first password may be set from outside the home network too. */
   setupFromAnywhere?: boolean;
+  /** `EMBERLINE_INITIAL_PASSWORD`: the admin password until the person changes it in Emberline. */
+  initialPassword?: string;
   sessionTtlMs: number;
   /**
    * A session is valid only from the client address that signed in (`request.ip`, which follows
@@ -227,15 +229,16 @@ export function containerIdOf(host: string): string | undefined {
 }
 
 /**
- * `true`: the proxy that connects to core, whatever its address, and none before it. A list of addresses and CIDR ranges:
- * only those proxies. No number of proxies: Fastify trusts none then, as it cannot tell who connects.
+ * The addresses and CIDR ranges of the proxies that are believed. No number of proxies: Fastify trusts
+ * none then, as it cannot tell who connects. `true`, which earlier versions took, names none: whoever
+ * reached core past the proxy could then make up an address, and with it get around the limit on
+ * password guesses (startup-warnings.ts says what to set instead).
  */
-export type TrustProxy = boolean | string[];
+export type TrustProxy = false | string[];
 
 export function parseTrustProxy(value: string | undefined): TrustProxy {
   const text = value?.trim().toLowerCase() ?? '';
-  if (text === 'true') return true;
-  if (text === '' || text === 'false') return false;
+  if (text === '' || text === 'false' || text === 'true') return false;
   const list = text
     .split(',')
     .map((x) => x.trim())
@@ -243,7 +246,7 @@ export function parseTrustProxy(value: string | undefined): TrustProxy {
   const wrong = list.filter((x) => isIP(x) === 0 && cidrParts(x) === null);
   if (wrong.length > 0) {
     throw new Error(
-      `EMBERLINE_TRUST_PROXY: "${wrong.join(', ')}" is no address or CIDR range. Use true, false, or a comma-separated list of your proxies' addresses.`,
+      `EMBERLINE_TRUST_PROXY: "${wrong.join(', ')}" is no address or CIDR range. Use false, or a comma-separated list of your proxies' addresses.`,
     );
   }
   return list;
@@ -275,6 +278,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CoreConfig {
     secureCookies: env.EMBERLINE_SECURE_COOKIES === 'true',
     trustProxy: parseTrustProxy(env.EMBERLINE_TRUST_PROXY),
     setupFromAnywhere: env.EMBERLINE_SETUP_FROM_ANYWHERE?.trim().toLowerCase() === 'true',
+    initialPassword: env.EMBERLINE_INITIAL_PASSWORD || undefined,
     sessionTtlMs: Number(env.EMBERLINE_SESSION_TTL_DAYS ?? 30) * 86_400_000,
     sessionBindIp: env.EMBERLINE_SESSION_BIND_IP?.trim().toLowerCase() !== 'false',
     instanceName: env.EMBERLINE_INSTANCE_NAME?.trim().slice(0, 20).trim() || undefined,

@@ -15,16 +15,19 @@ allowedHosts: []
 # shows Emberline a changing address (you are signed out again and again).
 sessionBindIp: true
 
-# Whether to believe the X-Forwarded-* headers. Empty: yes when `ingress` or `httpRoute` is on.
-# The proxy must overwrite X-Forwarded-For and X-Forwarded-Host, not add to them. A list of addresses
-# and CIDR ranges ('10.0.0.0/8,fd00::/8') trusts only the proxies there.
+# The proxies whose X-Forwarded-* headers are believed: a list of addresses and CIDR ranges
+# ('10.42.0.0/16,fd00:42::/56'), best the pods' range of your cluster, or false. Empty: every private
+# address when `ingress` or `httpRoute` is on, none otherwise. The proxy must overwrite X-Forwarded-For
+# and X-Forwarded-Host, not add to them.
 trustProxy: null
 
-# The first admin password can be set only from a private network, such as through a port-forward.
+# Without EMBERLINE_INITIAL_PASSWORD (see existingSecret), the first admin password can be chosen only
+# from a private network, such as through a port-forward, within an hour of the start.
 # true allows it from anywhere.
 setupFromAnywhere: false
 
 # The name of a Secret of yours whose entries core gets as environment variables, such as
+# EMBERLINE_INITIAL_PASSWORD (the admin password of a new install, changed in Emberline later),
 # EMBERLINE_SECRETS_KEY (32 bytes, base64) or EMBERLINE_METRICS_TOKEN. Without
 # EMBERLINE_SECRETS_KEY, core makes a key of its own in its volume.
 existingSecret: ''
@@ -143,6 +146,9 @@ docker:
 # enforces NetworkPolicy.
 networkPolicy:
   enabled: true
+  # Who may reach Emberline's web port, besides its own pods: NetworkPolicy peers, such as
+  # [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } } }]. Empty: anyone.
+  webFrom: []
 
 # For all parts. The images are for x86-64 only.
 nodeSelector:

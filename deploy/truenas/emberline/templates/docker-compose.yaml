@@ -41,6 +41,9 @@
 {% do core.environment.add_env("EMBERLINE_HOOK_URL", "http://%s:%d" | format(c.core_container_name, c.core_port)) %}
 {% do core.environment.add_env("EMBERLINE_ALLOWED_HOSTS", values.emberline.allowed_hosts | join(",")) %}
 {% do core.environment.add_env("EMBERLINE_SESSION_BIND_IP", values.emberline.session_bind_ip) %}
+{% if values.emberline.initial_password %}
+  {% do core.environment.add_env("EMBERLINE_INITIAL_PASSWORD", values.emberline.initial_password) %}
+{% endif %}
 {% if values.emberline.preview_url %}
   {% do core.environment.add_env("EMBERLINE_PREVIEW_HOST", values.emberline.preview_url) %}
 {% endif %}

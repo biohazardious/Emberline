@@ -1023,8 +1023,8 @@ const tr: Catalog = {
   'Routes on Fable ran on Opus until now; they run on Fable from now on: {routes}.':
     "Fable'a yönlendirilenler şimdiye kadar Opus'ta çalışıyordu; bundan sonra Fable'da çalışacaklar: {routes}.",
   'Emberline does not know the web server in front of it': 'Emberline, önündeki web sunucusunu tanımıyor',
-  'Every visitor who comes through it looks like the same computer ({address}), so five wrong passwords from anyone close the sign-in for all of them for 15 minutes. Set EMBERLINE_TRUST_PROXY to the address of that web server, and have it overwrite X-Forwarded-For.':
-    'Oradan gelen her ziyaretçi aynı bilgisayar ({address}) gibi görünüyor. Bu yüzden birinin beş yanlış parolası girişi herkese 15 dakika kapatır. EMBERLINE_TRUST_PROXY ayarına o web sunucusunun adresini yazın ve sunucunun X-Forwarded-For başlığının üzerine yazmasını sağlayın.',
+  'Every visitor who comes through it looks like the same computer ({address}), so five wrong passwords from anyone close the sign-in for 15 minutes for every browser that never signed in before. Set EMBERLINE_TRUST_PROXY to the address of that web server, and have it overwrite X-Forwarded-For.':
+    'Oradan gelen her ziyaretçi aynı bilgisayar ({address}) gibi görünüyor. Bu yüzden birinin beş yanlış parolası girişi, daha önce hiç oturum açmamış her tarayıcıya 15 dakika kapatır. EMBERLINE_TRUST_PROXY ayarına o web sunucusunun adresini yazın ve sunucunun X-Forwarded-For başlığının üzerine yazmasını sağlayın.',
   'Gemini CLI was removed': 'Gemini CLI kaldırıldı',
   'Emberline no longer runs Gemini CLI; Antigravity stays.{note} Gemini steps were dropped, not moved; Antigravity can be added to a route by hand in Settings. Old Gemini runs stay in the list, and any still open were ended; hand them off to another agent to carry on. Antigravity now needs its own Google sign-in; a Gemini API key no longer runs it. The Gemini API key stays for Aider.':
     "Emberline artık Gemini CLI çalıştırmıyor; Antigravity kalıyor.{note} Gemini adımları taşınmadı, kaldırıldı; Antigravity Ayarlar'dan bir yönlendirmeye elle eklenebilir. Eski Gemini çalıştırmaları listede kalır, açık olanlar sonlandırıldı; devam etmek için başka bir ajana devredin. Antigravity artık kendi Google oturumunu istiyor; Gemini API anahtarı onu çalıştırmıyor. Gemini API anahtarı Aider için kalıyor.",
@@ -3447,6 +3447,8 @@ const tr: Catalog = {
   "origin's {branch} has commits that are not here. Pull them in, then push again.":
     "origin'deki {branch} dalında burada olmayan commit'ler var. Önce onları çekin, sonra yeniden gönderin.",
   '{local} has no commits here.': '{local} dalında burada hiç commit yok.',
+  'the time to choose the admin password is over: restart Emberline and open this page within an hour, or set EMBERLINE_INITIAL_PASSWORD':
+    "yönetici parolasını belirleme süresi doldu: Emberline'ı yeniden başlatıp bu sayfayı bir saat içinde açın ya da EMBERLINE_INITIAL_PASSWORD ayarlayın",
 };
 
 export default tr;

@@ -9,7 +9,8 @@ import { hostname } from 'node:os';
 import path from 'node:path';
 import { inArray } from 'drizzle-orm';
 import { containerIdOf, loadConfig } from './config.js';
-import { openDb } from './db/index.js';
+import { SETUP_OPENED_KEY } from './auth/first-password.js';
+import { openDb, setSetting } from './db/index.js';
 import { sessions, settings } from './db/schema.js';
 
 const config = loadConfig();
@@ -37,8 +38,10 @@ db.delete(settings)
   .where(inArray(settings.key, ['auth.passwordHash', 'auth.secondStep']))
   .run();
 db.delete(sessions).run();
+// The page to choose a new one is open for an hour from now.
+setSetting(db, SETUP_OPENED_KEY, Date.now());
 close();
 process.stdout.write(
   'Password removed. Open Emberline in your browser now: it asks for a new password.\n' +
-    'Until you choose one, anyone who can open Emberline can.\n',
+    'Until you choose one, anyone on your network who opens Emberline can. The page is open for an hour.\n',
 );

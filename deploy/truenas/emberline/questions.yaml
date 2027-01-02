@@ -36,6 +36,15 @@ questions:
           schema:
             type: boolean
             default: true
+        - variable: initial_password
+          label: Initial Admin Password (Optional)
+          description: |
+            The password of a new install, at least 10 characters. Change it in Emberline later: this field has no effect then.</br>
+            Leave empty to choose it in the browser, within an hour of the first start.
+          schema:
+            type: string
+            default: ""
+            private: true
         - variable: allowed_hosts
           label: Allowed Hosts
           description: |

@@ -95,7 +95,7 @@ The command is `reset-password`, in the `core` container. Any of these runs it:
 
 Versions up to 0.21.0 have no `reset-password` command. There, run `node dist/reset-password.js` in the `core` container instead, restart that container and reload the page.
 
-Stop running agents first if you can, and choose the new password at once: until you do, the first visitor can. See [The first start](../SECURITY.md#the-first-start).
+Stop running agents first if you can, and choose the new password at once: until you do, the first visitor can, for an hour. With `EMBERLINE_INITIAL_PASSWORD` set, restart `core` instead, and that is the password again. See [The first start](../SECURITY.md#the-first-start).
 
 ## Health, metrics and logs
 

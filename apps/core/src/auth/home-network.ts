@@ -23,6 +23,23 @@ function isHomeAddress(address: string | undefined): boolean {
   return family !== 0 && HOME.check(ip, family === 6 ? 'ipv6' : 'ipv4');
 }
 
+/** Written by proxies that bring visitors from the internet, whatever else they say about them. */
+const OUTSIDE_HEADERS = ['forwarded', 'cf-connecting-ip', 'true-client-ip', 'tailscale-funnel-request'];
+
+/**
+ * Stricter than {@link isFromHome}, for someone who shows no password: nothing in the request may hint
+ * at a proxy that brings strangers.
+ */
+export function isSurelyFromHome(request: FastifyRequest): boolean {
+  const { headers } = request;
+  const real = headers['x-real-ip'];
+  return (
+    isFromHome(request) &&
+    OUTSIDE_HEADERS.every((name) => headers[name] === undefined) &&
+    (real === undefined || isHomeAddress(String(real)))
+  );
+}
+
 /**
  * Whether a request comes from the home network. A proxy's own address says nothing of the visitor, so
  * every address it forwards must be a home one too, also without EMBERLINE_TRUST_PROXY: a visitor can add

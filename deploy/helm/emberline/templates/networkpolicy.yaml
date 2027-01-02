@@ -14,6 +14,13 @@ spec:
   ingress:
     - ports:
         - { port: 7420 }
+      {{- with .Values.networkPolicy.webFrom }}
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "emberline.selector" $ | nindent 14 }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 {{- $ranges := dict "runner" (include "emberline.runnerPorts" .) "ops" "" }}
 {{- if .Values.docker.enabled }}{{- $_ := set $ranges "docker" (include "emberline.dockerPorts" .) }}{{- end }}
 {{- range $part, $range := $ranges }}

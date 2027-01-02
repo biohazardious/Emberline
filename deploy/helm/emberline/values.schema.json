@@ -294,6 +294,12 @@
       "properties": {
         "enabled": {
           "type": "boolean"
+        },
+        "webFrom": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
         }
       }
     },

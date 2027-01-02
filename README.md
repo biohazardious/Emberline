@@ -53,7 +53,7 @@ curl -fsSLO https://raw.githubusercontent.com/biohazardious/Emberline/main/deplo
 docker compose up -d
 ```
 
-Then open <http://127.0.0.1:7420> **right away and choose the admin password**. There is no setup token and no default password: whoever opens a new install first chooses it. So do this before the install can be reached from your network or the internet.
+Then open <http://127.0.0.1:7420> **right away and choose the admin password**. There is no setup token and no default password: whoever opens a new install first, within an hour of the start, chooses it. So do this before the install can be reached from your network or the internet, or set `EMBERLINE_INITIAL_PASSWORD` in `.env` before the first start.
 
 The introduction then explains what is what and takes you through the rest. You can skip it, and open it again from **Help**:
 

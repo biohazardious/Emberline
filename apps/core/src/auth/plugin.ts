@@ -1,4 +1,5 @@
 import {
+  type AtHome,
   type AuthState,
   ChangePasswordBody,
   CSRF_HEADER,
@@ -16,6 +17,7 @@ import {
   SESSION_KEY_PROTOCOL_PREFIX,
   type SessionIssued,
   type SignIn,
+  SetAtHomeBody,
   SetupBody,
   TurnOffSecondStepBody,
   TurnOnSecondStepBody,
@@ -30,8 +32,10 @@ import { conflict, HttpError } from '../errors.js';
 import type { PtydBridge } from '../ptyd-bridge.js';
 import { installedSecretsKey } from '../secrets/box.js';
 import { ContainerAddresses } from './container-addresses.js';
-import { isFromHome } from './home-network.js';
+import { ASK_AT_HOME_KEY, PASSWORD_KEY, setupOpen } from './first-password.js';
+import { isFromHome, isSurelyFromHome } from './home-network.js';
 import { isInside } from './inside.js';
+import { knownBrowser, newKnownBrowser } from './known-browser.js';
 import {
   newSecret,
   secondStepOn,
@@ -40,7 +44,7 @@ import {
   turnOffSecondStep,
   turnOnSecondStep,
 } from './second-step.js';
-import { SessionStore } from './sessions.js';
+import { normalizeIp, SessionStore } from './sessions.js';
 import { throttleKey } from './throttle-key.js';
 
 /**
@@ -52,7 +56,6 @@ function sessionCookieName(instanceName: string | undefined): string {
   return `emberline_session_${createHash('sha256').update(instanceName).digest('hex').slice(0, 8)}`;
 }
 
-export const PASSWORD_KEY = 'auth.passwordHash';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Public, but only a signed-in person sees the details. */
 const HEALTH_ROUTE = '/api/health/deep';
@@ -62,6 +65,7 @@ const PUBLIC_ROUTES = new Set([
   '/api/auth/state',
   '/api/auth/setup',
   '/api/auth/login',
+  '/api/auth/enter',
 ]);
 /** Machine-to-machine routes (runner -> core) that carry their own credentials. */
 const INTERNAL_PREFIX = '/api/internal/';
@@ -86,6 +90,8 @@ const FAILURE_WINDOW_MS = 15 * 60_000;
 const MAX_TRACKED_CLIENTS = 10_000;
 /** How long a new secret waits for the first code of the app. */
 const OFFER_MS = 15 * 60_000;
+/** The longest browsers keep a cookie. */
+const KNOWN_BROWSER_S = 400 * 86_400;
 
 /** Why a session cookie that exists is not accepted here; the login screen shows it. */
 export const ADDRESS_CHANGED_MESSAGE = 'signed out: your network address changed';
@@ -98,6 +104,9 @@ export const SETUP_FROM_CONTAINER_MESSAGE =
 
 export const SETUP_NOT_FROM_HOME_MESSAGE =
   'the admin password can be set only from your own network: open Emberline by its address there, or set EMBERLINE_SETUP_FROM_ANYWHERE=true';
+
+export const SETUP_CLOSED_MESSAGE =
+  'the time to choose the admin password is over: restart Emberline and open this page within an hour, or set EMBERLINE_INITIAL_PASSWORD';
 
 const signedInRequests = new WeakSet<FastifyRequest>();
 /** Whether a public route that tells a signed-in person more ({@link HEALTH_ROUTE}) was asked by one. */
@@ -125,9 +134,11 @@ const presentedKey = (r: FastifyRequest): string | undefined => {
 /**
  * Single-user auth (docs/DESIGN.md §3.8).
  *
- * - Password hashed with argon2id, set once during first-run setup by the first visitor, who is
- *   never one of Emberline's own containers and comes from the home network (home-network.ts), unless
+ * - Password hashed with argon2id, set once: from `EMBERLINE_INITIAL_PASSWORD` (first-password.ts), or
+ *   during first-run setup by the first visitor, who comes within an hour, is never one of Emberline's
+ *   own containers and comes from the home network (home-network.ts), unless
  *   `EMBERLINE_SETUP_FROM_ANYWHERE` says otherwise.
+ * - On the home network the password is asked for too, unless the person switched that off.
  * - HTTP-only, SameSite=Lax session cookie.
  * - CSRF: mutating /api requests must send the `x-emberline-csrf` header (a custom header cannot
  *   be sent cross-origin without a CORS preflight, which core never allows) and any Origin header
@@ -164,6 +175,8 @@ export function registerAuth(
   const plainCookie = sessionCookieName(config.instanceName);
   /** Over HTTPS the cookie carries the `__Host-` prefix: Secure, host-only, path `/` (S18). */
   const secureCookie = `__Host-${plainCookie}`;
+  const knownCookie = `${plainCookie}_known`;
+  const startedAt = Date.now();
   store.purgeExpired();
   const failures = new Map<string, { count: number; since: number }>();
 
@@ -238,7 +251,9 @@ export function registerAuth(
     if (!hostAllowed(request.host)) {
       return reply.code(421).send({
         error: 'misdirected_request',
-        message: `Host "${request.host}" is not allowed. Add it to EMBERLINE_ALLOWED_HOSTS.`,
+        message: request.headers['x-forwarded-host']
+          ? `Host "${request.host}" is not allowed. Set EMBERLINE_TRUST_PROXY to the address of your proxy, ${normalizeIp(request.raw.socket.remoteAddress)}, or add the host to EMBERLINE_ALLOWED_HOSTS.`
+          : `Host "${request.host}" is not allowed. Add it to EMBERLINE_ALLOWED_HOSTS.`,
       });
     }
     // Absolute-form targets (`GET http://host/api/...`) are only meant for proxies.
@@ -296,16 +311,28 @@ export function registerAuth(
     }
   });
 
-  const maySetUp = (request: FastifyRequest) => config.setupFromAnywhere === true || isFromHome(request);
+  /** Why this visitor may not choose the first password, or null. */
+  const setupRefusal = (request: FastifyRequest): { error: string; message: string } | null => {
+    if (config.setupFromAnywhere !== true && !isFromHome(request))
+      return { error: 'setup_not_from_home', message: SETUP_NOT_FROM_HOME_MESSAGE };
+    if (!setupOpen(db, startedAt)) return { error: 'setup_closed', message: SETUP_CLOSED_MESSAGE };
+    return null;
+  };
+  const askAtHome = () => getSetting<boolean>(db, ASK_AT_HOME_KEY) !== false;
 
   app.get('/api/auth/state', async (request): Promise<AuthState> => {
     // A key the browser sends is checked; without one the answer says whether the cookie alone is
     // valid, and the web app asks for a sign-in when it holds no key.
     const session = await sessionState(request, presentedKey(request));
     const setupRequired = getSetting<string>(db, PASSWORD_KEY) === undefined;
+    const refusal = setupRequired ? setupRefusal(request) : null;
+    const open = !setupRequired && session !== 'ok' && !askAtHome() && isSurelyFromHome(request);
     return {
       setupRequired,
-      ...(setupRequired && !maySetUp(request) ? { setupRefused: SETUP_NOT_FROM_HOME_MESSAGE } : {}),
+      ...(refusal ? { setupRefused: refusal.message } : {}),
+      ...(open && !(await containers.hasConfirmed(request.raw.socket.remoteAddress))
+        ? { openAtHome: true }
+        : {}),
       authenticated: session === 'ok',
       ...(config.containerId && !setupRequired && session !== 'ok'
         ? { containerId: config.containerId }
@@ -322,7 +349,8 @@ export function registerAuth(
     if (await containers.hasOrRefresh(request.raw.socket.remoteAddress)) {
       throw new HttpError(403, 'setup_from_container', SETUP_FROM_CONTAINER_MESSAGE);
     }
-    if (!maySetUp(request)) throw new HttpError(403, 'setup_not_from_home', SETUP_NOT_FROM_HOME_MESSAGE);
+    const refusal = setupRefusal(request);
+    if (refusal) throw new HttpError(403, refusal.error, refusal.message);
     const { password } = SetupBody.parse(request.body);
     const passwordHash = await hash(password);
     // Again, with nothing awaited before the write: two visitors at once must not both set a password.
@@ -333,8 +361,27 @@ export function registerAuth(
     // the failed tries that led to the reset.
     store.revokeAll();
     failures.clear();
+    remember(request, reply);
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
   });
+
+  /** A browser the password was typed in before has tries of its own; any other shares those of its address. */
+  const throttledAs = (request: FastifyRequest): string => {
+    const known = knownBrowser(request.cookies[knownCookie], getSetting<string>(db, PASSWORD_KEY));
+    return known === null ? throttleKey(request.ip) : `browser ${known}`;
+  };
+  /** From now on this browser is known: the right password was typed in it. */
+  const remember = (request: FastifyRequest, reply: FastifyReply) => {
+    const passwordHash = getSetting<string>(db, PASSWORD_KEY)!;
+    if (knownBrowser(request.cookies[knownCookie], passwordHash) !== null) return;
+    reply.setCookie(knownCookie, newKnownBrowser(passwordHash), {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: isSecure(request),
+      path: '/api/auth',
+      maxAge: KNOWN_BROWSER_S,
+    });
+  };
 
   /**
    * Refuses with 429 (and Retry-After) while this address is blocked for its failed tries. Never for
@@ -342,7 +389,7 @@ export function registerAuth(
    */
   const assertNotThrottled = (request: FastifyRequest, reply: FastifyReply) => {
     const now = Date.now();
-    const entry = failures.get(throttleKey(request.ip));
+    const entry = failures.get(throttledAs(request));
     const blockedUntil = entry && entry.count >= MAX_FAILURES ? entry.since + FAILURE_WINDOW_MS : 0;
     if (blockedUntil > now) {
       const minutes = Math.ceil((blockedUntil - now) / 60_000);
@@ -358,7 +405,7 @@ export function registerAuth(
   /** Counted before the password is checked, so that many tries at once get no further than one by one. */
   const recordTry = (request: FastifyRequest) => {
     const now = Date.now();
-    const key = throttleKey(request.ip);
+    const key = throttledAs(request);
     const entry = failures.get(key);
     const fresh = !entry || now - entry.since >= FAILURE_WINDOW_MS;
     if (fresh && failures.size >= MAX_TRACKED_CLIENTS) {
@@ -373,7 +420,7 @@ export function registerAuth(
   };
 
   const forgetTries = (request: FastifyRequest) => {
-    failures.delete(throttleKey(request.ip));
+    failures.delete(throttledAs(request));
   };
 
   app.post('/api/auth/login', async (request, reply) => {
@@ -393,6 +440,16 @@ export function registerAuth(
       if (!takeSecondStep(db, code)) throw wrongCode(401);
     }
     forgetTries(request);
+    remember(request, reply);
+    return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
+  });
+
+  // Without a password, where the person said that the home network needs none.
+  app.post('/api/auth/enter', async (request, reply) => {
+    if (await containers.hasOrRefresh(request.raw.socket.remoteAddress))
+      throw new HttpError(403, 'login_from_container', LOGIN_FROM_CONTAINER_MESSAGE);
+    const open = getSetting<string>(db, PASSWORD_KEY) !== undefined && !askAtHome();
+    if (!open || !isSurelyFromHome(request)) throw new HttpError(401, 'unauthorized', 'login required');
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
   });
 
@@ -407,6 +464,7 @@ export function registerAuth(
       throw new HttpError(403, 'invalid_password', 'current password is incorrect');
     forgetTries(request);
     setSetting(db, PASSWORD_KEY, await hash(newPassword));
+    remember(request, reply);
     store.revokeAll();
     return { ok: true, sessionKey: issueSession(request, reply) } satisfies SessionIssued;
   });
@@ -420,6 +478,24 @@ export function registerAuth(
     if (!(await verify(stored, password)))
       throw new HttpError(403, 'invalid_password', 'current password is incorrect');
   };
+
+  app.get('/api/auth/at-home', async (): Promise<AtHome> => ({ ask: askAtHome() }));
+  // To ask again is always safe; not to ask takes the password, and the code where there is one.
+  app.put('/api/auth/at-home', async (request, reply): Promise<AtHome> => {
+    const { ask, password, code } = SetAtHomeBody.parse(request.body);
+    if (!ask) {
+      await confirmPassword(request, reply, password ?? '');
+      if (secondStepOn(db)) {
+        if (!code)
+          throw new HttpError(403, SECOND_STEP_REQUIRED, 'enter the code from your authenticator app');
+        if (!takeSecondStep(db, code)) throw wrongCode(403);
+      }
+      forgetTries(request);
+    }
+    setSetting(db, ASK_AT_HOME_KEY, ask);
+    return { ask };
+  });
+
   let offered: { secret: string; until: number } | null = null;
 
   app.get('/api/auth/second-step', async (): Promise<SecondStepStatus> => secondStepStatus(db));

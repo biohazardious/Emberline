@@ -54,9 +54,12 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- $hosts | uniq | join "," -}}
 {{- end -}}
 
+{{/* Empty: the private networks that pods have their addresses from, when a proxy is set up here. */}}
 {{- define "emberline.trustProxy" -}}
-{{- if not (kindIs "invalid" .Values.trustProxy) -}}{{- .Values.trustProxy -}}
-{{- else -}}{{- or .Values.ingress.enabled .Values.httpRoute.enabled -}}{{- end -}}
+{{- if eq (toString .Values.trustProxy) "true" -}}{{- fail "trustProxy: true is no longer possible. Leave it empty, or list your proxies' addresses and ranges" -}}
+{{- else if not (kindIs "invalid" .Values.trustProxy) -}}{{- .Values.trustProxy -}}
+{{- else if or .Values.ingress.enabled .Values.httpRoute.enabled -}}10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7
+{{- else -}}false{{- end -}}
 {{- end -}}
 
 {{/* (list $ "core") -> what every part's Deployment starts with, up to the pod's own fields. */}}

@@ -40,7 +40,7 @@ export function startupWarnings(
   if (env.EMBERLINE_TRUST_PROXY?.trim().toLowerCase() === 'true') {
     out.push({
       message:
-        "EMBERLINE_TRUST_PROXY=true believes any computer that connects to Emberline about a visitor's address. Give the address of your proxy instead, or make sure that Emberline is reached only through it",
+        "EMBERLINE_TRUST_PROXY=true has no effect any more: it believed any computer about a visitor's address. Set it to the address of your proxy; a notice in Emberline names the one you come through",
     });
   }
   const { invalid: invalidNetworks } = parseCidrList(env.EMBERLINE_CONTAINER_NETWORKS ?? '');

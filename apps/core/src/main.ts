@@ -2,12 +2,14 @@
  * Core entrypoint. Configuration comes from EMBERLINE_* env vars (see config.ts).
  */
 import path from 'node:path';
+import { MIN_PASSWORD_LENGTH } from '@emberline/protocol';
 import {
   ptydCommandCanceller,
   ptydCommandExecutor,
   setCommandCanceller,
   setCommandExecutor,
 } from './command-exec.js';
+import { setInitialPassword } from './auth/first-password.js';
 import { applyPendingRestore } from './backups/restore.js';
 import { previewGateSettings } from './previews/password.js';
 import { certificatesPem } from './certificates/service.js';
@@ -52,6 +54,7 @@ try {
   });
   throw error; // unreachable for a key refusal (the process exited); other errors were rethrown above
 }
+const initialPassword = await setInitialPassword(db, config.initialPassword);
 const notices = new NoticeService(db);
 // Once secrets open, before any service reads settings: what an older core stored for
 // Gemini CLI is rewritten once (and told once in a notice). A failure must not stop the start.
@@ -130,6 +133,12 @@ const app = await buildServer(
   },
   { logger: { level: config.logLevel } },
 );
+if (initialPassword === 'set')
+  app.log.info('The admin password is that of EMBERLINE_INITIAL_PASSWORD; change it in Settings');
+if (initialPassword === 'too_short')
+  app.log.error(
+    `EMBERLINE_INITIAL_PASSWORD is not used: a password has at least ${MIN_PASSWORD_LENGTH} characters. Choose one in the browser, or set a longer one and restart`,
+  );
 if (restored) app.log.info('restored the database from a backup');
 if (secrets.source === 'created') {
   app.log.info(`secrets: created ${secrets.file}; back it up separately from the database`);

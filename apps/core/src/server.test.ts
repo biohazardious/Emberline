@@ -157,11 +157,24 @@ describe('host allow-list (DNS rebinding)', () => {
   });
 
   it('checks X-Forwarded-Host instead of Host when behind a trusted proxy', async () => {
-    t = await createTestApp({ trustProxy: true, allowedHosts: ['emberline.lan'] });
+    t = await createTestApp({ trustProxy: ['127.0.0.1'], allowedHosts: ['emberline.lan'] });
     const get = (forwarded: string) =>
       t!.app.inject({ url: '/api/health', headers: { host: 'core:7420', 'x-forwarded-host': forwarded } });
     expect((await get('evil.example')).statusCode).toBe(421);
     expect((await get('emberline.lan')).statusCode).toBe(200);
+  });
+
+  it('names the proxy to trust when one it does not know sends a visitor', async () => {
+    t = await createTestApp({ allowedHosts: ['emberline.lan'] });
+    const res = await t.app.inject({
+      url: '/api/health',
+      remoteAddress: '172.18.0.9',
+      headers: { host: 'core:7420', 'x-forwarded-host': 'emberline.lan' },
+    });
+    expect([res.statusCode, res.json().message]).toEqual([
+      421,
+      expect.stringContaining('EMBERLINE_TRUST_PROXY to the address of your proxy, 172.18.0.9'),
+    ]);
   });
 
   it('parses EMBERLINE_ALLOWED_HOSTS from the environment', () => {
@@ -382,7 +395,7 @@ describe('hardening', () => {
     const saved = process.env.EMBERLINE_PREVIEW_HOST;
     try {
       delete process.env.EMBERLINE_PREVIEW_HOST;
-      t = await createTestApp({ webDir, trustProxy: true, allowedHosts: ['emberline.lan'] });
+      t = await createTestApp({ webDir, trustProxy: ['127.0.0.1'], allowedHosts: ['emberline.lan'] });
       const page = await t.app.inject({
         url: '/',
         headers: { host: '127.0.0.1:7420', 'x-forwarded-host': 'emberline.lan' },
@@ -550,7 +563,7 @@ describe('auth', () => {
   });
 
   it('uses a Secure __Host- cookie behind an HTTPS proxy (S18)', async () => {
-    t = await createTestApp({ trustProxy: true });
+    t = await createTestApp({ trustProxy: ['127.0.0.1'] });
     await setupAndLogin(t.app, 'the right password');
     const res = await t.app.inject({
       method: 'POST',
@@ -585,9 +598,9 @@ describe('auth', () => {
     });
     expect(res.statusCode).toBe(200);
     // Browsers send cookies to every port of a host: under the usual name this would replace the other's.
-    expect(res.cookies).toHaveLength(1);
-    const [cookie] = res.cookies;
-    expect(cookie!.name).toMatch(/^emberline_session_[0-9a-f]{8}$/);
+    expect(res.cookies.every(({ name }) => /^emberline_session_[0-9a-f]{8}/.test(name))).toBe(true);
+    const cookie = res.cookies.find(({ name }) => /^emberline_session_[0-9a-f]{8}$/.test(name));
+    expect(cookie).toBeDefined();
     const { app } = t;
     const projects = (name: string) =>
       app.inject({ url: '/api/projects', headers: { cookie: `${name}=${cookie!.value}` } });

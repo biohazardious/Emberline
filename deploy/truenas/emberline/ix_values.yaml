@@ -38,8 +38,8 @@ consts:
   notes_body: |
     ## First start
 
-    Open the Web UI right after the installation and choose the admin password.
-    There is no default password: whoever opens a new install first chooses it.
+    Sign in with the initial admin password you gave. Without one, open the Web UI
+    within an hour and choose it: whoever opens a new install first does.
 
     Then set up an agent under Settings > Agents.
 

@@ -15,7 +15,7 @@ import {
 import Database from 'better-sqlite3';
 import { and, eq, inArray, isNotNull, isNull, notInArray, or } from 'drizzle-orm';
 import { ASSISTANT_FILES_DIR } from '../assistant/files.js';
-import { PASSWORD_KEY } from '../auth/plugin.js';
+import { PASSWORD_KEY } from '../auth/first-password.js';
 import { computeNextCronDate } from '../cron/schedule.js';
 import { type Db, getSetting, setSetting } from '../db/index.js';
 import { deployments, projects, runs } from '../db/schema.js';

@@ -85,7 +85,7 @@ export class NoticeService extends EventEmitter<NoticeServiceEvents> {
       kind: 'unknown_proxy',
       key: UNKNOWN_PROXY,
       title: 'Emberline does not know the web server in front of it',
-      text: `Every visitor who comes through it looks like the same computer (${address}), so five wrong passwords from anyone close the sign-in for all of them for 15 minutes. Set EMBERLINE_TRUST_PROXY to the address of that web server, and have it overwrite X-Forwarded-For.`,
+      text: `Every visitor who comes through it looks like the same computer (${address}), so five wrong passwords from anyone close the sign-in for 15 minutes for every browser that never signed in before. Set EMBERLINE_TRUST_PROXY to the address of that web server, and have it overwrite X-Forwarded-For.`,
       link: null,
     });
   }

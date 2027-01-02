@@ -26,6 +26,7 @@ import {
   tickets,
 } from '../db/schema.js';
 import { conflict } from '../errors.js';
+import { ASK_AT_HOME_KEY } from '../auth/first-password.js';
 import { PREVIEW_PASSWORD_KEY } from '../previews/password.js';
 import { PENDING_PIPELINES_KEY } from '../runs/attention.js';
 import { applyRunEvent } from '../runs/lifecycle.js';
@@ -44,12 +45,13 @@ const STAGING_DIR = 'restore-staging';
 
 /**
  * Kept from the live database: a restore neither brings an old password back, nor drops the second
- * sign-in step or the password of the previews, nor changes the schedule, and Home does not take the
+ * sign-in step, the question for the password at home or the password of the previews, nor changes the schedule, and Home does not take the
  * time since the backup for an absence.
  */
 const KEPT_SETTINGS = [
   'auth.passwordHash',
   SECOND_STEP_KEY,
+  ASK_AT_HOME_KEY,
   PREVIEW_PASSWORD_KEY,
   'backups.schedule',
   'backups.state',

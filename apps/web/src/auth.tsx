@@ -108,7 +108,24 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('emberline:unauthorized', onUnauthorized);
   }, [refresh]);
 
+  // Where the home network needs no password, one that signed out stays out until they ask to come in.
+  const [leftHome, setLeftHome] = useState(false);
+  const enterHome = useCallback(async () => {
+    try {
+      setSessionKey((await api<SessionIssued>('/api/auth/enter', 'POST')).sessionKey);
+      await refresh();
+    } catch {
+      // The form with the password is there instead.
+    }
+    setLeftHome(true);
+  }, [refresh]);
+  const comesIn = state?.openAtHome === true && !leftHome;
+  useEffect(() => {
+    if (comesIn) void enterHome();
+  }, [comesIn, enterHome]);
+
   const logout = useCallback(async () => {
+    setLeftHome(true);
     try {
       // Messages quote agents; a browser that signed out gets no more of them.
       await turnOffPush().catch(() => null);
@@ -141,7 +158,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </AuthLayout>
     );
   }
-  if (!state) return <PageLoading className="splash" />;
+  if (!state || comesIn) return <PageLoading className="splash" />;
   if (state.setupRequired) {
     const onTaken = () => {
       setSetupTaken(true);
@@ -175,6 +192,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         instanceName={instanceName}
         containerId={state.containerId}
         checkReset={refresh}
+        enterHome={state.openAtHome ? enterHome : undefined}
       />
     );
   return <AuthContext.Provider value={{ logout, instanceName }}>{children}</AuthContext.Provider>;
@@ -499,6 +517,7 @@ function LoginForm({
   instanceName,
   containerId,
   checkReset,
+  enterHome,
 }: {
   onDone: () => Promise<void>;
   notice?: string;
@@ -507,6 +526,8 @@ function LoginForm({
   containerId?: string;
   /** Asks core again: once the password is reset, the page to choose a new one takes this one's place. */
   checkReset: () => Promise<unknown>;
+  /** Given where the home network needs no password. */
+  enterHome?: () => Promise<void>;
 }) {
   const [password, setPassword] = useState('');
   /** Null until core asks for the second step. */
@@ -595,6 +616,11 @@ function LoginForm({
             t('Sign in')
           )}
         </button>
+        {enterHome && (
+          <button type="button" className="btn auth-submit" onClick={() => void enterHome()}>
+            {t('Open without the password')}
+          </button>
+        )}
         <button
           type="button"
           className="auth-link"

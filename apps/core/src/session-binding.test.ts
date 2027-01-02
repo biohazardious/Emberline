@@ -78,7 +78,7 @@ describe('sessions are bound to the client address', () => {
   });
 
   it('uses X-Forwarded-For only with EMBERLINE_TRUST_PROXY', async () => {
-    t = await createTestApp({ setupFromAnywhere: true, trustProxy: true });
+    t = await createTestApp({ setupFromAnywhere: true, trustProxy: ['127.0.0.1'] });
     const cookie = await setupFrom(t, '127.0.0.1', '203.0.113.5');
     expect(
       (await get(t, '/api/projects', cookie, '127.0.0.1', { 'x-forwarded-for': '203.0.113.5' })).statusCode,
@@ -401,7 +401,11 @@ describe("session cookies from Emberline's own containers", () => {
   });
 
   it('are refused by the socket address even when a trusted proxy header names another client', async () => {
-    t = await createTestApp({ setupFromAnywhere: true, containerHosts: ['localhost'], trustProxy: true });
+    t = await createTestApp({
+      setupFromAnywhere: true,
+      containerHosts: ['localhost'],
+      trustProxy: ['127.0.0.1'],
+    });
     const cookie = await setupFrom(t, '192.0.2.10', '203.0.113.5');
     const res = await get(t, '/api/projects', cookie, '127.0.0.1', { 'x-forwarded-for': '203.0.113.5' });
     expect(res.statusCode).toBe(403);

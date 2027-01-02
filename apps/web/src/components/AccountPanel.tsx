@@ -5,6 +5,7 @@ import { api, ApiRequestError, errorMessage } from '../api';
 import { PasswordField, StrengthMeter, useAuth } from '../auth';
 import { changingKey, setSessionKey, signOut } from '../sessionKey';
 import './settings/settings-panels.css';
+import { PasswordAtHome } from './PasswordAtHome';
 import { SecondStep } from './SecondStep';
 import { SignInsList } from './SignInsList';
 import { HelpHint } from './ui/HelpHint';
@@ -146,6 +147,7 @@ export function AccountPanel() {
         </div>
       </form>
       <SecondStep />
+      <PasswordAtHome />
       <SignInsList />
     </section>
   );

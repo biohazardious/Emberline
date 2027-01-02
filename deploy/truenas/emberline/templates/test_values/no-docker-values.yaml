@@ -8,6 +8,7 @@ TZ: Europe/Istanbul
 
 emberline:
   docker_engine: false
+  initial_password: ""
   allowed_hosts: []
   session_bind_ip: false
   preview_url: http://previews.lan

@@ -4,6 +4,10 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Before you update
+
+- `EMBERLINE_TRUST_PROXY=true` has no effect any more. If you use it, set the address of your proxy instead, or a range such as `172.18.0.0/16`; otherwise Emberline may refuse the host name you open it by. The answer then names the address to set.
+
 ### Fixed
 
 - An agent's commit no longer fails now and then because Emberline looks at the same files at that moment.
