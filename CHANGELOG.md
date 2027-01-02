@@ -14,7 +14,7 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ### Added
 
-- **A new page for the analysis**: what is new comes first, and the older findings show when you ask for them. **Leave as it is** puts a finding aside for good, with a reason; it no longer counts. Ideas are listed apart. When you start an analysis, or let it start by itself, you choose whether agents read only what changed or the whole project.
+- **A new page for the analysis**: what is new comes first, and the older findings can be hidden. **Leave as it is** puts a finding aside for good, with a reason; it no longer counts. Ideas are listed apart. When you start an analysis, or let it start by itself, you choose whether agents read only what changed or the whole project.
 - **The order of tasks**: a new task can start after others, and so can an item of a plan. Plans that an agent writes name what builds on what. New tasks also take a priority.
 - **Issues stay in step**: comments come along with an issue, a task says when its issue was edited and lets you choose the text, and Azure DevOps work items can be brought in.
 - **Limits for one project**: under **Project settings → Usage** a project can have its own number of tasks at the same time and of automatic starts per day.

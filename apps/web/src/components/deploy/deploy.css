@@ -143,6 +143,13 @@
 .deploy-hint {
   display: block;
 }
+/* The label stays on one line elsewhere; here its hint is longer than a phone is wide. */
+.deploy-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.deploy-form .review-checkbox-label {
+  white-space: normal;
+}
 .deploy-waits {
   color: var(--warn);
 }

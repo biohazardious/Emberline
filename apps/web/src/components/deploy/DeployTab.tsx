@@ -67,7 +67,7 @@ function PlaceForm({
     void save({ name, serverId, folder, command, checkUrl: checkUrl.trim() || null, auto });
   };
   return (
-    <form className="form" onSubmit={submit}>
+    <form className="form deploy-form" onSubmit={submit}>
       <label className="field">
         {t('Name of the place')}
         <input

@@ -63,7 +63,7 @@ An analysis looks a whole project over. Its scans use no tokens; for the other t
 - **What agents read when it starts by itself**: only what changed since the last analysis, or the whole project. You choose the same when you start one yourself. Reading what changed is faster and uses fewer tokens; a full one also finds what earlier analyses missed.
 - **New findings for each topic, at most** is the limit for the agent, 25 unless you change it. It is a limit and no goal: a short or an empty list is fine. Findings of an earlier analysis that still hold are listed as well and do not count towards it.
 
-The report starts with what is new. **Show the older ones** brings back findings that earlier analyses had already. **Leave as it is** puts a finding aside for good, with your reason if you like: it no longer counts, and later reports keep it at their end, where you can take it up again. Ideas are listed apart and don't count as findings.
+The report begins with what is new, and marks it. **Hide the older ones** leaves out the findings that earlier analyses had already; your browser remembers that. **Leave as it is** puts a finding aside for good, with your reason if you like: it no longer counts, and later reports keep it at their end, where you can take it up again. Ideas are listed apart and don't count as findings.
 
 ## Docker engine
 
