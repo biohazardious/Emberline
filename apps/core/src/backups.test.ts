@@ -889,7 +889,8 @@ describe('the second place', () => {
     } finally {
       await ssh.close();
     }
-  });
+    // Each of its many steps connects to a real SSH server, which takes long on a busy computer.
+  }, 60_000);
 });
 
 describe('uploading a backup', () => {
