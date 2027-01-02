@@ -1,6 +1,8 @@
 import {
   type AgentId,
+  ANALYSIS_SCOPES,
   type AnalysesView,
+  type AnalysisScope,
   type AnalysisSummary,
   type AnalysisTopic,
   type AssistantRoute,
@@ -14,7 +16,7 @@ import {
 import { type FormEvent, useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
-import { TOPIC_TEXT } from '../../analysisText';
+import { SCOPE_TEXT, TOPIC_TEXT } from '../../analysisText';
 import { t } from '../../i18n';
 import { projectSettingsPath } from '../../projectSettingsSections';
 import { agentName } from '../composer/StartNotice';
@@ -53,6 +55,7 @@ export function AnalysisPicker({
     return last && view.agents.some((a) => a.agent === last.agent) ? last : null;
   });
   const [startWork, setStartWork] = useState<StartWork>(view.last?.startWork ?? 'none');
+  const [scope, setScope] = useState<AnalysisScope>(view.last?.scope ?? 'changes');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,6 +74,7 @@ export function AnalysisPicker({
       explain: explains,
       route: asks ? route : null,
       startWork: reads ? startWork : 'none',
+      scope,
     };
     try {
       onStarted(await api<AnalysisSummary>(`/api/projects/${projectId}/analyses`, 'POST', body));
@@ -134,6 +138,27 @@ export function AnalysisPicker({
           {list(DEEP_TOPICS, !reads)}
         </section>
       </div>
+      {view.canCompare && chosen.some((topic) => !isScanTopic(topic)) && (
+        <fieldset className="analysis-scope">
+          <legend>{t('How much should the agent read?')}</legend>
+          <div className="analysis-card">
+            {ANALYSIS_SCOPES.map((which) => (
+              <label key={which} className="analysis-choice">
+                <input
+                  type="radio"
+                  name="analysis-scope"
+                  checked={scope === which}
+                  onChange={() => setScope(which)}
+                />
+                <span>
+                  <strong>{SCOPE_TEXT[which].name}</strong>
+                  <span className="muted small">{SCOPE_TEXT[which].about}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {reads && scans && (
         <label className="analysis-choice analysis-explain">
           <input type="checkbox" checked={explain} onChange={() => setExplain(!explain)} />

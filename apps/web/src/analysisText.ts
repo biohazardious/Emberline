@@ -2,6 +2,7 @@ import {
   type Analysis,
   type AnalysisArea,
   type AnalysisFinding,
+  type AnalysisScope,
   type AnalysisStep,
   type AnalysisSummary,
   type AnalysisTopic,
@@ -25,6 +26,17 @@ export const TOPIC_TEXT: Record<AnalysisTopic, { name: string; about: string }> 
   ui: { name: t('Design and use'), about: t('Places that confuse, or are hard to use on a phone') },
   speed: { name: t('Speed'), about: t('Places that slow it down or work for nothing') },
   ideas: { name: t('Suggestions'), about: t('What could be added or made simpler') },
+};
+
+export const SCOPE_TEXT: Record<AnalysisScope, { name: string; about: string }> = {
+  changes: {
+    name: t('What changed'),
+    about: t('Only what is different since the last analysis. Faster, and uses fewer tokens.'),
+  },
+  full: {
+    name: t('Everything'),
+    about: t('The whole project again. It also finds what earlier analyses missed.'),
+  },
 };
 
 export const AREA_TEXT: Record<AnalysisArea, string> = {
@@ -118,11 +130,35 @@ export function comparable(
     .reverse();
 }
 
-const total = ({ counts }: AnalysisSummary): number => counts.urgent + counts.important + counts.minor;
+export const sumOf = (counts: AnalysisSummary['counts']): number =>
+  counts.urgent + counts.important + counts.minor;
+
+/** What is new against the analyses before; the whole report where there is nothing to compare with. */
+export const newCounts = (report: AnalysisSummary): AnalysisSummary['counts'] =>
+  report.fresh ?? report.counts;
+
+/** How many files agents looked at because they had changed; null when they read everything. */
+const changedFiles = ({ steps }: AnalysisSummary): number | null => {
+  const counts = steps.flatMap((step) => step.changed ?? []);
+  return counts.length > 0 ? Math.max(...counts) : null;
+};
 
 /** The report in one sentence. */
 export function reportTitle(report: AnalysisSummary): string {
   const { urgent, important, minor } = report.counts;
+  if (report.fresh) {
+    const n = sumOf(report.fresh);
+    const pressing = report.fresh.urgent;
+    if (n > 0) {
+      const first = n === 1 ? t('1 new finding.') : t('{n} new findings.', { n });
+      if (pressing === 0) return `${first} ${t('None of them is urgent.')}`;
+      if (n === 1) return t('1 new finding, and it is urgent.');
+      return pressing === 1
+        ? t('{n} new findings. 1 of them is urgent.', { n })
+        : t('{n} new findings. {urgent} of them are urgent.', { n, urgent: pressing });
+    }
+    if (urgent + important + minor > 0) return t('Nothing new was found.');
+  }
   if (urgent > 0) {
     if (important + minor === 0)
       return urgent === 1 ? t('1 thing is urgent.') : t('{n} things are urgent.', { n: urgent });
@@ -144,8 +180,38 @@ export const reportLimit = ({ steps }: AnalysisSummary): number | null =>
   steps.find((step) => step.limit !== undefined)?.limit ?? null;
 
 export function reportNote(report: AnalysisSummary): string {
-  const n = total(report);
-  const parts = n === 0 ? [] : [n === 1 ? t('1 finding.') : t('{n} findings.', { n })];
+  const n = sumOf(report.counts);
+  const older = report.fresh ? n - sumOf(report.fresh) : 0;
+  const parts: string[] = [];
+  if (older > 0) {
+    parts.push(
+      older === 1
+        ? t('1 older finding is still open.')
+        : t('{n} older findings are still open.', { n: older }),
+    );
+    const urgent = report.counts.urgent - report.fresh!.urgent;
+    if (urgent > 0)
+      parts.push(
+        urgent === 1
+          ? t('1 of the older ones is urgent.')
+          : t('{n} of the older ones are urgent.', { n: urgent }),
+      );
+  } else if (n > 0 && !report.fresh) parts.push(n === 1 ? t('1 finding.') : t('{n} findings.', { n }));
+  if (report.ideas > 0)
+    parts.push(
+      report.ideas === 1
+        ? t('1 suggestion is listed below.')
+        : t('{n} suggestions are listed below.', { n: report.ideas }),
+    );
+  const changed = changedFiles(report);
+  if (changed !== null)
+    parts.push(
+      changed === 0
+        ? t('No file changed since the last analysis, so no agent read them again.')
+        : changed === 1
+          ? t('Agents looked only at the 1 file that changed since the last analysis.')
+          : t('Agents looked only at the {n} files that changed since the last analysis.', { n: changed }),
+    );
   if (report.scheduled) parts.push(t('This analysis started by itself.'));
   if (report.falseAlarms > 0)
     parts.push(

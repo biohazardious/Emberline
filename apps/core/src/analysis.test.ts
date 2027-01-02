@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type {
@@ -10,6 +10,7 @@ import type {
 } from '@emberline/protocol';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { newLines } from './analysis/changes.js';
 import { codeFindings, packageFindings } from './analysis/findings.js';
 import { explainPrompt, readAnswer, readPrompt, wholeProject } from './analysis/reader.js';
 import { Scanners } from './analysis/scanners.js';
@@ -89,7 +90,9 @@ describe('what scanners found, in plain words', () => {
       [],
       'Türkçe',
     );
-    expect(asked).toMatch(/Türkçe[\s\S]*4\. Old one \(a\.js\)[\s\S]*leave them out:\n5\. Unwanted/);
+    expect(asked).toMatch(
+      /Türkçe[\s\S]*4\. Old one \(a\.js\)[\s\S]*leaves these as they are[^\n]*\n5\. Unwanted/,
+    );
     expect(explainPrompt([], 'English')).toContain('English');
   });
 
@@ -197,7 +200,7 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
   };
   const view = () => ok<AnalysesView>('GET', url());
   const report = (id: number) => ok<Analysis>('GET', url(`/${id}`));
-  const begin = (body: StartAnalysisBody) => ok<AnalysisSummary>('POST', url(), body);
+  const begin = (body: StartAnalysisBody) => ok<AnalysisSummary>('POST', url(), { scope: 'full', ...body });
   const over = async (id: number): Promise<Analysis> => {
     await expect
       .poll(async () => (await report(id)).state, { timeout: 20_000, interval: 30 })
@@ -299,6 +302,7 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
       explain: false,
       route: null,
       startWork: 'none',
+      scope: 'full',
     });
   });
 
@@ -335,7 +339,10 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     expect(readFileSync(path.join(tools, 'args'), 'utf8')).toContain('Read,Glob,Grep');
     const [crash, cart] = first.findings;
     expect(crash).toMatchObject({ problem: 'It crashes.', line: null, sensitive: false });
-    const hidden = await ok<Analysis>('PATCH', url(`/${first.id}/findings/${cart!.id}`), { hidden: true });
+    const hidden = await ok<Analysis>('PATCH', url(`/${first.id}/findings/${cart!.id}`), {
+      hidden: true,
+      reason: 'It is only a demo.',
+    });
     expect(hidden.counts).toEqual({ urgent: 1, important: 0, minor: 0 });
 
     // One is reported again in other words, the hidden one all the same.
@@ -349,10 +356,11 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     const second = await look({ topics: ['bugs'] });
     expect(readFileSync(path.join(tools, 'asked'), 'utf8')).toContain(`${crash!.id}. It crashes.`);
     expect(second.closed).toBe(0);
-    expect(second.findings.map((f) => [f.problem, f.hidden])).toEqual([
-      ['It still crashes.', false],
-      ['The cart again.', true],
+    expect(second.findings.map((f) => [f.problem, f.hidden, f.leftReason])).toEqual([
+      ['It still crashes.', false, null],
+      ['The cart again.', true, 'It is only a demo.'],
     ]);
+    expect(second.fresh).toEqual({ urgent: 0, important: 0, minor: 0 });
 
     // What it says nothing of stays; what it calls fixed goes.
     const [crash2] = second.findings;
@@ -362,6 +370,68 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     const again = (await report(now)).findings.find((f) => f.problem === crash2!.problem)!;
     agent({ findings: [], fixed: [again.id] });
     expect(await look({ topics: ['bugs'] })).toMatchObject({ closed: 1, counts: { important: 0 } });
+  });
+
+  it('reads only what changed since the last time, when that is enough', async () => {
+    agent({ findings: [thought()], fixed: [] });
+    const asked = () => readFileSync(path.join(tools, 'asked'), 'utf8');
+    const first = await look({ topics: ['bugs', 'ideas'], scope: 'changes' });
+    expect(first.fresh).toBeNull();
+    expect(first.steps[0]!.changed).toBeUndefined();
+    expect(asked()).toContain('as a whole and find');
+    // An idea is no fault.
+    expect(first).toMatchObject({ counts: { important: 1 }, ideas: 1 });
+    expect((await view()).canCompare).toBe(true);
+
+    rmSync(path.join(tools, 'asked'));
+    const same = await look({ topics: ['bugs'], scope: 'changes' });
+    expect(same).toMatchObject({ tokens: 0, closed: 0, steps: [{ changed: 0, found: 1 }] });
+    expect(same.findings[0]!.by).toBe(first.findings[0]!.by);
+    expect(existsSync(path.join(tools, 'asked'))).toBe(false);
+
+    commit({ 'cart.js': '\n\nlet cart;\ncart = 1;\ncart = 2;\n' });
+    writeFileSync(path.join(shop.path, 'new.js'), 'x');
+    agent({ findings: [thought({ problem: 'It is always 2.', line: 5 })], fixed: [] });
+    const next = await look({ topics: ['bugs', 'speed'], scope: 'changes' });
+    expect(next).toMatchObject({
+      steps: [{ changed: 2, found: 2 }, { topic: 'speed' }],
+      // Nobody looked for what is slow before.
+      fresh: { important: 2 },
+      counts: { important: 3 },
+    });
+    expect(next.steps[1]!.changed).toBeUndefined();
+    expect(next.findings.find((f) => f.problem === 'It is always 2.')!.fresh).toBe(true);
+    expect(next.findings.find((f) => f.topic === 'bugs' && f.line === 3)!.fresh).toBe(false);
+    await look({ topics: ['bugs'], scope: 'full' });
+    expect(asked()).toContain('as a whole and find');
+  });
+
+  it('tells an agent where the new lines are', () => {
+    const diff = [
+      'diff --git a/a.js b/a.js',
+      '--- a/a.js',
+      '+++ b/a.js',
+      '@@ -3 +3,2 @@ function x',
+      '-old',
+      '+++ b/not-a-file.js',
+      '+new',
+      '@@ -9,2 +9,0 @@',
+      '-x',
+      '-y',
+      '--- a/gone.js',
+      '+++ /dev/null',
+      '@@ -1 +0,0 @@',
+      '-z',
+      '--- /dev/null',
+      '+++ b/with space.js\t',
+      '@@ -0,0 +1 @@',
+      '+q',
+      '\\ No newline at end of file',
+    ].join('\n');
+    expect([...newLines(diff)]).toEqual([
+      ['a.js', '3-4, after 9'],
+      ['with space.js', '1'],
+    ]);
   });
 
   it('gives a small project to a local model in one piece', async () => {
@@ -511,7 +581,7 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     agent({ findings: [], fixed: [] });
     expect(await look({ topics: ['bugs'] })).toMatchObject({ falseAlarms: 1, counts: { important: 0 } });
     expect(readFileSync(path.join(tools, 'asked'), 'utf8')).toMatch(
-      /leave them out:\n\d+\. The cart forgets/,
+      /leaves these as they are.*\n\d+\. The cart forgets/,
     );
   });
 
@@ -701,6 +771,7 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
       scheduled: true,
       cron: '0 3 * * *',
       topics: ['bugs'],
+      scope: 'full',
     });
     expect(Date.parse(on.nextAt!)).toBeGreaterThan(Date.now());
     expect((await h.api('GET', '/api/upcoming')).json()).toMatchObject([

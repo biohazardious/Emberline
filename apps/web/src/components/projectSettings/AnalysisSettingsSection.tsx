@@ -1,4 +1,6 @@
 import {
+  ANALYSIS_SCOPES,
+  type AnalysisScope,
   type AnalysisSettingsView,
   type AnalysisTopic,
   DEEP_TOPICS,
@@ -8,7 +10,7 @@ import {
   type UpdateAnalysisSettingsBody,
 } from '@emberline/protocol';
 import { type FormEvent, useState } from 'react';
-import { TOPIC_TEXT } from '../../analysisText';
+import { SCOPE_TEXT, TOPIC_TEXT } from '../../analysisText';
 import { api, errorMessage } from '../../api';
 import { useApi } from '../../hooks/useApi';
 import { t } from '../../i18n';
@@ -110,6 +112,28 @@ export function AnalysisSettingsSection({ project }: { project: Project }) {
                 );
               })}
             </fieldset>
+          )}
+          {data.scheduled && (
+            <SettingRow
+              htmlFor="analysis-scope"
+              label={t('What agents read when it starts by itself')}
+              summary={SCOPE_TEXT[data.scope].about}
+              control={
+                <Select
+                  id="analysis-scope"
+                  className="input"
+                  value={data.scope}
+                  disabled={saving}
+                  onChange={(scope) => void save({ scope: scope as AnalysisScope })}
+                >
+                  {ANALYSIS_SCOPES.map((scope) => (
+                    <option key={scope} value={scope}>
+                      {SCOPE_TEXT[scope].name}
+                    </option>
+                  ))}
+                </Select>
+              }
+            />
           )}
           <SettingRow
             htmlFor="analysis-limit"

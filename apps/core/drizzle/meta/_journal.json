@@ -484,6 +484,13 @@
       "when": 1798837620267,
       "tag": "0068_project_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1798897433036,
+      "tag": "0069_analysis_left_and_fresh",
+      "breakpoints": true
     }
   ]
 }

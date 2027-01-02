@@ -15,6 +15,7 @@ import {
   DEEP_TOPICS,
   type DeepTopic,
   FINDING_LEVELS,
+  type FindingCounts,
   FindingIssueBody,
   FindingTasksBody,
   isScanTopic,
@@ -45,6 +46,7 @@ import { knownSecrets } from '../secrets/known.js';
 import { maskSecrets } from '../secrets/patterns.js';
 import { clipText, stripControlChars } from '../text/control-chars.js';
 import type { TicketService } from '../tickets/service.js';
+import { changedSince, type ChangedFile, headOf } from './changes.js';
 import { byLevel, type FoundThing, maybeSecret } from './findings.js';
 import { analysisSettings, changeAnalysisSettings, dueAnalyses } from './schedule.js';
 import { DEFAULT_LIMIT, NobodyReads, projectFiles, ProjectReader, type Where } from './reader.js';
@@ -54,6 +56,17 @@ import { SCANNER_NAMES, SCANNER_OF, type Scanners } from './scanners.js';
 type Row = typeof analyses.$inferSelect;
 type FindingRow = typeof analysisFindings.$inferSelect;
 type Step = AnalysisStep['topic'];
+/** What the numbers of a report are made of. */
+const COUNTED = {
+  analysisId: analysisFindings.analysisId,
+  topic: analysisFindings.topic,
+  area: analysisFindings.area,
+  level: analysisFindings.level,
+  hidden: analysisFindings.hidden,
+  falseAlarm: analysisFindings.falseAlarm,
+  fresh: analysisFindings.fresh,
+};
+type Counted = Pick<FindingRow, keyof typeof COUNTED>;
 
 /** Reports that are kept for each project. */
 const KEPT = 10;
@@ -92,8 +105,14 @@ const placeIn = (cwd: string, file: string | null | undefined): string | null =>
     .replace(/^\.?\/+/, '')
     .slice(0, 300) || null;
 
-/** What counts: neither hidden by the person nor a false alarm. */
-const stands = (f: FindingRow): boolean => !f.hidden && !f.falseAlarm;
+/** What counts: neither left as it is by the person nor a false alarm. */
+const stands = (f: Pick<FindingRow, 'hidden' | 'falseAlarm'>): boolean => !f.hidden && !f.falseAlarm;
+
+/** What agents start on by themselves; an idea is for the person to choose. */
+const isFault = (f: Pick<FindingRow, 'area'>): boolean => f.area !== 'ideas';
+
+const newThings = (n: number): string =>
+  n === 0 ? 'It found nothing new.' : n === 1 ? 'It found 1 new thing.' : `It found ${n} new things.`;
 
 const execIdOf = (id: number, topic: Step) => `analysis-${id}-${topic}`;
 
@@ -178,9 +197,17 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       .sort(byLevel);
   }
 
-  private summary(row: Row, findings = this.findings(row.id)): AnalysisSummary {
+  private counted(id: number): Counted[] {
+    return this.db.select(COUNTED).from(analysisFindings).where(eq(analysisFindings.analysisId, id)).all();
+  }
+
+  private summary(row: Row, findings: readonly Counted[] = this.counted(row.id)): AnalysisSummary {
     const shown = findings.filter(stands);
-    const count = (level: FindingRow['level']) => shown.filter((f) => f.level === level).length;
+    const faults = shown.filter(isFault);
+    const count = (of: readonly Counted[]): FindingCounts => {
+      const at = (level: FindingRow['level']) => of.filter((f) => f.level === level).length;
+      return { urgent: at('urgent'), important: at('important'), minor: at('minor') };
+    };
     return {
       id: row.id,
       state: row.state,
@@ -189,7 +216,10 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
           ? step
           : { ...step, found: shown.filter((f) => f.topic === step.topic).length },
       ),
-      counts: { urgent: count('urgent'), important: count('important'), minor: count('minor') },
+      counts: count(faults),
+      // A topic that nobody looked at before brings only new ones.
+      fresh: findings.some((f) => f.fresh !== null) ? count(faults.filter((f) => f.fresh !== false)) : null,
+      ideas: shown.length - faults.length,
       falseAlarms: findings.filter((f) => f.falseAlarm && !f.hidden).length,
       closed: row.closed,
       tokens: row.tokens,
@@ -237,8 +267,21 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   view(projectId: string): AnalysesView {
     this.project(projectId);
     const last = StartAnalysisBody.safeParse(readProjectSettings(this.db, projectId).analysis);
+    const rows = this.rows(projectId);
+    const counted = new Map<number, Counted[]>(rows.map((row) => [row.id, []]));
+    const found = this.db
+      .select(COUNTED)
+      .from(analysisFindings)
+      .where(inArray(analysisFindings.analysisId, [...counted.keys()]))
+      .all();
+    for (const f of found) counted.get(f.analysisId)!.push(f);
     return {
-      analyses: this.rows(projectId).map((row) => this.summary(row)),
+      analyses: rows.map((row) => this.summary(row, counted.get(row.id))),
+      canCompare: rows.some(
+        ({ commit, steps }) =>
+          commit !== null &&
+          steps.some(({ topic, state }) => topic !== 'explain' && !isScanTopic(topic) && state === 'done'),
+      ),
       agents: this.reader.agents(projectId),
       automatic: this.reader.automatic(projectId),
       settings: analysisSettings(this.db, projectId, this.timeZone),
@@ -313,6 +356,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       topics: settings.topics ?? possible,
       explain: automatic !== null && (last?.explain ?? true),
       route: last?.route ?? null,
+      scope: settings.scope,
     };
   }
 
@@ -325,7 +369,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   }
 
   private launch(projectId: string, input: StartAnalysisBody, scheduled: boolean): AnalysisSummary {
-    const { topics, explain, route } = StartAnalysisBody.parse(input);
+    const { topics, explain, route, scope } = StartAnalysisBody.parse(input);
     const wanted = [...new Set(topics)];
     this.project(projectId);
     const [latest, ...older] = this.rows(projectId);
@@ -361,7 +405,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       if (old.length > 0) tx.delete(analyses).where(inArray(analyses.id, old)).run();
       return tx
         .insert(analyses)
-        .values({ projectId, steps: order.map(step), route, scheduled, createdAt: new Date() })
+        .values({ projectId, steps: order.map(step), route, scheduled, scope, createdAt: new Date() })
         .returning()
         .get();
     });
@@ -504,6 +548,12 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   private async work(id: number, topic: Step, stopped: () => boolean): Promise<void> {
     const row = this.now(id)!;
     const cwd = this.project(row.projectId).path;
+    // Before anything is read: what changes meanwhile is for the next one.
+    if (row.commit === null) {
+      const commit = await headOf(cwd);
+      if (this.now(id)?.commit === null) this.change(id, { commit });
+    }
+    if (stopped()) throw new Error('The analysis was stopped.');
     const execId = execIdOf(id, topic);
     const { language } = getFactorySettings(this.db);
     const where: Where = {
@@ -531,7 +581,19 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     // Files that cannot be listed are left to the agent.
     const files = await projectFiles(where.cwd).catch(() => null);
     if (files?.length === 0) return this.setStep(id, topic, { state: 'done', nothing: true });
-    const before = this.before(where.projectId, id, topic) ?? [];
+    const last = this.lastLook(where.projectId, id, topic);
+    const before = last ? this.findings(last.id).filter((f) => f.topic === topic) : [];
+    let changed: ChangedFile[] | null = null;
+    if (this.now(id)?.scope === 'changes' && last?.commit) {
+      changed = await changedSince(where.cwd, last.commit);
+      if (where.stopped()) throw new Error('The analysis was stopped.');
+    }
+    if (changed?.length === 0) {
+      // The same files: what was found stays, and no agent is asked.
+      this.save(id, topic, '', before);
+      this.setStep(id, topic, { state: 'done', changed: 0 });
+      return;
+    }
     // What only an agent took for a false alarm may be reported: this one may see a hole there.
     const others = () =>
       this.findings(id).filter((f) => f.topic !== topic && !(f.falseAlarm && f.judge === 'agent'));
@@ -542,6 +604,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
       others(),
       where,
       limit,
+      changed,
     );
     if (where.stopped()) throw new Error('The analysis was stopped.');
     const used = new Set<number>();
@@ -578,7 +641,12 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     // What it was asked about and said nothing of stays; those hidden stay hidden.
     const kept = before.filter((b) => !used.has(b.id) && !answer.fixed.includes(b.id));
     this.save(id, topic, by, [...found, ...kept].sort(byLevel));
-    this.setStep(id, topic, { state: 'done', by, passed: this.passed(passed) }, tokens);
+    this.setStep(
+      id,
+      topic,
+      { state: 'done', by, passed: this.passed(passed), changed: changed?.length },
+      tokens,
+    );
   }
 
   private passed(passed: readonly PassedOver[]): PassedOver[] | undefined {
@@ -650,20 +718,35 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
 
   /** The findings of the last analysis before this one that looked at this; null when none did. */
   private before(projectId: string, id: number, topic: AnalysisTopic): FindingRow[] | null {
-    const row = this.db
+    const row = this.lastLook(projectId, id, topic);
+    return row ? this.findings(row.id).filter((f) => f.topic === topic) : null;
+  }
+
+  private lastLook(projectId: string, id: number, topic: AnalysisTopic): Row | undefined {
+    return this.db
       .select()
       .from(analyses)
       .where(and(eq(analyses.projectId, projectId), lt(analyses.id, id)))
       .orderBy(desc(analyses.id))
       .all()
       .find((r) => r.steps.some((step) => step.topic === topic && step.state === 'done'));
-    return row ? this.findings(row.id).filter((f) => f.topic === topic) : null;
   }
 
   /** Stores what one step found. What the person did with the same finding before still holds. */
   private save(id: number, topic: AnalysisTopic, by: string, found: readonly FoundThing[]): void {
     const { projectId } = this.now(id)!;
-    const before = new Map((this.before(projectId, id, topic) ?? []).map((f) => [f.mark, f]));
+    const last = this.before(projectId, id, topic);
+    const before = new Map((last ?? []).map((f) => [f.mark, f]));
+    // A scanner's warning may be missing in one report and stand in the next: that one is not new.
+    const met = new Set(
+      this.db
+        .selectDistinct({ mark: analysisFindings.mark })
+        .from(analysisFindings)
+        .innerJoin(analyses, eq(analyses.id, analysisFindings.analysisId))
+        .where(and(eq(analyses.projectId, projectId), lt(analyses.id, id), eq(analysisFindings.topic, topic)))
+        .all()
+        .map((f) => f.mark),
+    );
     const clean = this.cleaner();
     this.db.transaction((tx) => {
       tx.delete(analysisFindings)
@@ -691,9 +774,11 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
             file: f.file,
             line: f.line,
             detail: clean(f.detail),
-            by,
+            by: f.by ?? by,
             mark: f.mark,
+            fresh: last === null ? null : !met.has(f.mark),
             hidden: known?.hidden ?? false,
+            leftReason: known?.leftReason ?? null,
             places: f.places,
             ...(covered
               ? { falseAlarm: known.falseAlarm, judge: known.judge, alarmReason: known.alarmReason }
@@ -726,16 +811,11 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   /** One that started by itself tells only what the person has not heard yet. */
   private tellNew(row: Row): void {
     if (row.steps.every((step) => step.state === 'failed')) return this.tell(row, '');
-    const known = new Set(
-      row.steps.flatMap(({ topic }) =>
-        topic === 'explain' ? [] : (this.before(row.projectId, row.id, topic) ?? []).map((f) => f.mark),
-      ),
-    );
-    const fresh = this.findings(row.id).filter((f) => stands(f) && !known.has(f.mark));
+    const fresh = this.counted(row.id).filter((f) => stands(f) && f.fresh !== false);
     if (fresh.length === 0) return;
     this.tell(
       row,
-      fresh.length === 1 ? 'It found 1 new thing.' : `It found ${fresh.length} new things.`,
+      newThings(fresh.length),
       fresh.some((f) => f.level === 'urgent'),
     );
   }
@@ -745,7 +825,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     const chosen = StartAnalysisBody.safeParse(readProjectSettings(this.db, projectId).analysis).data;
     const levels = FINDING_LEVELS.slice(0, START_WORK.indexOf(chosen?.startWork ?? 'none'));
     const wanted = this.findings(id).filter(
-      (f) => stands(f) && f.ticketId === null && levels.includes(f.level),
+      (f) => stands(f) && isFault(f) && f.ticketId === null && levels.includes(f.level),
     );
     if (wanted.length === 0) return '';
     try {
@@ -762,18 +842,20 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   }
 
   private tell(row: Row, work: string, urgent?: boolean): void {
-    const { counts, steps } = this.summary(row);
+    const { counts, fresh, steps } = this.summary(row);
     const { name } = this.project(row.projectId);
     const all = counts.urgent + counts.important + counts.minor;
     const failed = steps.every((step) => step.state === 'failed');
     const found =
-      counts.urgent === 1
-        ? 'One thing is urgent.'
-        : counts.urgent > 1
-          ? `${counts.urgent} things are urgent.`
-          : all > 0
-            ? 'Nothing is urgent.'
-            : 'No problem was found.';
+      fresh && counts.urgent === 0
+        ? newThings(fresh.urgent + fresh.important + fresh.minor)
+        : counts.urgent === 1
+          ? 'One thing is urgent.'
+          : counts.urgent > 1
+            ? `${counts.urgent} things are urgent.`
+            : all > 0
+              ? 'Nothing is urgent.'
+              : 'No problem was found.';
     this.deps.notify?.(`analysis:${row.id}:${row.finishedAt?.getTime()}`, {
       event: 'run_finished',
       title: failed ? `The analysis of ${name} did not work` : `The analysis of ${name} is finished`,
@@ -823,9 +905,15 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   update(projectId: string, id: number, finding: number, input: unknown): Analysis {
     const change = UpdateFindingBody.parse(input);
     const row = this.finding(projectId, id, finding);
-    this.setFinding(projectId, row, 'hidden' in change ? change : { ...change, judge: 'person' });
+    this.setFinding(
+      projectId,
+      row,
+      'hidden' in change
+        ? { hidden: change.hidden, leftReason: (change.hidden && change.reason) || null }
+        : { ...change, judge: 'person' },
+    );
     // An agent that waits for its turn has nothing to fix there.
-    if ('falseAlarm' in change && change.falseAlarm && row.ticketId)
+    if (('hidden' in change ? change.hidden : change.falseAlarm) && row.ticketId)
       this.deps.tickets.leaveUnstarted(projectId, [row.ticketId]);
     return this.get(projectId, id);
   }
@@ -847,9 +935,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
   async createTasks(projectId: string, id: number, input: unknown): Promise<Analysis> {
     const { findings, start } = FindingTasksBody.parse(input);
     // One may have become a false alarm since the page was loaded.
-    const wanted = findings
-      .map((finding) => this.finding(projectId, id, finding))
-      .filter((f) => !f.falseAlarm);
+    const wanted = findings.map((finding) => this.finding(projectId, id, finding)).filter(stands);
     await this.makeTasks(projectId, wanted, start);
     return this.get(projectId, id);
   }

@@ -41,6 +41,8 @@ export const AnalysisStep = z.object({
   topic: z.union([AnalysisTopic, z.literal('explain')]),
   /** How many new findings an agent may write for the topic; absent for scans and in older reports. */
   limit: z.number().int().positive().optional(),
+  /** It looked only at what changed since the analysis before: in so many files. Absent: at everything. */
+  changed: z.number().int().nonnegative().optional(),
   state: z.enum(['waiting', 'running', 'done', 'failed', 'stopped']),
   found: z.number().int().nonnegative(),
   /** There was nothing to look at, such as a project without packages. */
@@ -69,7 +71,12 @@ export const AnalysisFinding = z.object({
   by: z.string(),
   /** Telling strangers of it would help an attacker. */
   sensitive: z.boolean(),
+  /** The person leaves it as it is: it is listed apart, does not count, and no agent starts on it. */
   hidden: z.boolean(),
+  /** Why, in the person's words. */
+  leftReason: z.string().nullable(),
+  /** No analysis before this one had it; null when none before looked at its topic. */
+  fresh: z.boolean().nullable(),
   /** What it warns of cannot happen here: it is listed apart, does not count, and no agent starts on it. */
   falseAlarm: z.boolean(),
   /** Who said whether it is one; what a person said holds in later analyses. Null: nobody did. */
@@ -91,12 +98,19 @@ export const AnalysisFinding = z.object({
 });
 export type AnalysisFinding = z.infer<typeof AnalysisFinding>;
 
+export const FindingCounts = z.object({ urgent: z.number(), important: z.number(), minor: z.number() });
+export type FindingCounts = z.infer<typeof FindingCounts>;
+
 export const AnalysisSummary = z.object({
   id: z.number().int(),
   state: z.enum(['running', 'done', 'stopped']),
   steps: z.array(AnalysisStep),
-  /** Without the hidden ones and the false alarms. */
-  counts: z.object({ urgent: z.number(), important: z.number(), minor: z.number() }),
+  /** Without the ones left as they are, the false alarms and the ideas. */
+  counts: FindingCounts,
+  /** Those of `counts` that no analysis before had; null when there is nothing to compare with. */
+  fresh: FindingCounts.nullable(),
+  /** Ideas are no faults, so they are counted apart. */
+  ideas: z.number().int().nonnegative(),
   falseAlarms: z.number().int().nonnegative(),
   /** Findings of the analysis before that are gone; null when nothing was looked at before. */
   closed: z.number().int().nonnegative().nullable(),
@@ -121,6 +135,11 @@ export const START_WORK = ['none', 'urgent', 'important', 'all'] as const;
 export const StartWork = z.enum(START_WORK);
 export type StartWork = z.infer<typeof StartWork>;
 
+/** How much an agent reads: what changed since the last analysis, or everything. The scans look at everything. */
+export const ANALYSIS_SCOPES = ['changes', 'full'] as const;
+export const AnalysisScope = z.enum(ANALYSIS_SCOPES);
+export type AnalysisScope = z.infer<typeof AnalysisScope>;
+
 export const StartAnalysisBody = z.object({
   topics: z.array(AnalysisTopic).min(1).max(AnalysisTopic.options.length),
   /** An agent explains what the scanners found. */
@@ -128,6 +147,8 @@ export const StartAnalysisBody = z.object({
   /** Who reads the project; null: Emberline chooses. */
   route: AssistantRoute.nullable().default(null),
   startWork: StartWork.default('none'),
+  /** Without an analysis before, everything is read. */
+  scope: AnalysisScope.default('changes'),
 });
 export type StartAnalysisBody = z.input<typeof StartAnalysisBody>;
 
@@ -140,6 +161,8 @@ export const AnalysisSettings = z.object({
   topics: z.array(AnalysisTopic).min(1).max(AnalysisTopic.options.length).nullable(),
   /** How many new findings an agent may write for each topic. */
   maxFindings: z.number().int().min(1).max(MAX_FINDING_LIMIT),
+  /** How much one that starts by itself reads. */
+  scope: AnalysisScope,
 });
 export type AnalysisSettings = z.infer<typeof AnalysisSettings>;
 
@@ -164,6 +187,8 @@ export const AnalysesView = z.object({
   /** Who reads it when nobody is chosen; null when no agent can. */
   automatic: z.string().nullable(),
   settings: AnalysisSettingsView,
+  /** An analysis before this one tells where the changes begin. */
+  canCompare: z.boolean(),
   /** What was chosen the last time; null before the first. */
   last: z
     .object({
@@ -171,6 +196,7 @@ export const AnalysesView = z.object({
       explain: z.boolean(),
       route: AssistantRoute.nullable(),
       startWork: StartWork,
+      scope: AnalysisScope,
     })
     .nullable(),
 });
@@ -200,7 +226,7 @@ export type FindingIssueBody = z.input<typeof FindingIssueBody>;
 
 /** One of the two. */
 export const UpdateFindingBody = z.union([
-  z.strictObject({ hidden: z.boolean() }),
+  z.strictObject({ hidden: z.boolean(), reason: z.string().trim().max(300).optional() }),
   z.strictObject({ falseAlarm: z.boolean() }),
 ]);
 export type UpdateFindingBody = z.input<typeof UpdateFindingBody>;

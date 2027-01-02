@@ -14,6 +14,7 @@ const DEFAULTS: AnalysisSettings = {
   cron: '0 3 * * 1',
   topics: null,
   maxFindings: DEFAULT_LIMIT,
+  scope: 'changes',
 };
 /** An analysis can take an hour and many tokens. */
 const LEAST_GAP_MS = 60 * 60_000;

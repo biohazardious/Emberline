@@ -3276,6 +3276,7 @@ const tr: Catalog = {
   'The analysis was stopped.': 'Analiz durduruldu.',
   'The analysis of {project} did not work': '{project} analizi olmadı',
   'The analysis of {project} could not start by itself': '{project} analizi kendiliğinden başlayamadı',
+  'It found nothing new.': 'Yeni bir şey bulmadı.',
   'It found 1 new thing.': 'Yeni 1 şey buldu.',
   'Password for previews': 'Önizlemeler için parola',
   Open: 'Aç',

@@ -1,5 +1,6 @@
 import type {
   AnalysisArea,
+  AnalysisScope,
   AnalysisStep,
   AnalysisTopic,
   AssistantMessage,
@@ -977,6 +978,9 @@ export const analyses = sqliteTable(
     route: text('route', { mode: 'json' }).$type<AssistantRoute>(),
     /** Findings of the analysis before that are gone; null when nothing was looked at before. */
     closed: integer('closed'),
+    /** The commit it looked at; null when it is not known. */
+    commit: text('commit'),
+    scope: text('scope').$type<AnalysisScope>().notNull().default('full'),
     tokens: integer('tokens').notNull().default(0),
     /** It started by itself. */
     scheduled: integer('scheduled', { mode: 'boolean' }).notNull().default(false),
@@ -1005,7 +1009,11 @@ export const analysisFindings = sqliteTable(
     by: text('by').notNull(),
     /** The same finding has the same mark in every analysis of the project. */
     mark: text('mark').notNull(),
+    /** The person leaves it as it is, and why. */
     hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    leftReason: text('left_reason'),
+    /** No analysis before had it; null: none before looked at its topic. */
+    fresh: integer('fresh', { mode: 'boolean' }),
     /** How many places or vulnerabilities it stands for: a verdict does not cover new ones. Null: not known. */
     places: integer('places'),
     falseAlarm: integer('false_alarm', { mode: 'boolean' }).notNull().default(false),
@@ -1015,7 +1023,10 @@ export const analysisFindings = sqliteTable(
     issueNumber: integer('issue_number'),
     issueUrl: text('issue_url'),
   },
-  (t) => [index('analysis_findings_analysis_idx').on(t.analysisId)],
+  (t) => [
+    index('analysis_findings_analysis_idx').on(t.analysisId),
+    index('analysis_findings_ticket_idx').on(t.ticketId),
+  ],
 );
 
 /** Archived run deliverables (APKs, installers, firmware). Rows outlive their run on purpose, so `runId` has no foreign key. */

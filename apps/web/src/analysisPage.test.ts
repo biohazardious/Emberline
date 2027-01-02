@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import type * as ApiModule from './api';
 import { progressText, replacements, reportTitle } from './analysisText';
-import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, waitFor } from './domRender';
+import { apiRoutes, cleanup, click, getButton, queryButton, renderDom, typeInto, waitFor } from './domRender';
 import { AnalysisPage } from './pages/AnalysisPage';
 
 vi.mock('./api', async (importOriginal) => ({
@@ -35,6 +35,8 @@ const summary = (fields: Partial<AnalysisSummary> = {}): AnalysisSummary => ({
   state: 'done',
   steps: [step()],
   counts: { urgent: 0, important: 0, minor: 0 },
+  fresh: null,
+  ideas: 0,
   falseAlarms: 0,
   closed: null,
   tokens: 0,
@@ -57,6 +59,8 @@ const finding = (fields: Partial<AnalysisFinding> = {}): AnalysisFinding => ({
   by: 'Claude',
   sensitive: true,
   hidden: false,
+  leftReason: null,
+  fresh: null,
   falseAlarm: false,
   judge: null,
   alarmReason: null,
@@ -73,9 +77,11 @@ const view = (fields: Partial<AnalysesView> = {}): AnalysesView => ({
     cron: '0 3 * * 1',
     topics: null,
     maxFindings: 25,
+    scope: 'changes',
     nextAt: null,
     timeZone: 'UTC',
   },
+  canCompare: false,
   last: null,
   ...fields,
 });
@@ -114,10 +120,11 @@ const show = async (routes: Record<string, unknown>, path = '/projects/p1/analys
   return (await renderDom(createElement(AnalysisPage, { projectId: 'p1' }), { path })).container;
 };
 const report = (findings: AnalysisFinding[], issues: AnalysisIssues, fields: Partial<Analysis> = {}) => {
-  const count = (level: string) =>
-    findings.filter((f) => f.level === level && !f.hidden && !f.falseAlarm).length;
+  const standing = findings.filter((f) => !f.hidden && !f.falseAlarm);
+  const count = (level: string) => standing.filter((f) => f.level === level && f.area !== 'ideas').length;
   const one = summary({
     counts: { urgent: count('urgent'), important: count('important'), minor: count('minor') },
+    ideas: standing.filter((f) => f.area === 'ideas').length,
     falseAlarms: findings.filter((f) => f.falseAlarm).length,
     ...fields,
   });
@@ -152,8 +159,23 @@ describe('choosing', () => {
       explain: true,
       route: null,
       startWork: 'urgent',
+      scope: 'changes',
     });
     await waitFor(() => expect(container.textContent).toContain('Looking at your project'));
+  });
+
+  it('asks how much to read once there is something to compare with', async () => {
+    const container = await show(
+      {
+        [`GET ${LIST}`]: view({ analyses: [summary()], canCompare: true }),
+        [`POST ${LIST}`]: summary({ state: 'running' }),
+      },
+      '/projects/p1/analysis?new=1',
+    );
+    await waitFor(() => expect(container.querySelectorAll('input[type=radio]')).toHaveLength(2));
+    await click(container.querySelectorAll('input[type=radio]')[1]!);
+    await click(getButton('Start 8 analyses'));
+    expect(sent[`POST ${LIST}`]).toMatchObject({ scope: 'full' });
   });
 
   it('offers only the scans without an agent', async () => {
@@ -175,15 +197,17 @@ describe('the report', () => {
         GITHUB,
       ),
     );
-    await waitFor(() => expect(container.textContent).toContain('1 thing is urgent, the rest can wait.'));
+    await waitFor(() => expect(container.textContent).toContain('1 thing is urgent.'));
     expect(container.textContent).not.toContain('The number is enough.');
     await click(container.querySelector('.analysis-finding-main')!);
     expect(container.textContent).toContain('The number is enough.');
     expect(container.querySelector('a.mono')?.getAttribute('href')).toBe(
       '/projects/p1/code?file=src%2Forders.ts',
     );
-    // One topic alone.
-    await click(getButton(/^Suggestions/));
+    // A suggestion is listed apart, and one topic stands alone.
+    expect(container.textContent).toContain('1 suggestion is listed below.');
+    expect(container.querySelectorAll('article')).toHaveLength(2);
+    await click(getButton(/^Security/));
     expect(container.querySelectorAll('article')).toHaveLength(1);
   });
 
@@ -347,7 +371,42 @@ describe('the report', () => {
     expect(sent).toHaveProperty([`POST ${LIST}/4/retry`]);
   });
 
-  it('opens the one of the address, and keeps hidden findings out of sight', async () => {
+  it('puts what is new first, and hides what is older', async () => {
+    const container = await show(
+      report(
+        [finding({ fresh: false, problem: 'Old hole.' }), finding({ id: 2, fresh: true, level: 'minor' })],
+        GITHUB,
+        { fresh: { urgent: 0, important: 0, minor: 1 } },
+      ),
+    );
+    await waitFor(() => expect(container.textContent).toContain('1 new finding. None of them is urgent.'));
+    expect(container.textContent).toContain('1 older finding is still open. 1 of the older ones is urgent.');
+    await click(getButton('Hide the older ones (1)'));
+    expect(container.textContent).not.toContain('Old hole.');
+    await click(getButton('Show the older ones (1)'));
+    expect(container.textContent).toContain('Old hole.');
+  });
+
+  it('leaves a finding as it is, with the reason', async () => {
+    const left = finding({ hidden: true, leftReason: 'Only on my network.' });
+    const container = await show({
+      ...report([finding()], GITHUB),
+      [`PATCH ${LIST}/4/findings/1`]: { ...summary(), dayLimit: false, findings: [left] },
+    });
+    await waitFor(() => expect(container.querySelector('article')).toBeTruthy());
+    await click(container.querySelector('.analysis-finding-main')!);
+    await click(getButton('Leave as it is'));
+    await typeInto(
+      container.querySelector<HTMLInputElement>('.analysis-leave input')!,
+      'Only on my network.',
+    );
+    await click(container.querySelector('.analysis-leave [type=submit]')!);
+    expect(sent[`PATCH ${LIST}/4/findings/1`]).toEqual({ hidden: true, reason: 'Only on my network.' });
+    await click(getButton(/^Left as they are/));
+    expect(container.textContent).toContain('Only on my network.');
+  });
+
+  it('opens the one of the address, and keeps what was left out of sight', async () => {
     const container = await show(
       {
         ...report([finding({ hidden: true })], GITHUB),
@@ -355,10 +414,10 @@ describe('the report', () => {
       },
       '/projects/p1/analysis?report=4',
     );
-    await waitFor(() => expect(getButton('Show 1 hidden finding')).toBeTruthy());
+    await waitFor(() => expect(getButton(/^Left as they are/)).toBeTruthy());
     expect(container.querySelector('article')).toBeNull();
     expect(queryButton('New analysis')).toBeNull();
-    await click(getButton('Show 1 hidden finding'));
+    await click(getButton(/^Left as they are/));
     expect(container.querySelectorAll('article')).toHaveLength(1);
   });
 });

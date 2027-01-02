@@ -14,6 +14,8 @@ export interface FoundThing {
   mark: string;
   /** How many places or vulnerabilities it stands for, where that can grow. */
   places: number | null;
+  /** Who found it, when it was not the one that looked now. */
+  by?: string;
 }
 
 const MAX_FINDINGS = 200;

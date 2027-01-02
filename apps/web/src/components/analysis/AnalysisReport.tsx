@@ -9,7 +9,7 @@ import {
   type TicketStatus,
 } from '@emberline/protocol';
 import { ChevronDown, ExternalLink, ListPlus, Play } from 'lucide-react';
-import { useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import {
@@ -55,8 +55,7 @@ export function AnalysisReport({
   const issues = useApi<AnalysisIssues>(`/api/projects/${projectId}/analysis-issues`, false).data;
   const [area, setArea] = useState<AnalysisArea | null>(null);
   const [open, setOpen] = useState<number | null>(null);
-  const [withHidden, setWithHidden] = useState(false);
-  const [withAlarms, setWithAlarms] = useState(false);
+  const [withOlder, setWithOlder] = useState(olderShown);
   /** Null: nothing is being picked. */
   const [picked, setPicked] = useState<ReadonlySet<number> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,18 +88,52 @@ export function AnalysisReport({
       );
     });
 
+  const leave = (f: AnalysisFinding, reason: string) =>
+    void act(async () => {
+      const body = f.hidden ? { hidden: false } : { hidden: true, reason };
+      onChanged(await api<Analysis>(`${url}/findings/${f.id}`, 'PATCH', body));
+      toastInfo(
+        f.hidden
+          ? t('It is back among the findings.')
+          : t('It stays as it is. You find it at the end of the report.'),
+      );
+    });
+  const list = (findings: readonly AnalysisFinding[]) => (
+    <div className="analysis-card">
+      {findings.map((f) =>
+        picked ? (
+          <Choice
+            key={f.id}
+            finding={f}
+            checked={picked.has(f.id) && canStart(f)}
+            onChange={() => {
+              const next = new Set(picked);
+              if (!next.delete(f.id)) next.add(f.id);
+              setPicked(next);
+            }}
+          />
+        ) : (
+          row(f)
+        ),
+      )}
+    </div>
+  );
+
   const limit = reportLimit(report);
-  const notHidden = report.findings.filter((f) => !f.hidden);
-  const hidden = report.findings.length - notHidden.length;
-  const visible = notHidden.filter((f) => !f.falseAlarm);
+  const alarms = report.findings.filter((f) => f.falseAlarm);
+  const leftAlone = report.findings.filter((f) => f.hidden && !f.falseAlarm);
+  const standing = report.findings.filter((f) => !f.hidden && !f.falseAlarm);
+  const older = standing.filter((f) => f.fresh === false).length;
+  const wanted = withOlder ? standing : standing.filter((f) => f.fresh !== false);
+  const ideas = newFirst(wanted.filter((f) => f.area === 'ideas'));
+  const visible = newFirst(wanted.filter((f) => f.area !== 'ideas'));
   const areas = DEEP_TOPICS.filter((a) => visible.some((f) => f.area === a));
   const inArea = area !== null && areas.includes(area) ? area : null;
-  const inView = (withHidden ? report.findings : notHidden).filter((f) => !inArea || f.area === inArea);
-  const shown = inView.filter((f) => !f.falseAlarm);
-  const alarms = inView.filter((f) => f.falseAlarm);
+  const shown = visible.filter((f) => !inArea || f.area === inArea);
   const left = visible.filter(canStart);
+  const pickable = [...shown, ...(inArea ? [] : ideas)].filter(canStart);
   const urgentLeft = left.filter((f) => f.level === 'urgent');
-  const chosen = left.filter((f) => picked?.has(f.id));
+  const chosen = [...left, ...ideas.filter(canStart)].filter((f) => picked?.has(f.id));
   const row = (f: AnalysisFinding) => (
     <Finding
       key={f.id}
@@ -112,7 +145,7 @@ export function AnalysisReport({
       onToggle={() => setOpen(open === f.id ? null : f.id)}
       onTask={(start) => makeTasks([f], start)}
       onIssue={(publicOk) => void change('POST', `/findings/${f.id}/issue`, { publicOk })}
-      onHide={() => void change('PATCH', `/findings/${f.id}`, { hidden: !f.hidden })}
+      onLeave={(reason) => leave(f, reason)}
       onJudge={() => judge(f)}
     />
   );
@@ -169,6 +202,7 @@ export function AnalysisReport({
 
       {visible.length > 0 && (
         <AnalysisCharts
+          visible={visible}
           report={report}
           earlier={comparable(report, analyses)}
           areas={areas}
@@ -178,11 +212,26 @@ export function AnalysisReport({
         />
       )}
 
+      {older > 0 && (
+        <button
+          type="button"
+          className="btn btn-sm analysis-older"
+          onClick={() => {
+            setWithOlder(!withOlder);
+            keepOlder(!withOlder);
+          }}
+        >
+          {withOlder
+            ? t('Hide the older ones ({n})', { n: older })
+            : t('Show the older ones ({n})', { n: older })}
+        </button>
+      )}
+
       {picked ? (
         <SelectBar
           count={chosen.length}
           label={t('Selected findings')}
-          onSelectAll={() => setPicked(new Set([...picked, ...shown.filter(canStart).map((f) => f.id)]))}
+          onSelectAll={() => setPicked(new Set([...picked, ...pickable.map((f) => f.id)]))}
           onDone={() => setPicked(null)}
         >
           <SelectAction
@@ -199,7 +248,7 @@ export function AnalysisReport({
           />
         </SelectBar>
       ) : (
-        (inArea || left.length > 1) && (
+        (inArea || pickable.length > 1) && (
           <div className="analysis-list-head">
             {inArea && (
               <>
@@ -209,7 +258,7 @@ export function AnalysisReport({
                 </button>
               </>
             )}
-            {left.length > 1 && (
+            {pickable.length > 1 && (
               <button type="button" className="btn btn-sm" onClick={() => setPicked(new Set())}>
                 {t('Select')}
               </button>
@@ -227,68 +276,97 @@ export function AnalysisReport({
               <span className={`analysis-dot analysis-dot-${level}`}>{LEVEL_TEXT[level]}</span>{' '}
               <span className="muted">{findings.length}</span>
             </h3>
-            <div className="analysis-card">
-              {findings.map((f) =>
-                picked ? (
-                  <Choice
-                    key={f.id}
-                    finding={f}
-                    checked={picked.has(f.id) && canStart(f)}
-                    onChange={() => {
-                      const next = new Set(picked);
-                      if (!next.delete(f.id)) next.add(f.id);
-                      setPicked(next);
-                    }}
-                  />
-                ) : (
-                  row(f)
-                ),
-              )}
-            </div>
+            {list(findings)}
           </section>
         );
       })}
 
-      {alarms.length > 0 && !picked && (
+      {ideas.length > 0 && !inArea && (
         <section className="analysis-level">
           <h3>
-            <button
-              type="button"
-              className="analysis-alarms"
-              aria-expanded={withAlarms}
-              onClick={() => setWithAlarms(!withAlarms)}
-            >
-              <ChevronDown className="icon" aria-hidden />
-              {t('False alarms')} <span className="muted">{alarms.length}</span>
-            </button>
+            {t('Suggestions')} <span className="muted">{ideas.length}</span>
           </h3>
-          {withAlarms && (
-            <>
-              <p className="muted small">
-                {t(
-                  'Nothing can happen here, as far as the agent or you can tell. They do not count, and no agent starts on them.',
-                )}
-              </p>
-              <div className="analysis-card">{alarms.map(row)}</div>
-            </>
-          )}
+          <p className="muted small">
+            {t(
+              'Nothing is wrong here. These could make the project better, so they do not count as findings.',
+            )}
+          </p>
+          {list(ideas)}
         </section>
       )}
 
-      {hidden > 0 && (
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost analysis-hidden"
-          onClick={() => setWithHidden(!withHidden)}
-        >
-          {withHidden
-            ? t('Leave out hidden ones')
-            : hidden === 1
-              ? t('Show 1 hidden finding')
-              : t('Show {n} hidden findings', { n: hidden })}
-        </button>
+      {!picked && (
+        <>
+          <Aside
+            title={t('Left as they are')}
+            about={t('You decided to leave these. They do not count, and later reports keep them here.')}
+            findings={leftAlone}
+            row={row}
+          />
+          <Aside
+            title={t('False alarms')}
+            about={t(
+              'Nothing can happen here, as far as the agent or you can tell. They do not count, and no agent starts on them.',
+            )}
+            findings={alarms}
+            row={row}
+          />
+        </>
       )}
     </div>
+  );
+}
+
+const OLDER_KEY = 'emberline.analysis.older';
+/** Shown until the person hides them, on this device. */
+const olderShown = (): boolean => {
+  try {
+    return localStorage.getItem(OLDER_KEY) !== 'hidden';
+  } catch {
+    return true;
+  }
+};
+const keepOlder = (shown: boolean) => {
+  try {
+    if (shown) localStorage.removeItem(OLDER_KEY);
+    else localStorage.setItem(OLDER_KEY, 'hidden');
+  } catch {
+    // It holds until the page is left.
+  }
+};
+
+const newFirst = (findings: readonly AnalysisFinding[]): AnalysisFinding[] =>
+  [...findings].sort((a, b) => Number(a.fresh === false) - Number(b.fresh === false));
+
+/** A closed list at the end of the report, for what does not count. */
+function Aside({
+  title,
+  about,
+  findings,
+  row,
+}: {
+  title: string;
+  about: string;
+  findings: readonly AnalysisFinding[];
+  row: (finding: AnalysisFinding) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  if (findings.length === 0) return null;
+  return (
+    <section className="analysis-level">
+      <h3>
+        <button type="button" className="analysis-alarms" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <ChevronDown className="icon" aria-hidden />
+          {title} <span className="muted">{findings.length}</span>
+        </button>
+      </h3>
+      {open && (
+        <>
+          <p className="muted small">{about}</p>
+          <div className="analysis-card">{findings.map(row)}</div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -422,7 +500,7 @@ function Finding({
   onToggle,
   onTask,
   onIssue,
-  onHide,
+  onLeave,
   onJudge,
 }: {
   projectId: string;
@@ -433,17 +511,21 @@ function Finding({
   onToggle: () => void;
   onTask: (start: boolean) => void;
   onIssue: (publicOk: boolean) => void;
-  onHide: () => void;
+  onLeave: (reason: string) => void;
   onJudge: () => void;
 }) {
   const id = useId();
+  /** Why it stays as it is, while that is written. */
+  const [reason, setReason] = useState<string | null>(null);
   const place = findingPlace(f);
   // Strangers may read it there: said before, and in the button.
   const exposes = f.sensitive && issues?.public !== false;
   const startable = canStart(f);
   // What to do says nothing where there is nothing to do.
   const inShort = !f.falseAlarm
-    ? findingText(f, f.fix)
+    ? f.hidden
+      ? f.leftReason
+      : findingText(f, f.fix)
     : f.alarmReason
       ? tServer(f.alarmReason)
       : f.judge === 'person'
@@ -477,7 +559,9 @@ function Finding({
         >
           <ChevronDown className="icon" aria-hidden />
           <span>
-            <strong>{findingText(f, f.problem)}</strong>
+            <strong>
+              {f.fresh && <span className="analysis-new">{t('New')}</span>} {findingText(f, f.problem)}
+            </strong>
             {inShort && <span className="muted">{inShort}</span>}
             {f.task && !startable && (
               <span className={`small phone-only ${f.task.needsYou ? 'analysis-needs' : 'muted'}`}>
@@ -550,12 +634,44 @@ function Finding({
             >
               {f.falseAlarm ? t('Not a false alarm') : t('False alarm')}
             </button>
-            {(!f.falseAlarm || f.hidden) && (
-              <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={onHide}>
-                {f.hidden ? t('Show again') : t('Hide')}
+            {!f.falseAlarm && reason === null && (
+              <button
+                type="button"
+                className={`btn btn-sm${f.hidden ? '' : ' btn-ghost'}`}
+                disabled={busy}
+                onClick={() => (f.hidden ? onLeave('') : setReason(''))}
+              >
+                {f.hidden ? t('Take it up again') : t('Leave as it is')}
               </button>
             )}
           </div>
+          {reason !== null && !f.hidden && (
+            <form
+              className="analysis-leave"
+              onSubmit={(event: FormEvent) => {
+                event.preventDefault();
+                onLeave(reason.trim());
+              }}
+            >
+              <label htmlFor={`${id}-why`}>{t('Why does it stay? (optional)')}</label>
+              <input
+                id={`${id}-why`}
+                className="input"
+                autoFocus
+                maxLength={300}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+              <div className="actions">
+                <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>
+                  {t('Leave as it is')}
+                </button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setReason(null)}>
+                  {t('Cancel')}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       )}
     </article>

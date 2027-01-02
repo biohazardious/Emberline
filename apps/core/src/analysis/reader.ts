@@ -28,7 +28,8 @@ import { chainOf, getFactorySettings, getProviderEnvFromSettings, routeUsable } 
 import { answeringRoute } from '../endpoints/store.js';
 import { execGitFile } from '../git-exec.js';
 import { readWorktreeBytes } from '../runs/git.js';
-import { clipText } from '../text/control-chars.js';
+import { clipText, stripControlChars } from '../text/control-chars.js';
+import type { ChangedFile } from './changes.js';
 
 const READ_TIMEOUT_MS = 30 * 60_000;
 /** A local model reads more slowly, and may have to be loaded first. */
@@ -174,12 +175,16 @@ export interface OtherFinding {
   line: number | null;
 }
 
+const placeOf = ({ name, lines, removed }: ChangedFile): string =>
+  `- ${stripControlChars(name)}${removed ? ' (removed)' : lines ? `: ${lines}` : ''}`;
+
 export function readPrompt(
   topic: DeepTopic,
   earlier: readonly EarlierFinding[],
   others: readonly OtherFinding[],
   language: string,
   limit = DEFAULT_LIMIT,
+  changed: readonly ChangedFile[] | null = null,
 ): string {
   const list = (hidden: boolean) =>
     earlier
@@ -187,9 +192,13 @@ export function readPrompt(
       .map((f) => `${f.id}. ${f.problem}${f.file ? ` (${f.file})` : ''}`)
       .join('\n');
   return [
-    `Read the software project in this folder as a whole and find ${LOOK_FOR[topic]}. Look for nothing else.`,
+    changed
+      ? `The software project in this folder was read as a whole before. Look now at what changed since then and find ${LOOK_FOR[topic]}. Look for nothing else.`
+      : `Read the software project in this folder as a whole and find ${LOOK_FOR[topic]}. Look for nothing else.`,
     READ_ONLY,
-    'Work with your tools before you answer: list the files, open what says what the project is for and how it is built, then open the source files one after the other and follow the code that matters most. Skip generated files and packages of others. Read each file whole, once; search only to find files, never in one you have read. Answer as soon as you have read what matters.',
+    changed
+      ? `These files changed, with their new lines:\n${changed.map(placeOf).join('\n') || '(none)'}\n\nWork with your tools before you answer: open the changed files at these lines, and what uses them or is used by them, as far as you need it to judge the change. Report something new only when a change brought it: what stood there before was looked at already, so leave it out even when you notice it. "file" is then the changed file.`
+      : 'Work with your tools before you answer: list the files, open what says what the project is for and how it is built, then open the source files one after the other and follow the code that matters most. Skip generated files and packages of others. Read each file whole, once; search only to find files, never in one you have read. Answer as soon as you have read what matters.',
     `Report only what you saw in the code yourself and would stand by, at most ${limit}, the most important first. That is a limit and no goal: a short list, or an empty one when you opened the files and they are fine, is a good answer, so never fill it up with things that hardly matter. The same problem in several places is one finding.`,
     ...(others.length > 0
       ? [
@@ -205,7 +214,9 @@ export function readPrompt(
       ? `An earlier look found these. Check each one: if it is still so, report it again with its number in "earlier"; if it is gone, put its number into "fixed". They do not count towards the limit:\n${list(false)}`
       : 'earlier: null. fixed: an empty list.',
     ...(list(true)
-      ? [`The person does not want to hear of these again, so leave them out:\n${list(true)}`]
+      ? [
+          `The person leaves these as they are, so do not report them again, also in other words. When you see that one is gone, put its number into "fixed":\n${list(true)}`,
+        ]
       : []),
   ].join('\n\n');
 }
@@ -361,9 +372,10 @@ export class ProjectReader {
     others: readonly OtherFinding[],
     where: Where,
     limit: number,
+    changed: readonly ChangedFile[] | null = null,
   ) {
     return this.ask(
-      readPrompt(topic, earlier, others, where.language, limit),
+      readPrompt(topic, earlier, others, where.language, limit, changed),
       READ_SCHEMA,
       readAnswer,
       where,
@@ -531,7 +543,7 @@ export async function projectFiles(cwd: string): Promise<string[]> {
   return [...names.filter((n) => !isHeavy(n)), ...names.filter(isHeavy)];
 }
 
-const isHeavy = (name: string): boolean =>
+export const isHeavy = (name: string): boolean =>
   /(\.(png|jpe?g|gif|webp|avif|ico|svg|pdf|zip|gz|woff2?|ttf|otf|mp[34]|webm|wav|lock|map)|(^|\/)(package-lock\.json|pnpm-lock\.yaml|go\.sum))$/i.test(
     name,
   );

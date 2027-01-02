@@ -126,7 +126,7 @@ export const ACTIONS: Record<AssistantActionId, Spec> = {
   pull: { on: 'project', does: 'brings what is new on the Git server into the project' },
   analyze: {
     on: 'project',
-    does: `looks the whole project over and puts what it finds in a report on its Analysis page; nothing is changed. For every wish to check, scan, audit or examine the project as a whole, never a task. "value": what to look for, with commas between them; leave it out for everything. Without AI: packages (known vulnerabilities in packages), keys (leaked passwords and keys), code (risky code). An agent that reads the project and uses tokens: security, bugs, ui (design and use), speed, ideas (what could be added or simpler)`,
+    does: `looks the whole project over and puts what it finds in a report on its Analysis page; nothing is changed. For every wish to check, scan, audit or examine the project as a whole, never a task. "value": what to look for, with commas between them; leave it out for everything. After the first time, agents read only what changed unless the person chose a full reading. Without AI: packages (known vulnerabilities in packages), keys (leaked passwords and keys), code (risky code). An agent that reads the project and uses tokens: security, bugs, ui (design and use), speed, ideas (what could be added or simpler)`,
   },
   add_schedule: {
     on: 'project',
@@ -601,6 +601,7 @@ export class Actions {
           topics: wanted,
           explain: reads && wanted.some(isScanTopic),
           route: agents.some((a) => a.agent === last?.route?.agent) ? last!.route : null,
+          scope: last?.scope,
         } satisfies StartAnalysisBody);
         return;
       }
@@ -824,9 +825,14 @@ export class Actions {
           ...(report.closed ? [`Gone since the one before: ${report.closed}`] : []),
           ...shown.map(
             (f) =>
-              `- ${f.level}, ${f.area}: ${oneLine(f.problem, 300)} ${oneLine(f.fix, 300)}${f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : ''}${f.task ? ` Task: ${f.task.key}` : ''}`,
+              `- ${f.fresh === false ? '' : 'new, '}${f.level}, ${f.area}: ${oneLine(f.problem, 300)} ${oneLine(f.fix, 300)}${f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : ''}${f.task ? ` Task: ${f.task.key}` : ''}`,
           ),
           ...(shown.length === 0 ? ['It found nothing.'] : []),
+          ...(report.findings.some((f) => f.hidden && !f.falseAlarm)
+            ? [
+                `Left as they are by the person: ${report.findings.filter((f) => f.hidden && !f.falseAlarm).length}`,
+              ]
+            : []),
           ...(report.falseAlarms > 0 ? [`Listed apart as false alarms: ${report.falseAlarms}`] : []),
         ].join('\n');
       }

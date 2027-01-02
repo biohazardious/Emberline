@@ -1,10 +1,9 @@
 import { type Analysis, type AnalysisArea, type AnalysisSummary, FINDING_LEVELS } from '@emberline/protocol';
-import { AREA_TEXT, countsText, LEVEL_TEXT, reportWhen } from '../../analysisText';
+import { AREA_TEXT, countsText, LEVEL_TEXT, newCounts, reportWhen, sumOf as sum } from '../../analysisText';
 import { t } from '../../i18n';
 
 type Counts = AnalysisSummary['counts'];
 
-const sum = (counts: Counts) => counts.urgent + counts.important + counts.minor;
 const countOf = (findings: Analysis['findings']): Counts => {
   const count = (level: keyof Counts) => findings.filter((f) => f.level === level).length;
   return { urgent: count('urgent'), important: count('important'), minor: count('minor') };
@@ -13,6 +12,7 @@ const parts = (counts: Counts) => FINDING_LEVELS.filter((level) => counts[level]
 
 /** The report at a glance: how urgent, about what, and whether it gets better. */
 export function AnalysisCharts({
+  visible,
   report,
   earlier,
   areas,
@@ -20,6 +20,8 @@ export function AnalysisCharts({
   onArea,
   onOpen,
 }: {
+  /** What the report shows now, without the suggestions. */
+  visible: Analysis['findings'];
   report: Analysis;
   /** The last analyses that looked for the same, this one included, oldest first. */
   earlier: readonly AnalysisSummary[];
@@ -28,7 +30,6 @@ export function AnalysisCharts({
   onArea: (area: AnalysisArea | null) => void;
   onOpen: (id: number) => void;
 }) {
-  const visible = report.findings.filter((f) => !f.hidden && !f.falseAlarm);
   const byArea = areas.map((a) => ({ area: a, counts: countOf(visible.filter((f) => f.area === a)) }));
   const mostInArea = Math.max(...byArea.map((a) => sum(a.counts)));
   const mostInOne = Math.max(...earlier.map((a) => sum(a.counts)), 1);
@@ -59,10 +60,17 @@ export function AnalysisCharts({
       </div>
       {earlier.length > 1 && (
         <div>
-          <h3>{t('Last analyses')}</h3>
+          <h3>{t('New in the last analyses')}</h3>
           <div className="analysis-trend">
             {earlier.map((one) => {
-              const words = `${reportWhen(one)}: ${countsText(one.counts)}`;
+              const fresh = newCounts(one);
+              const older = sum(one.counts) - sum(fresh);
+              const words = [
+                `${reportWhen(one)}: ${countsText(fresh)}`,
+                older > 0 && t('{n} older', { n: older }),
+              ]
+                .filter(Boolean)
+                .join(', ');
               return (
                 <button
                   key={one.id}
@@ -72,12 +80,13 @@ export function AnalysisCharts({
                   aria-current={one.id === report.id || undefined}
                   onClick={() => onOpen(one.id)}
                 >
-                  <span>{sum(one.counts)}</span>
+                  <span>{sum(fresh)}</span>
                   <span
                     className="analysis-column"
                     style={{ height: `${Math.max((sum(one.counts) / mostInOne) * 72, 2)}px` }}
                   >
-                    <Segments counts={one.counts} />
+                    {older > 0 && <i className="analysis-fill-older" style={{ flexGrow: older }} />}
+                    <Segments counts={fresh} />
                   </span>
                 </button>
               );
