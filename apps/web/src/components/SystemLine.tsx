@@ -104,6 +104,11 @@ export function systemMessages(
     add('ops', system.opsMissing, <OpsMissingBanner missing />);
     add('runner-outdated', system.runnerOutdated, <RunnerSecurityUpdateBanner outdated />);
     add('runner-not-secured', system.runnerNotSecured, <RunnerNotSecuredBanner notSecured />);
+    add(
+      'runner-cannot-confine',
+      system.runnerCannotConfine && !system.runnerUnseparated,
+      <RunnerCannotConfineBanner agreed={false} />,
+    );
     if (system.runnerProblem === 'not_answering')
       add('runner', true, <RunnerNotAnsweringBanner problem={system.runnerProblem} />);
     else
@@ -128,7 +133,7 @@ export function systemMessages(
     );
     if (system.disk && !system.disk.full)
       add('disk', true, <DiskBanner disk={system.disk} docker={Boolean(system.docker?.available)} />);
-    add('runner-cannot-confine', system.runnerCannotConfine, <RunnerCannotConfineBanner cannot />);
+    add('runner-unseparated', system.runnerUnseparated, <RunnerCannotConfineBanner agreed />);
     add(
       'docker',
       dockerDown(system.docker),

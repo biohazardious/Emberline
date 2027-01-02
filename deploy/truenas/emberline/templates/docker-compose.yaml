@@ -60,6 +60,7 @@
 {% do core.add_storage(c.runner_socket_path, runner_socket) %}
 {% do core.add_storage(c.ops_socket_path, ops_socket) %}
 {% do core.add_storage("/data", values.storage.data) %}
+{% do core.add_storage("/keys", values.storage["keys"]) %}
 {% do core.add_storage(c.workspaces_path, values.storage.workspaces) %}
 {% do core.add_storage(c.home_path, dict(values.storage.home, **read_only)) %}
 {% do core.add_storage(c.tools_path, dict(values.storage.tools, **read_only)) %}
@@ -118,6 +119,7 @@
 {% endif %}
 
 {% do perm_container.add_or_skip_action("data", values.storage.data, perms_config) %}
+{% do perm_container.add_or_skip_action("keys", values.storage["keys"], perms_config) %}
 {% do perm_container.add_or_skip_action("workspaces", values.storage.workspaces, perms_config) %}
 {% do perm_container.add_or_skip_action("home", values.storage.home, perms_config) %}
 {% do perm_container.add_or_skip_action("tools", values.storage.tools, perms_config) %}

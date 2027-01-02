@@ -28,6 +28,7 @@ import { ForgeService } from './forge/service.js';
 import { NoticeService } from './notices/service.js';
 import { PresenceRegistry } from './notifications/presence.js';
 import { confineForProjects } from './project-confine.js';
+import { unseparatedAgreed } from './unseparated.js';
 import { PtydBridge } from './ptyd-bridge.js';
 import { KeepMainPushed } from './repository/keep-pushed.js';
 import { RepositoryService } from './repository/service.js';
@@ -134,6 +135,7 @@ export async function createTestApp(
     requireSecured: config.requireSecuredRunner,
     ops,
     confineFor: confineForProjects(opened.db, config.workspacesDir),
+    mayRunUnseparated: () => unseparatedAgreed(opened.db),
     certificates,
     previewGate: () => previewGateSettings(opened.db, config),
     sdkEnv: (cwd) => ({ ...customSdkEnv(opened.db), ...sdkVersionEnv(opened.db, config.workspacesDir, cwd) }),

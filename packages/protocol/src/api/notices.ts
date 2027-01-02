@@ -7,6 +7,7 @@ export const NoticeKind = z.enum([
   'fable_now_fable',
   'gemini_removed',
   'unknown_proxy',
+  'key_moved',
 ]);
 export type NoticeKind = z.infer<typeof NoticeKind>;
 

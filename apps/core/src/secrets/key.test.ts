@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,7 +13,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SECRETS_KEY_FORGET_SENTENCE, SECRETS_KEY_SENTENCE, SecretsKeyError } from './box.js';
-import { createKeyFile, type KeyFileOps, loadSecretsKey, NODE_KEY_FILE_OPS } from './key.js';
+import {
+  createKeyFile,
+  isMounted,
+  KEY_MOVED_FILE,
+  type KeyFileOps,
+  loadSecretsKey,
+  moveKeyFile,
+  NODE_KEY_FILE_OPS,
+} from './key.js';
 import { rmTemp } from '../test-rm.js';
 
 let dir: string;
@@ -31,6 +40,64 @@ const thrown = (fn: () => unknown): unknown => {
   }
   throw new Error('expected a throw');
 };
+
+describe('a folder of its own for the key', () => {
+  const keys = () => path.join(dir, 'keys');
+  const load = (o: Partial<Parameters<typeof loadSecretsKey>[0]> = {}) =>
+    loadSecretsKey({
+      env: { EMBERLINE_SECRETS_KEY_DIR: keys() },
+      dataDir: dir,
+      allowCreate: true,
+      mounted: () => true,
+      ...o,
+    });
+  const apart = () => path.join(keys(), 'secrets.key');
+
+  it('gets a new key, but only when a volume is mounted there', () => {
+    expect(load({ mounted: () => false }).file).toBe(keyFile());
+    rmSync(keyFile());
+    expect(load().file).toBe(apart());
+    expect(existsSync(keyFile())).toBe(false);
+  });
+
+  it('gets the key of an older install, which then leaves the data folder', () => {
+    const old = load({ env: {} });
+    mkdirSync(keys());
+    const loaded = load({ allowCreate: false });
+    expect(loaded).toMatchObject({ file: keyFile(), moveTo: apart() });
+    expect(moveKeyFile(loaded.key, dir, loaded.moveTo!)).toBe(true);
+    expect(existsSync(keyFile())).toBe(false);
+    expect(readFileSync(path.join(dir, KEY_MOVED_FILE), 'utf8')).toContain(apart());
+    const again = load({ allowCreate: false });
+    expect(again.key.equals(old.key)).toBe(true);
+    expect(again.moveTo).toBeUndefined();
+  });
+
+  it('knows a mounted folder from one of the container itself', () => {
+    const info = path.join(dir, 'mountinfo');
+    writeFileSync(info, '36 35 98:0 /v/_data /keys rw,noatime - ext4 /dev/sda1 rw\n');
+    expect([isMounted('/keys', info), isMounted('/key', info), isMounted('/keys', dir)]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('leaves the key where it is when the folder cannot be written', () => {
+    const { key } = load({ env: {} });
+    expect(moveKeyFile(key, dir, path.join(dir, 'missing', 'secrets.key'))).toBe(false);
+    expect(existsSync(keyFile())).toBe(true);
+  });
+
+  it('takes a key a person put back beside the data when only that one opens it', () => {
+    mkdirSync(keys());
+    load();
+    const back = randomBytes(32);
+    writeFileSync(keyFile(), `${back.toString('base64')}\n`);
+    expect(load({ opens: (key) => key.equals(back) }).key.equals(back)).toBe(true);
+    expect(load({ opens: () => true }).key.equals(back)).toBe(false);
+  });
+});
 
 describe('loadSecretsKey', () => {
   it('uses the env key and creates no file', () => {

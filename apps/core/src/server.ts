@@ -115,6 +115,7 @@ import { RunLogs } from './usage/run-logs.js';
 import { TicketUsageService } from './usage/ticket-usage.js';
 import { keepAnswerTokens } from './usage/unsaved-answers.js';
 import { StepWatch } from './usage/step-watch.js';
+import { registerUnseparated, unseparatedAgreed } from './unseparated.js';
 import { TokenLimitService } from './usage/token-limit.js';
 
 /** The release this core is, from its own manifest (`scripts/version.ts` keeps every manifest the same). */
@@ -522,6 +523,7 @@ export async function buildServer(
   app.put('/api/preview-password', async (request): Promise<PreviewPasswordStatus> =>
     previewPassword.set(request.body ?? {}),
   );
+  registerUnseparated(app, deps.db);
   registerOpsRoutes(app, deps, startedAt);
 
   /** Only on signed-in requests: anyone can send such a header. */
@@ -546,6 +548,7 @@ export async function buildServer(
         (deps.ptyd.protocolVersion ?? 0) < PTYD_PROTOCOL_VERSION,
       runnerNotSecured: deps.ptyd.status === 'connected' && deps.ptyd.unsecured,
       runnerCannotConfine: deps.ptyd.cannotConfine,
+      runnerUnseparated: deps.ptyd.cannotConfine && unseparatedAgreed(deps.db),
       runnerProblem: deps.ptyd.startProblem,
       opsMissing: opsShownMissing(deps),
       sshKeyMissing: sshKeyMissingProjects(deps.db),

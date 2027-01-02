@@ -12,7 +12,7 @@ import type { Db } from '../db/index.js';
 import { remoteUrlForDisplay } from '../forge/hosts.js';
 import { installSecretsKey, isSealed, openWith, SecretsKeyError, sealWith } from './box.js';
 import { SECRET_SETTINGS } from './fields.js';
-import { loadSecretsKey } from './key.js';
+import { loadSecretsKey, moveKeyFile } from './key.js';
 
 type Sqlite = Database.Database;
 type Fn = (s: string) => string;
@@ -334,6 +334,8 @@ export function startSecrets(
 ): {
   source: 'env' | 'file' | 'created';
   file: string;
+  /** The key file moved out of the data folder at this start, or could not. */
+  moved?: boolean;
   encrypted: number;
   cleanedRepoUrls: number;
   plaintextSnapshots: string[];
@@ -348,6 +350,7 @@ export function startSecrets(
     env: o.env,
     dataDir: o.dataDir,
     allowCreate: requested || !hasSealedSecrets(sqlite),
+    opens: (key) => unreadableSecrets(sqlite, key).length === 0,
   });
   const forget = { requested, cleared: [] as string[], snapshot: null as string | null };
   let before = { encrypted: 0, cleanedRepoUrls: 0 };
@@ -359,13 +362,15 @@ export function startSecrets(
   }
   assertSecretsReadable(sqlite, loaded.key);
   installSecretsKey(loaded.key);
+  const moved = loaded.moveTo ? moveKeyFile(loaded.key, o.dataDir, loaded.moveTo) : undefined;
   // Only after the key is durably on disk (key.ts) and proven: from here on data is written.
   const after = encryptStoredSecrets(sqlite, loaded.key);
   const encrypted = before.encrypted + after.encrypted;
   const cleanedRepoUrls = before.cleanedRepoUrls + after.cleanedRepoUrls;
   return {
     source: loaded.source,
-    file: loaded.file,
+    file: moved && loaded.moveTo ? loaded.moveTo : loaded.file,
+    ...(moved === undefined ? {} : { moved }),
     encrypted,
     cleanedRepoUrls,
     plaintextSnapshots: encrypted + cleanedRepoUrls > 0 ? plaintextSnapshots(o.dataDir, startedAt) : [],

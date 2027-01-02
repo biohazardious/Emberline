@@ -33,6 +33,7 @@ import { applyRunEvent } from '../runs/lifecycle.js';
 import { writeFinishing } from '../scheduler/finishing.js';
 import { SecretsKeyError } from '../secrets/box.js';
 import { assertSecretsReadable, encryptStoredSecrets } from '../secrets/startup.js';
+import { UNSEPARATED_KEY } from '../unseparated.js';
 import { ACTIVE_CHAINS_KEY, AUTO_START_KEY, SIGN_IN_PAUSES_KEY } from '../tickets/service.js';
 import { START_LISTS_KEY } from '../tickets/start-list.js';
 import { ASSISTANT_FILES_DIR } from '../assistant/files.js';
@@ -52,6 +53,7 @@ const KEPT_SETTINGS = [
   'auth.passwordHash',
   SECOND_STEP_KEY,
   ASK_AT_HOME_KEY,
+  UNSEPARATED_KEY,
   PREVIEW_PASSWORD_KEY,
   'backups.schedule',
   'backups.state',

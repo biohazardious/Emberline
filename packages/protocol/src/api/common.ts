@@ -90,10 +90,12 @@ export const SystemStatus = z.object({
    */
   runnerNotSecured: z.boolean(),
   /**
-   * The runner's host has no Landlock (`hello` `confines` false): agents work, but nothing keeps them
-   * from the files of other projects.
+   * The runner's host has no Landlock (`hello` `confines` false): nothing would keep agents from the
+   * files of other projects, so core starts none until a person agrees.
    */
   runnerCannotConfine: z.boolean(),
+  /** A person agreed to that (`PUT /api/system/unseparated`): agents work all the same. */
+  runnerUnseparated: z.boolean(),
   /**
    * `not_answering`: core has not reached the runner for longer than a restart takes (stopped,
    * crashing, or started with a compose `user:`, which stops it). Null otherwise.
@@ -138,3 +140,7 @@ export const GitBranchName = z
       !name.includes('/.'),
     'not a valid git branch name',
   );
+
+/** `PUT /api/system/unseparated`: agents may work where nothing keeps them inside their project. */
+export const UnseparatedAgreement = z.object({ agreed: z.boolean() });
+export type UnseparatedAgreement = z.infer<typeof UnseparatedAgreement>;

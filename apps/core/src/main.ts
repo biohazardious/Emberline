@@ -23,6 +23,7 @@ import { confineForProjects } from './project-confine.js';
 import { PtydBridge } from './ptyd-bridge.js';
 import { RunService } from './runs/service.js';
 import { exitOnSecretsKeyError, forgetLogLine, startSecrets } from './secrets/startup.js';
+import { unseparatedAgreed } from './unseparated.js';
 import { Scheduler } from './scheduler/service.js';
 import { buildServer } from './server.js';
 import { startupWarnings } from './startup-warnings.js';
@@ -82,6 +83,7 @@ const ptyd = new PtydBridge(config.ptydSocket, {
   ops,
   confineFor: confineForProjects(db, config.workspacesDir),
   certificates,
+  mayRunUnseparated: () => unseparatedAgreed(db),
   previewGate: () => previewGateSettings(db, config),
   sdkEnv: (cwd) => ({ ...customSdkEnv(db), ...sdkVersionEnv(db, config.workspacesDir, cwd) }),
 });
@@ -140,6 +142,12 @@ if (initialPassword === 'too_short')
     `EMBERLINE_INITIAL_PASSWORD is not used: a password has at least ${MIN_PASSWORD_LENGTH} characters. Choose one in the browser, or set a longer one and restart`,
   );
 if (restored) app.log.info('restored the database from a backup');
+if (secrets.moved) {
+  app.log.info(`secrets: moved the key to ${secrets.file}, out of the data folder`);
+  notices.keyMoved();
+}
+if (secrets.moved === false)
+  app.log.warn(`secrets: the key stays in ${secrets.file}: its own folder cannot be written`);
 if (secrets.source === 'created') {
   app.log.info(`secrets: created ${secrets.file}; back it up separately from the database`);
 }

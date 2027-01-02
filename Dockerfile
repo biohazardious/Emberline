@@ -170,6 +170,7 @@ ENV NODE_ENV=production \
     EMBERLINE_PORT=7420 \
     EMBERLINE_WEB_DIR=/app/public \
     EMBERLINE_DATA_DIR=/data \
+    EMBERLINE_SECRETS_KEY_DIR=/keys \
     EMBERLINE_PTYD_SOCKET=/run/emberline/ptyd/ptyd.sock
 WORKDIR /app
 COPY --from=build --chown=node:node /out/core ./
@@ -182,7 +183,7 @@ RUN printf '#!/bin/sh\nexec node /app/dist/reset-password.js\n' > /usr/local/bin
 RUN usermod -aG emberline-core node \
   && mkdir -p /run/emberline /data /workspaces /opt/ai-tools \
   && chown -R node:node /run/emberline /data /workspaces /opt/ai-tools \
-  && install -d -o node -g node -m 0700 /run/emberline-ops
+  && install -d -o node -g node -m 0700 /run/emberline-ops /keys
 USER node
 EXPOSE 7420
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s \

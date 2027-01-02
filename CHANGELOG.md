@@ -7,6 +7,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 ### Before you update
 
 - `EMBERLINE_TRUST_PROXY=true` has no effect any more. If you use it, set the address of your proxy instead, or a range such as `172.18.0.0/16`; otherwise Emberline may refuse the host name you open it by. The answer then names the address to set.
+- On a server whose kernel has no Landlock, no agent starts until you allow it with the button at the top of the page.
+- With the new compose file, the key of the stored secrets moves from the `data` volume to one of its own, `keys`. Include it in your backups of the volumes, or download the key under **Settings → Backups**.
 
 ### Fixed
 

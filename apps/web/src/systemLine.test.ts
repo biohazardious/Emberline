@@ -21,6 +21,7 @@ const healthy = {
   runnerUpdateAvailable: false,
   runnerNotSecured: false,
   runnerCannotConfine: false,
+  runnerUnseparated: false,
   runnerProblem: null,
   opsMissing: false,
   sshKeyMissing: [],
@@ -91,6 +92,7 @@ describe('systemMessages', () => {
 
   it('says that agents are not kept inside their project where the kernel cannot do it', () => {
     expect(ids({ runnerCannotConfine: true })).toEqual(['runner-cannot-confine']);
+    expect(ids({ runnerCannotConfine: true, runnerUnseparated: true })).toEqual(['runner-unseparated']);
   });
 });
 

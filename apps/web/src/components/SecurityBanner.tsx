@@ -1,8 +1,11 @@
 import { type SshKeyMissingProject, UPGRADE_NOTES_URL } from '@emberline/protocol';
 import { Fragment, useState } from 'react';
 import { Link } from 'wouter';
+import { api, errorMessage } from '../api';
 import { isPlainHttpOnNetwork } from '../plainHttp';
 import { bannerProjects, SSH_KEY_HREF } from '../sshKeys';
+import { queryClient } from '../queryClient';
+import { toastError } from '../toast';
 import { t, tx } from '../i18n';
 
 const DISMISSED_KEY = 'emberline.plainHttpBannerDismissed';
@@ -106,18 +109,39 @@ export function OpsMissingBanner({ missing }: { missing: boolean | undefined }) 
 
 /**
  * Shown while the runner cannot keep agents inside their project (`runnerCannotConfine`): the kernel
- * of its host has no Landlock. Nothing is refused.
+ * of its host has no Landlock. Nothing starts until the person agrees (`runnerUnseparated`).
  */
-export function RunnerCannotConfineBanner({ cannot }: { cannot: boolean | undefined }) {
-  if (!cannot) return null;
+export function RunnerCannotConfineBanner({ agreed }: { agreed: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const agree = async (to: boolean) => {
+    setBusy(true);
+    try {
+      await api('/api/system/unseparated', 'PUT', { agreed: to });
+      await queryClient.invalidateQueries({ queryKey: ['api', '/api/system'] });
+    } catch (e) {
+      toastError(errorMessage(e));
+    }
+    setBusy(false);
+  };
   return (
-    <div className="banner banner-warn" role="status">
+    <div
+      className={`banner ${agreed ? 'banner-warn' : 'banner-error security-banner'}`}
+      role={agreed ? 'status' : 'alert'}
+    >
       <span>
-        {tx(
-          "<strong>Agents are not kept inside their own project.</strong> This machine's Linux kernel has no Landlock, or one that is too old, so nothing keeps an agent from changing the files of other projects. Everything else works. Landlock comes with Linux 6.2 and newer; it may have to be turned on with the <code>lsm=</code> kernel option.",
-          { strong: <strong />, code: <code /> },
-        )}
+        {agreed
+          ? tx(
+              '<strong>Agents are not kept inside their own project.</strong> Nothing keeps an agent from the files of other projects on this server. You allowed it.',
+              { strong: <strong /> },
+            )
+          : tx(
+              "<strong>Agents wait for your OK.</strong> This machine's Linux kernel has no Landlock, or one that is too old, so nothing would keep an agent from the files of other projects. Landlock comes with Linux 6.2 and newer; it may have to be turned on with the <code>lsm=</code> kernel option. Allow agents without it only if every project here may see the others.",
+              { strong: <strong />, code: <code /> },
+            )}
       </span>
+      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void agree(!agreed)}>
+        {agreed ? t('Stop allowing it') : t('Allow agents all the same')}
+      </button>
     </div>
   );
 }

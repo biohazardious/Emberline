@@ -295,7 +295,13 @@ questions:
       attrs:
         - variable: data
           label: Emberline Data Storage
-          description: Emberline's database, its backups and the key of your stored secrets.
+          description: Emberline's database and its backups.
+          schema:
+            type: dict
+            attrs:
+              - variable: keys
+          label: Emberline Key Storage
+          description: The key that opens your stored passwords and tokens, apart from the data they are in. Keep a copy of it somewhere else.
           schema:
             type: dict
             attrs:

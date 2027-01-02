@@ -11,6 +11,7 @@ import {
   opsMissing,
   RUNNER_NOT_REACHABLE,
   runnerNotSecured,
+  runnerNotSeparated,
   runnerOutdated,
   unavailable,
 } from './errors.js';
@@ -130,6 +131,8 @@ export interface PtydBridgeOptions {
   ops?: PtydBridge | null;
   /** The runner's bridge: which folders each process may open ({@link confining}). */
   confineFor?: ConfineFor;
+  /** The runner's bridge: a person agreed to agents that nothing keeps apart ({@link PtydBridge.cannotConfine}). */
+  mayRunUnseparated?: () => boolean;
   /** The certificates a person added, as PEM: ptyd gets them before it is used, on every connection. */
   certificates?: () => string;
   /** The runner's bridge: the password in front of the previews; null: none. */
@@ -159,6 +162,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
   private readonly requireSecured: boolean;
   private readonly ops: PtydBridge | null;
   private readonly confineFor: ConfineFor | undefined;
+  private readonly mayRunUnseparated: () => boolean;
   private readonly certificates: (() => string) | undefined;
   private readonly sdkEnv: (cwd: string) => Record<string, string>;
   /** The connected ptyd has the latest {@link PtydBridgeOptions.certificates}. */
@@ -180,6 +184,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
       requireSecured = false,
       ops = null,
       confineFor,
+      mayRunUnseparated = () => false,
       certificates,
       previewGate,
       sdkEnv = () => ({}),
@@ -190,6 +195,7 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
     this.requireSecured = requireSecured;
     this.ops = ops;
     this.confineFor = confineFor;
+    this.mayRunUnseparated = mayRunUnseparated;
     this.certificates = certificates;
     this.previewGate = previewGate;
     this.sdkEnv = sdkEnv;
@@ -323,12 +329,18 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
 
   /**
    * Why nothing may start in the connected ptyd now, if anything forbids it: the ops service is
-   * missing (the runner's), or the ptyd is outdated or not secured. The ops bridge says each as `ops_missing`.
+   * missing (the runner's), or the ptyd is outdated, not secured or cannot keep agents apart. The ops bridge says each as `ops_missing`.
    */
   startRefusal(): HttpError | undefined {
     const gated = this.opsRefusal();
     if (gated) return gated;
-    const own = this.outdated ? runnerOutdated() : this.unsecured ? runnerNotSecured() : undefined;
+    const own = this.outdated
+      ? runnerOutdated()
+      : this.unsecured
+        ? runnerNotSecured()
+        : this.confineFor && this.cannotConfine && !this.mayRunUnseparated()
+          ? runnerNotSeparated()
+          : undefined;
     return own && this.mode === 'ops' ? opsMissing() : own;
   }
 

@@ -35,7 +35,10 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 
 const DATA = process.env.EMBERLINE_DATA_DIR ?? '/data';
 const DB_FILE = path.join(DATA, 'emberline.db');
-const KEY_FILE = path.join(DATA, 'secrets.key');
+/** Since 0.29.0 core keeps the key in a volume of its own, and moves it there at its first start. */
+const keyFile = () =>
+  ['/keys', DATA].map((dir) => path.join(dir, 'secrets.key')).find((file) => existsSync(file)) ??
+  path.join(DATA, 'secrets.key');
 const MANIFEST = path.join(DATA, 'upgrade-manifest.json');
 const CURRENT_MIGRATIONS = path.resolve('drizzle');
 const SECRET_PLAIN = 'ghp_upgrade-path-secret-token';
@@ -175,7 +178,7 @@ async function seed(oldDir, label) {
   if (sealed) {
     const { sealWith } = await import('/app/dist/secrets/box.js');
     stored = sealWith(key, SECRET_PLAIN);
-    writeFileSync(KEY_FILE, `${key.toString('base64')}\n`, { mode: 0o600 });
+    writeFileSync(keyFile(), `${key.toString('base64')}\n`, { mode: 0o600 });
   }
   sqlite
     .prepare('insert into settings (key, value) values (?, ?)')
@@ -202,7 +205,7 @@ async function seed(oldDir, label) {
       label,
       rows,
       sealed,
-      keyDigest: sealed ? createHash('sha256').update(readFileSync(KEY_FILE)).digest('hex') : null,
+      keyDigest: sealed ? createHash('sha256').update(readFileSync(keyFile())).digest('hex') : null,
       seededLast: lastWhen(oldDir),
       seededCount: journalOf(oldDir).length,
     }),
@@ -221,7 +224,7 @@ async function openSecret() {
   sqlite.close();
   const stored = JSON.parse(row.value).githubToken;
   assert.ok(isSealed(stored), 'the secret is stored sealed after the upgrade');
-  const key = Buffer.from(readFileSync(KEY_FILE, 'utf8').trim(), 'base64');
+  const key = Buffer.from(readFileSync(keyFile(), 'utf8').trim(), 'base64');
   return openWith(key, stored);
 }
 
@@ -247,7 +250,7 @@ async function verify(label) {
   assertRows(sqlite, m.rows, 'upgraded database');
   sqlite.close();
   if (m.sealed) {
-    const digest = createHash('sha256').update(readFileSync(KEY_FILE)).digest('hex');
+    const digest = createHash('sha256').update(readFileSync(keyFile())).digest('hex');
     assert.equal(digest, m.keyDigest, 'the secrets key file is unchanged');
   }
   assert.equal(await openSecret(), SECRET_PLAIN, 'the secret opens to the same value with the same key');

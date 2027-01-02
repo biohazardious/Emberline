@@ -76,7 +76,7 @@ for version in $VERSIONS; do
   docker volume create "$drizzle_vol" >/dev/null
   tar -C "$WORK/$version/apps/core" -c drizzle | docker run --rm -i -v "$drizzle_vol:/old" "$RUNNER" tar -x -C /old --strip-components=1
   seed_run() { run_check --user root -v "$drizzle_vol:/old:ro" -v "${project}_data:/data" -e EMBERLINE_DATA_DIR=/data -- "$@"; }
-  verify_run() { run_check --user root -v "${project}_data:/data" -e EMBERLINE_DATA_DIR=/data -- "$@"; }
+  verify_run() { run_check --user root -v "${project}_data:/data" -v "${project}_keys:/keys" -e EMBERLINE_DATA_DIR=/data -- "$@"; }
   chown_data() { docker run --rm --user root -v "${project}_data:/data" "$CORE" chown -R node:node /data; }
 
   # The runner volumes as 0.6.x left them (older releases left the same files).

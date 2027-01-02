@@ -219,7 +219,7 @@ describe('a current runner that does not say it is secured', () => {
     if (secured !== undefined) {
       const hello = PtydClient.prototype.hello;
       vi.spyOn(PtydClient.prototype, 'hello').mockImplementation(async function (this: PtydClient) {
-        return { ...(await hello.call(this)), secured };
+        return { ...(await hello.call(this)), secured, confines: true };
       });
     }
     u = await createTestApp({ requireSecuredRunner: true });

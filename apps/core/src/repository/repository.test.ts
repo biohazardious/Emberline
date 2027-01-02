@@ -299,12 +299,16 @@ describe('push main', () => {
     const all = JSON.stringify(execs).toLowerCase();
     // The hardened env empties GIT_ASKPASS (no askpass program runs); it never names a program.
     for (const request of execs) expect(request.env?.GIT_ASKPASS ?? '').toBe('');
-    // GIT_CONFIG_NOSYSTEM/GLOBAL are the hardened env of every call; config passed through the env is not.
-    const configEnv = ['git_config_count', 'git_config_key_', 'git_config_value_', 'git_config_parameters'];
+    // Config passed through the env only pins the address of the command, and never holds a secret.
+    for (const request of execs)
+      for (const [name, value] of Object.entries(request.env ?? {})) {
+        if (name.startsWith('GIT_CONFIG_KEY_')) expect(value).toMatch(/^(url|http)\.http/);
+        if (name.startsWith('GIT_CONFIG_VALUE_')) expect(value).toMatch(/^(|true|initial|http.*)$/);
+      }
     for (const marker of [
       TOKEN,
       Buffer.from(`alice:${TOKEN}`).toString('base64'),
-      ...configEnv,
+      'git_config_parameters',
       'authorization',
     ]) {
       expect(all).not.toContain(marker.toLowerCase());
@@ -312,7 +316,7 @@ describe('push main', () => {
     // An extra header shows only as the empty value that resets the list (REMOTE_HTTP_ARGS): none is set.
     const headers = all.match(/extraheader[^"]*/g) ?? [];
     expect(
-      headers.every((h) => h === 'extraheader='),
+      headers.every((h) => h === 'extraheader=' || h === 'extraheader'),
       headers.join(', '),
     ).toBe(true);
     expect(

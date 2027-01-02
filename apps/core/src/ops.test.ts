@@ -2,10 +2,11 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { backupDatabase } from './backup.js';
 import { openDb } from './db/index.js';
 import { quotaWindows } from './db/schema.js';
+import { PtydClient } from '@emberline/ptyd/client';
 import { PtydServer } from '@emberline/ptyd/server';
 import { PTYD_MIN_PROTOCOL_VERSION, PTYD_PROTOCOL_VERSION } from '@emberline/protocol';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
@@ -13,6 +14,7 @@ import { rmTemp } from './test-rm.js';
 
 let t: TestApp | undefined;
 afterEach(async () => {
+  vi.restoreAllMocks();
   await t?.close();
   t = undefined;
   delete process.env.EMBERLINE_METRICS_TOKEN;
@@ -96,7 +98,11 @@ describe('ops endpoints', () => {
       expect(system).toMatchObject({ runnerOutdated: false, runnerUpdateAvailable: true });
     });
 
-    it('a runner on a kernel without Landlock is said in the app, and refused nothing', async () => {
+    it('a runner on a kernel without Landlock starts nothing until the person agrees', async () => {
+      const hello = PtydClient.prototype.hello;
+      vi.spyOn(PtydClient.prototype, 'hello').mockImplementation(async function (this: PtydClient) {
+        return { ...(await hello.call(this)), secured: true, confines: false };
+      });
       t = await createTestApp({ requireSecuredRunner: true });
       server = new PtydServer({ socketPath: t.config.ptydSocket });
       await server.listen();
@@ -104,7 +110,22 @@ describe('ops endpoints', () => {
       await t.ptyd.waitUntilConnected();
       const system = async (cookie: string) =>
         (await t!.app.inject({ url: '/api/system', headers: authHeaders(cookie) })).json();
-      expect(await system(await setupAndLogin(t.app))).toMatchObject({ runnerCannotConfine: true });
+      const cookie = await setupAndLogin(t.app);
+      const start = () => t!.ptyd.get().exec({ file: '/bin/true', cwd: '/' });
+      const agree = (agreed: boolean) =>
+        t!.app.inject({
+          method: 'PUT',
+          url: '/api/system/unseparated',
+          headers: authHeaders(cookie),
+          payload: { agreed },
+        });
+      expect(await system(cookie)).toMatchObject({ runnerCannotConfine: true, runnerUnseparated: false });
+      await expect(start()).rejects.toMatchObject({ code: 'runner_not_separated' });
+      await agree(true);
+      expect(await system(cookie)).toMatchObject({ runnerCannotConfine: true, runnerUnseparated: true });
+      expect((await start()).exitCode).toBe(0);
+      await agree(false);
+      await expect(start()).rejects.toMatchObject({ code: 'runner_not_separated' });
     });
 
     for (const version of [2, 3, 4])

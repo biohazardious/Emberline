@@ -184,13 +184,43 @@ export function hardenedGitEnv(): Record<string, string> {
  * What git may run when core started it: itself, its own helpers, and the editor of {@link OVERRIDES}.
  * An agent can still change a repository's config between {@link assertSafeGitConfig} and git's own
  * read of it. A program named there then does not start: git runs one through a shell, which is not
- * among these. An ssh address needs that shell too, so git gets no such limit for one.
+ * among these. That holds for every remote too: git starts ssh through a shell, and never has to, as
+ * core itself opens the connection to an ssh address (git-gateway).
  */
 const GIT_PROGRAMS: readonly string[] = [RUNNER_BIN.git, GIT_CORE_DIR, '/usr/bin/true'];
 
-function gitPrograms(args: readonly string[], options: ExecGitOptions): readonly string[] | undefined {
-  if (options.remote !== true) return GIT_PROGRAMS;
-  return args.some((arg) => /^https?:\/\//i.test(arg)) ? GIT_PROGRAMS : undefined;
+/** The `http.*` keys by which a repository's config could send a request elsewhere or add to it. */
+const PINNED_HTTP: Record<string, string> = {
+  proxy: '',
+  curloptResolve: '',
+  extraHeader: '',
+  cookieFile: '',
+  sslVerify: 'true',
+  followRedirects: 'initial',
+};
+
+/**
+ * For a command with an http(s) address: the settings that name this very address, which win over any
+ * other for it. So a config that changes right after {@link assertSafeGitConfig} read it can't give the
+ * address another meaning (`url.<base>.insteadOf` counts by the longest match, `http.<url>.*` by the
+ * closest). In the environment, as `-c` ends a key at its first `=`. One for a gateway address is
+ * secret until git has it, so no config can name it first.
+ */
+export function addressPins(args: readonly string[]): Record<string, string> {
+  const urls = [...new Set(args.filter((arg) => /^https?:\/\//i.test(arg)))];
+  const pins = urls.flatMap((url) => [
+    [`url.${url}.insteadOf`, url],
+    [`url.${url}.pushInsteadOf`, url],
+    ...Object.entries(PINNED_HTTP).map(([key, value]) => [`http.${url}.${key}`, value]),
+  ]);
+  if (pins.length === 0) return {};
+  return Object.fromEntries([
+    ['GIT_CONFIG_COUNT', String(pins.length)],
+    ...pins.flatMap(([key, value], i) => [
+      [`GIT_CONFIG_KEY_${i}`, key],
+      [`GIT_CONFIG_VALUE_${i}`, value],
+    ]),
+  ]) as Record<string, string>;
 }
 
 /** git's options before its command that take the next argument as their value. */
@@ -331,9 +361,13 @@ export async function execGitFile(
         ...(options.remote === true ? REMOTE_PROTOCOL_ARGS : []),
         ...withoutDiffPrograms(args),
       ],
-      programs: gitPrograms(args, options),
+      programs: GIT_PROGRAMS,
       cwd: options.cwd ?? '/',
-      env: { ...gitVariables(options.env), ...hardenedGitEnv() },
+      env: {
+        ...gitVariables(options.env),
+        ...(options.remote ? addressPins(args) : {}),
+        ...hardenedGitEnv(),
+      },
       timeoutMs: options.timeout ?? 30_000,
       maxOutputBytes: options.maxBuffer,
       encoding: options.encoding === 'buffer' ? 'base64' : 'utf8',

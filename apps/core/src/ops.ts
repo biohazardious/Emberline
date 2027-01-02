@@ -58,7 +58,7 @@ function opsCheck(deps: CoreDeps): CheckResult {
 export const PTRACE_SCOPE_HINT =
   'set kernel.yama.ptrace_scope=1 on the Docker host (sysctl -w kernel.yama.ptrace_scope=1, and in /etc/sysctl.d/ to keep it)';
 
-/** Whether agents are kept inside their project: information, since nothing is refused without it. */
+/** Whether agents are kept inside their project: information, since without it a person decides. */
 function confineCheck(connected: boolean, confines: boolean | undefined): CheckResult {
   if (!connected) return { ok: true, detail: 'not connected' };
   if (confines) return { ok: true, detail: 'agents are kept inside their own project (Landlock)' };

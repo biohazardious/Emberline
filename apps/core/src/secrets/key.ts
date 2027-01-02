@@ -1,4 +1,9 @@
-/** Where the secrets key comes from: EMBERLINE_SECRETS_KEY, else <data>/secrets.key (created 0600 when allowed). */
+/**
+ * Where the secrets key comes from: EMBERLINE_SECRETS_KEY, else a `secrets.key` file (created 0600 when
+ * allowed). The file lies in the key folder (EMBERLINE_SECRETS_KEY_DIR, `/keys` in the image) when a
+ * volume of its own is mounted there, so that a copy of the data does not hold the key to it; else in
+ * the data folder, as before 0.29.0.
+ */
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
@@ -12,13 +17,29 @@ import {
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
   writeSync,
 } from 'node:fs';
 import path from 'node:path';
 import { SecretsKeyError } from './box.js';
 
 export const SECRETS_KEY_ENV = 'EMBERLINE_SECRETS_KEY';
+export const SECRETS_KEY_DIR_ENV = 'EMBERLINE_SECRETS_KEY_DIR';
 export const SECRETS_KEY_FILE = 'secrets.key';
+/** Left in the data folder once the key moved out of it, for whoever looks for it there. */
+export const KEY_MOVED_FILE = 'secrets.key.moved.txt';
+
+/** Whether something is mounted at exactly `dir`: a folder of the container itself is gone with it. */
+export function isMounted(dir: string, mountinfo = '/proc/self/mountinfo'): boolean {
+  try {
+    const at = path.resolve(dir);
+    return readFileSync(mountinfo, 'utf8')
+      .split('\n')
+      .some((line) => line.split(' ')[4] === at);
+  } catch {
+    return false;
+  }
+}
 
 /** 32 bytes in standard base64 (`openssl rand -base64 32`), or null. */
 function decodeKey(text: string): Buffer | null {
@@ -102,47 +123,105 @@ export function createKeyFile(file: string, key: Buffer, ops: KeyFileOps = NODE_
   }
 }
 
-export function loadSecretsKey(o: { env: NodeJS.ProcessEnv; dataDir: string; allowCreate: boolean }): {
+/** The key in `file`, limited to its owner; throws when it is none. */
+function readKeyFile(file: string): Buffer {
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    throw new SecretsKeyError(`${file} could not be read (${errorCode(error)})`);
+  }
+  const key = decodeKey(text.trim());
+  if (!key) throw new SecretsKeyError(`${file} does not hold 32 bytes of base64`);
+  try {
+    if (statSync(file).mode & 0o077) chmodSync(file, 0o600);
+  } catch (error) {
+    throw new SecretsKeyError(`${file} could not be limited to mode 0600 (${errorCode(error)})`);
+  }
+  return key;
+}
+
+export interface SecretsKeyOptions {
+  env: NodeJS.ProcessEnv;
+  dataDir: string;
+  allowCreate: boolean;
+  /** Whether a key opens what is stored; asked only when there are two different ones. */
+  opens?: (key: Buffer) => boolean;
+  mounted?: (dir: string) => boolean;
+}
+
+export function loadSecretsKey({
+  env,
+  dataDir,
+  allowCreate,
+  opens = () => true,
+  mounted = isMounted,
+}: SecretsKeyOptions): {
   key: Buffer;
   source: 'env' | 'file' | 'created';
   file: string;
+  /** Where the key file belongs instead of the data folder ({@link moveKeyFile}, once it is proven). */
+  moveTo?: string;
 } {
-  const file = path.join(o.dataDir, SECRETS_KEY_FILE);
-  const fromEnv = o.env[SECRETS_KEY_ENV]?.trim();
+  const inData = path.join(dataDir, SECRETS_KEY_FILE);
+  const fromEnv = env[SECRETS_KEY_ENV]?.trim();
   if (fromEnv) {
     const key = decodeKey(fromEnv);
     if (!key)
       throw new SecretsKeyError(`${SECRETS_KEY_ENV} is not 32 bytes of base64 (openssl rand -base64 32)`);
-    return { key, source: 'env', file };
+    return { key, source: 'env', file: inData };
   }
-  if (existsSync(file)) {
-    let text: string;
-    try {
-      text = readFileSync(file, 'utf8');
-    } catch (error) {
-      throw new SecretsKeyError(`${file} could not be read (${errorCode(error)})`);
-    }
-    const key = decodeKey(text.trim());
-    if (!key) throw new SecretsKeyError(`${file} does not hold 32 bytes of base64`);
-    try {
-      if (statSync(file).mode & 0o077) chmodSync(file, 0o600);
-    } catch (error) {
-      throw new SecretsKeyError(`${file} could not be limited to mode 0600 (${errorCode(error)})`);
-    }
-    return { key, source: 'file', file };
+  const keyDir = env[SECRETS_KEY_DIR_ENV]?.trim();
+  const apart = keyDir && mounted(keyDir) ? path.join(keyDir, SECRETS_KEY_FILE) : null;
+  const old = existsSync(inData) ? readKeyFile(inData) : null;
+  if (apart && existsSync(apart)) {
+    const key = readKeyFile(apart);
+    // The same one is there when a start was cut off while it moved the key. Another one was put there
+    // by a person, with an older backup for example, and counts when only it opens what is stored.
+    if (old && !old.equals(key) && !opens(key) && opens(old))
+      return { key: old, source: 'file', file: inData };
+    return { key, source: 'file', file: apart, ...(old?.equals(key) ? { moveTo: apart } : {}) };
   }
-  if (!o.allowCreate) {
+  if (old) return { key: old, source: 'file', file: inData, ...(apart ? { moveTo: apart } : {}) };
+  if (!allowCreate) {
     throw new SecretsKeyError(
-      `no ${SECRETS_KEY_ENV} and no ${file}, but the database holds encrypted secrets`,
+      `no ${SECRETS_KEY_ENV} and no ${apart ?? inData}, but the database holds encrypted secrets${
+        existsSync(path.join(dataDir, KEY_MOVED_FILE)) ? ` (see ${path.join(dataDir, KEY_MOVED_FILE)})` : ''
+      }`,
       { keyLost: true },
     );
   }
   const key = randomBytes(32);
-  try {
-    mkdirSync(o.dataDir, { recursive: true });
-    createKeyFile(file, key);
-  } catch (error) {
-    throw new SecretsKeyError(`${file} could not be created (${errorCode(error)})`);
+  // A key folder that core may not write is as good as none.
+  for (const file of apart ? [apart, inData] : [inData]) {
+    try {
+      mkdirSync(path.dirname(file), { recursive: true });
+      createKeyFile(file, key);
+      return { key, source: 'created', file };
+    } catch (error) {
+      if (file === inData) throw new SecretsKeyError(`${file} could not be created (${errorCode(error)})`);
+    }
   }
-  return { key, source: 'created', file };
+  throw new SecretsKeyError('no place for the key');
+}
+
+/**
+ * Moves the proven key out of the data folder: the new file is durable and read back before the old one
+ * goes. Returns false, with the old one in place, when the key folder can't be written.
+ */
+export function moveKeyFile(key: Buffer, dataDir: string, to: string): boolean {
+  const from = path.join(dataDir, SECRETS_KEY_FILE);
+  try {
+    if (!existsSync(to)) createKeyFile(to, key);
+    if (!readKeyFile(to).equals(key)) return false;
+    writeFileSync(
+      path.join(dataDir, KEY_MOVED_FILE),
+      `The key of the stored secrets is no longer in this folder but in ${to}, in a volume of its own.\n` +
+        `Before you go back to an Emberline older than 0.29.0, copy it here as ${SECRETS_KEY_FILE}.\n`,
+    );
+    rmSync(from);
+    return true;
+  } catch {
+    return false;
+  }
 }

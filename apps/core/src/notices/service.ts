@@ -79,6 +79,17 @@ export class NoticeService extends EventEmitter<NoticeServiceEvents> {
     this.recovered(`models_unread:${agent}`);
   }
 
+  /** The key of the stored secrets left the data folder: who keeps copies of that folder has to know. */
+  keyMoved(): void {
+    this.add({
+      kind: 'key_moved',
+      key: 'key_moved',
+      title: 'The key of your stored secrets is in a volume of its own now',
+      text: 'A copy of the data folder no longer holds the key, so it does not give your tokens and passwords away. Nor can it open them: keep a copy of the key somewhere else. You can download it here.',
+      link: '/settings?tab=backups',
+    });
+  }
+
   /** A signed-in person came through a web server that EMBERLINE_TRUST_PROXY does not name. */
   unknownProxy(address: string): void {
     this.add({

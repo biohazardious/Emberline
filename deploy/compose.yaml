@@ -45,7 +45,7 @@ services:
       EMBERLINE_PREVIEW_HOST: ${EMBERLINE_PREVIEW_HOST:-}
       EMBERLINE_METRICS_TOKEN: ${EMBERLINE_METRICS_TOKEN:-}
       EMBERLINE_INSTANCE_NAME: ${EMBERLINE_INSTANCE_NAME:-}
-      # Key for the secrets stored in the database (32 bytes, base64); unset: core creates /data/secrets.key.
+      # Key for the secrets stored in the database (32 bytes, base64); unset: core makes one in the `keys` volume.
       EMBERLINE_SECRETS_KEY: ${EMBERLINE_SECRETS_KEY:-}
       # Shows host paths of build outputs when EMBERLINE_WORKSPACES is a host path.
       EMBERLINE_WORKSPACES_HOST_DIR: ${EMBERLINE_WORKSPACES:-}
@@ -69,6 +69,8 @@ services:
       # The ops service's ptyd socket: only core and ops mount it.
       - ops-socket:/run/emberline-ops
       - data:/data
+      # The key of the stored secrets, apart from the data: a copy of one does not open the other.
+      - keys:/keys
       - ${EMBERLINE_WORKSPACES:-workspaces}:/workspaces
       - runner-home:/home/node:ro
       - runner-tools:/opt/ai-tools:ro
@@ -172,6 +174,7 @@ volumes:
   ptyd-socket:
   ops-socket:
   data:
+  keys:
   workspaces:
   runner-home:
   runner-tools:

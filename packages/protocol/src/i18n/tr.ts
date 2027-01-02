@@ -3449,6 +3449,12 @@ const tr: Catalog = {
   '{local} has no commits here.': '{local} dalında burada hiç commit yok.',
   'the time to choose the admin password is over: restart Emberline and open this page within an hour, or set EMBERLINE_INITIAL_PASSWORD':
     "yönetici parolasını belirleme süresi doldu: Emberline'ı yeniden başlatıp bu sayfayı bir saat içinde açın ya da EMBERLINE_INITIAL_PASSWORD ayarlayın",
+  'This server cannot keep the agents of different projects apart, so Emberline starts none and runs no command in the runner until you allow it. The message at the top of the page says why, and has the button.':
+    'Bu sunucu farklı projelerin ajanlarını birbirinden ayıramıyor. Bu yüzden siz izin verene kadar Emberline hiçbirini başlatmaz ve çalıştırıcıda komut çalıştırmaz. Sayfanın üstündeki mesaj nedenini söyler, düğme de oradadır.',
+  'The key of your stored secrets is in a volume of its own now':
+    'Saklanan gizli bilgilerinizin anahtarı artık kendi biriminde',
+  'A copy of the data folder no longer holds the key, so it does not give your tokens and passwords away. Nor can it open them: keep a copy of the key somewhere else. You can download it here.':
+    'Veri klasörünün bir kopyasında artık anahtar yok; bu yüzden kopya, token ve parolalarınızı ele vermez. Ama onları açamaz da: anahtarın bir kopyasını başka bir yerde saklayın. Buradan indirebilirsiniz.',
 };
 
 export default tr;

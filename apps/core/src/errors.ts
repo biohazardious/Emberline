@@ -31,7 +31,7 @@ export const PROJECT_FOLDER_MISSING =
   'The folder of this project is not on the server. The project settings, under Repository, say how to get it back.';
 /**
  * The bridges' refusal: the runner or ops cannot run commands now (`ops_missing`, `ptyd_unavailable`,
- * `runner_outdated`, `runner_not_secured`). Never a command's own failure: callers that tolerate a
+ * `runner_outdated`, `runner_not_secured`, `runner_not_separated`). Never a command's own failure: callers that tolerate a
  * failed command pass this on.
  */
 export const isCommandsUnavailable = (error: unknown): error is HttpError =>
@@ -54,6 +54,11 @@ export const runnerOutdated = () => unavailable('runner_outdated', RUNNER_SECURI
 export const RUNNER_NOT_SECURED =
   "Runner not secured: the runner's service does not run apart from the coding agents, so an agent could reach it, and Emberline starts no agent and runs no command in the runner. Restart the runner (`make up`, or `docker compose up -d`) and see why in its log (`docker compose logs runner`).";
 export const runnerNotSecured = () => unavailable('runner_not_secured', RUNNER_NOT_SECURED);
+
+/** The runner's host cannot keep agents apart (no Landlock), and nobody agreed to go on without. */
+export const RUNNER_NOT_SEPARATED =
+  'This server cannot keep the agents of different projects apart, so Emberline starts none and runs no command in the runner until you allow it. The message at the top of the page says why, and has the button.';
+export const runnerNotSeparated = () => unavailable('runner_not_separated', RUNNER_NOT_SEPARATED);
 
 /**
  * Core has not reached the runner for longer than a restart takes (PtydBridge.startProblem): true for

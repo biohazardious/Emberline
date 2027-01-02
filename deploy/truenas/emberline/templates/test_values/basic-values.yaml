@@ -29,6 +29,7 @@ network:
 
 ix_volumes:
   data: /opt/tests/mnt/emberline/data
+  keys: /opt/tests/mnt/emberline/keys
   workspaces: /opt/tests/mnt/emberline/workspaces
   home: /opt/tests/mnt/emberline/home
   tools: /opt/tests/mnt/emberline/tools
@@ -39,6 +40,11 @@ storage:
     type: ix_volume
     ix_volume_config:
       dataset_name: data
+      create_host_path: true
+  keys:
+    type: ix_volume
+    ix_volume_config:
+      dataset_name: keys
       create_host_path: true
   workspaces:
     type: ix_volume

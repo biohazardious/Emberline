@@ -100,7 +100,7 @@ kubectl -n emberline exec deploy/emberline-core -c core -- node dist/backup.js
 kubectl -n emberline exec deploy/emberline-core -c core -- cat /data/backups/<file> > <file>
 ```
 
-A backup holds the database, not the projects, and its secrets need the key in `/data/secrets.key`. Keep a copy of that key somewhere else, or give Emberline your own in a Secret (`existingSecret`, entry `EMBERLINE_SECRETS_KEY`).
+A backup holds the database, not the projects, and its secrets need the key in `/data/secrets.key`. Anyone with a copy of the whole volume has both. Keep a copy of that key somewhere else, or better give Emberline your own in a Secret (`existingSecret`, entry `EMBERLINE_SECRETS_KEY`).
 
 A forgotten password: run this, then choose a new one at once. The sign-in page asks for it by itself.
 

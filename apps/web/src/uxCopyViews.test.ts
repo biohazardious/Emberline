@@ -108,6 +108,7 @@ const system: SystemStatus = {
   runnerUpdateAvailable: false,
   runnerNotSecured: false,
   runnerCannotConfine: false,
+  runnerUnseparated: false,
   runnerProblem: null,
   opsMissing: false,
   disk: null,

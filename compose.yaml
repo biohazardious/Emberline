@@ -39,7 +39,7 @@ services:
       # Enables GET /metrics (Prometheus) for scrapers that send this bearer token.
       EMBERLINE_METRICS_TOKEN: ${EMBERLINE_METRICS_TOKEN:-}
       EMBERLINE_INSTANCE_NAME: ${EMBERLINE_INSTANCE_NAME:-}
-      # Key for the secrets stored in the database (32 bytes, base64); unset: core creates /data/secrets.key.
+      # Key for the secrets stored in the database (32 bytes, base64); unset: core makes one in the `keys` volume.
       EMBERLINE_SECRETS_KEY: ${EMBERLINE_SECRETS_KEY:-}
       # Host path of the workspaces bind mount, only to show where build outputs are on the host.
       EMBERLINE_WORKSPACES_HOST_DIR: ${EMBERLINE_WORKSPACES_HOST_DIR:-${PWD}/workspaces}
@@ -63,6 +63,8 @@ services:
       # The ops service's ptyd socket: only core and ops mount it.
       - ops-socket:/run/emberline-ops
       - data:/data
+      # The key of the stored secrets, apart from the data: a copy of one does not open the other.
+      - keys:/keys
       - ${EMBERLINE_WORKSPACES_HOST_DIR:-./workspaces}:/workspaces
       - runner-home:/home/node:ro
       # Read-only: core only inspects installed CLI versions; installs run in the runner via ptyd.
@@ -172,6 +174,7 @@ volumes:
   ptyd-socket:
   ops-socket:
   data:
+  keys:
   runner-home:
   runner-tools:
   runner-logs:

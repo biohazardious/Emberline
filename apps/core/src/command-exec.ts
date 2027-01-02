@@ -406,7 +406,7 @@ export function runnerUnavailableCause(error: unknown): Error | undefined {
     if (
       e instanceof HttpError &&
       e.statusCode === 503 &&
-      (e.code === 'runner_outdated' || e.code === 'runner_not_secured' || e.code === 'ops_missing')
+      ['runner_outdated', 'runner_not_secured', 'runner_not_separated', 'ops_missing'].includes(e.code)
     )
       return e;
     if (e instanceof HttpError && e.statusCode === 503 && e.code === 'ptyd_unavailable') unreachable ??= e;

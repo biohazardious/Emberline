@@ -38,6 +38,11 @@ storage:
     ix_volume_config:
       dataset_name: data
       create_host_path: true
+  keys:
+    type: ix_volume
+    ix_volume_config:
+      dataset_name: keys
+      create_host_path: true
   workspaces:
     type: host_path
     host_path_config:

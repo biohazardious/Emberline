@@ -76,11 +76,11 @@ git clone emberline-code-shop-1a2b3c4d.bundle shop
 
 On the command line, `make backup` takes a consistent snapshot (`VACUUM INTO`, safe while running), keeps the newest `EMBERLINE_BACKUP_KEEP` in the data volume and copies it to `./backups/`.
 
-Core also snapshots the database before applying migrations. `make backup` copies the database only; its secrets are encrypted with `/data/secrets.key` (or `EMBERLINE_SECRETS_KEY`). Keep a copy of that key somewhere else, such as a password manager, not next to the backups: Settings → Backups → Secrets key downloads it after asking for your password. Restoring needs the same key.
+Core also snapshots the database before applying migrations. `make backup` copies the database only; its secrets are encrypted with the key in the `keys` volume (`/keys/secrets.key`; with an older compose file `/data/secrets.key`) or `EMBERLINE_SECRETS_KEY`. Keep a copy of that key somewhere else, such as a password manager, not next to the backups: Settings → Backups → Secrets key downloads it after asking for your password. Restoring needs the same key.
 
 Snapshots taken before 0.5.0 (`emberline.db.pre-migration-*.bak` and older backups) still hold plaintext secrets; delete them once you no longer need to roll back.
 
-If core stops at start (and keeps restarting) with "Emberline can't read its stored secrets: the secrets key changed or is missing.", put the original `/data/secrets.key` back or set the original `EMBERLINE_SECRETS_KEY`; to move the key into the environment, set `EMBERLINE_SECRETS_KEY` to the contents of `/data/secrets.key`. If the key is lost, start core once with `EMBERLINE_FORGET_SECRETS=1` (add it to the `core` service's `environment`), enter the cleared secrets again, then remove it.
+If core stops at start (and keeps restarting) with "Emberline can't read its stored secrets: the secrets key changed or is missing.", put the original key file back (as `/keys/secrets.key` or `/data/secrets.key`) or set the original `EMBERLINE_SECRETS_KEY`; to move the key into the environment, set that variable to the contents of the file. Versions before 0.29.0 look only in `/data`: before you go back to one, run `docker compose exec core cp /keys/secrets.key /data/secrets.key`. If the key is lost, start core once with `EMBERLINE_FORGET_SECRETS=1` (add it to the `core` service's `environment`), enter the cleared secrets again, then remove it.
 
 ## A forgotten password
 

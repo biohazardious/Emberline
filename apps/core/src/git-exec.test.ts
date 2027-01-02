@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, utimesSync, writeFile
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HARDENED_GIT_ARGS, NO_SUBMODULES, runGit, UnsafeGitConfigError } from './git-exec.js';
+import { addressPins, HARDENED_GIT_ARGS, NO_SUBMODULES, runGit, UnsafeGitConfigError } from './git-exec.js';
 import { gatewayGitArgs } from './git-gateway/remote-git.js';
 import { rmTemp } from './test-rm.js';
 
@@ -43,6 +43,26 @@ describe('git commands with a credential', () => {
     expect(gatewayGitArgs({ baseUrl: 'http://core:7420' } as never).join(' ')).toContain(
       NO_SUBMODULES.join(' '),
     );
+  });
+});
+
+describe('a config that changes after it was read', () => {
+  it('cannot send a secret address elsewhere', () => {
+    const url = 'http://core:7420/git/s3cret=/repo.git';
+    gitSetup('config', 'url.http://evil/.insteadOf', 'http://core:7420/');
+    gitSetup('config', 'http.http://core:7420/git/.proxy', 'http://evil:3128');
+    gitSetup('config', 'http.http://core:7420/git/.curloptResolve', 'core:7420:10.6.6.6');
+    const ask = (env: Record<string, string>, ...args: string[]) =>
+      execFileSync('git', ['-C', repo, ...args], {
+        env: { ...process.env, ...env },
+        encoding: 'utf8',
+      }).trim();
+    expect(ask({}, 'ls-remote', '--get-url', url)).toContain('http://evil/');
+    const pins = addressPins(['ls-remote', '--', url]);
+    expect(ask(pins, 'ls-remote', '--get-url', url)).toBe(url);
+    expect(ask(pins, 'config', '--get-urlmatch', 'http.proxy', url)).toBe('');
+    expect(ask(pins, 'config', '--get-urlmatch', 'http.curloptResolve', url)).toBe('');
+    expect(addressPins(['status'])).toEqual({});
   });
 });
 
