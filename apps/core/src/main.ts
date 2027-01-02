@@ -82,7 +82,7 @@ const ptyd = new PtydBridge(config.ptydSocket, {
   mode: 'runner',
   requireSecured: config.requireSecuredRunner,
   ops,
-  confineFor: confineForProjects(db, config.workspacesDir, config.dockerHost ? config.dockerCertPath : null),
+  confineFor: confineForProjects(db, config.workspacesDir, config.dockerCertPath),
   certificates,
   mayRunUnseparated: () => unseparatedAgreed(db),
   previewGate: () => previewGateSettings(db, config),

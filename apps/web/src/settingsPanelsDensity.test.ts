@@ -306,11 +306,11 @@ describe('AC-6.5 Settings panels density budget (at most 60% of 0.9.3 words)', (
     expect(words).toBeLessThanOrEqual(budget);
   });
 
-  // The signed-in devices and the second step came later, so it has a limit of its own too.
-  it('keeps Account within 60 words', async () => {
+  // The signed-in devices, the second step and the password at home came later, so it has a limit of its own too.
+  it('keeps Account within 65 words', async () => {
     const view = await renderDom(createElement(AccountPanel));
     await waitFor(() => expect(view.container.textContent).toMatch(/Second step at sign-in.*this device/s));
-    expect(visibleWordCount(view.container)).toBeLessThanOrEqual(60);
+    expect(visibleWordCount(view.container)).toBeLessThanOrEqual(65);
   });
 });
 

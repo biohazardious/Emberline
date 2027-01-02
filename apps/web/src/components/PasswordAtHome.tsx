@@ -54,7 +54,7 @@ export function PasswordAtHome() {
         label={label}
         summary={
           ask
-            ? t('Asked for everywhere, also on your own network.')
+            ? t('Asked for there too.')
             : t('Not asked for on your own network: every device there can open Emberline.')
         }
         control={
