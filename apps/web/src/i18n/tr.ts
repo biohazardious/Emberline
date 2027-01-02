@@ -5759,6 +5759,11 @@ const tr: Catalog = {
     '<strong>Ajanlar onayınızı bekliyor.</strong> Bu makinenin Linux çekirdeğinde Landlock yok ya da çok eski. Bu yüzden bir ajanı diğer projelerin dosyalarından uzak tutan bir şey olmazdı. Landlock, Linux 6.2 ve sonrasında vardır; <code>lsm=</code> çekirdek seçeneğiyle açılması gerekebilir. Onsuz çalışmaya yalnızca buradaki her proje diğerlerini görebilecekse izin verin.',
   'Stop allowing it': 'İzni geri al',
   'Allow agents all the same': 'Yine de ajanlara izin ver',
+  'Agents may use Docker': 'Ajanlar Docker kullanabilir',
+  'For tasks, builds and tests that start containers. Previews work without it.':
+    'Konteyner başlatan görevler, derlemeler ve testler için. Önizlemeler bu izin olmadan da çalışır.',
+  'All projects share one Docker engine, so an agent here can also reach the containers and data of other projects in it. What already runs keeps its access until it ends.':
+    'Bütün projeler aynı Docker motorunu paylaşır. Bu yüzden buradaki bir ajan, diğer projelerin oradaki konteynerlerine ve verilerine de ulaşabilir. Şu an çalışan işlerin erişimi, iş bitene kadar sürer.',
 };
 
 export default tr;

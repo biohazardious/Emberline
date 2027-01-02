@@ -26,7 +26,11 @@ own_home() {
     done
   done
 }
-if [ -d "$AGY_HOME" ]; then
+if [ -n "$EMBERLINE_PROJECT_HOME" ]; then
+  # A project's home has links to the sign-in, and the project's own settings and caches.
+  AGY_HOME="$EMBERLINE_PROJECT_HOME"
+  export HOME="$AGY_HOME"
+elif [ -d "$AGY_HOME" ]; then
   own_home 2>/dev/null
   export HOME="$AGY_HOME"
 else

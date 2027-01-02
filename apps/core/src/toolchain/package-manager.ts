@@ -77,7 +77,8 @@ export function provisionScript(manager: DeclaredPackageManager, toolsDir: strin
   const spec = `${manager.name}@${manager.version}`;
   return [
     `if command -v ${manager.name} >/dev/null 2>&1; then echo "${PRESENT_MARKER}"; exit 0; fi`,
-    `export NPM_CONFIG_PREFIX='${prefix.replace(/'/g, "'\\''")}'`,
+    // A project with a home of its own installs there; its environment says where.
+    `[ -n "$EMBERLINE_PROJECT_HOME" ] || export NPM_CONFIG_PREFIX='${prefix.replace(/'/g, "'\\''")}'`,
     'mkdir -p "$NPM_CONFIG_PREFIX/bin" "$NPM_CONFIG_PREFIX/lib"',
     `npm install -g --no-audit --no-fund ${spec} || exit $?`,
     `command -v ${manager.name} >/dev/null 2>&1 || { echo "${spec} was installed to $NPM_CONFIG_PREFIX/bin, which is not on the runner's PATH"; exit 127; }`,

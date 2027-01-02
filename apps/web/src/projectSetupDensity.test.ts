@@ -87,6 +87,8 @@ const repoStatus: RepositoryStatus = {
 
 const gateSettings: ProjectSettingsResponse = {
   localOnly: false,
+  docker: false,
+  dockerEngine: false,
   notificationsMuted: false,
   gates: { secretGuardGate: false, antiSlopGate: true },
   effective: {

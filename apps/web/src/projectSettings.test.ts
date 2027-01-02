@@ -119,6 +119,8 @@ describe('worktreeBanner', () => {
 describe('gate controls', () => {
   const settings: ProjectSettingsResponse = {
     localOnly: false,
+    docker: false,
+    dockerEngine: false,
     notificationsMuted: false,
     gates: { secretGuardGate: false, antiSlopGate: true },
     effective: {

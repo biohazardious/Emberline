@@ -6,11 +6,12 @@
  *
  * Landlock only knows what is allowed. So everything beside the workspaces folder is (the usual file
  * permissions still decide there) except the folders named as closed, the agents' sign-ins, and in it
- * only the folders of the session's own project, plus those it may read. A session is also kept from the memory, environment and open files of processes
+ * only the folders of the session's own project, plus those it may read. In an install with a home for
+ * every project, core closes the runner's own home and tools too (apps/core/src/project-home.ts). A session is also kept from the memory, environment and open files of processes
  * outside its sandbox.
  *
  * What it does not cover (SECURITY.md, "Kept inside the project"): the mode, dates and size of a
- * file, signals, the Docker engine, and programs one session leaves in the shared home for another.
+ * file, signals, and a Docker engine the project may use.
  */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, realpathSync } from 'node:fs';

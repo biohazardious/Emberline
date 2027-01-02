@@ -16,6 +16,7 @@ import {
   unavailable,
 } from './errors.js';
 import { pnpmStoreEnv } from './pnpm-store.js';
+import { projectHomeEnv } from './project-home.js';
 import { confineToReading } from './plan-confine.js';
 import { signInAccess, type SignInAccess } from './sign-ins.js';
 
@@ -75,6 +76,7 @@ function confining(
   confineFor: ConfineFor,
   takesEffect: () => boolean,
   sdkEnv: (cwd: string) => Record<string, string>,
+  runnerPath: string | undefined,
 ): RunnerClient {
   const confined = <
     P extends {
@@ -91,13 +93,17 @@ function confining(
     if (params.runAs !== undefined) return params;
     // The caller may ask for a narrower one ({@link PtydBridge.confineToReading}).
     const confine = params.confine ?? confineFor(params.cwd, signIn);
-    const env = {
+    const env: Record<string, string> = {
       ...(params.inheritEnv === false ? {} : sdkEnv(params.cwd)),
       ...signInAccess(signIn).env,
       // Without the sandbox pnpm finds its store by itself.
       ...(confine && takesEffect() ? pnpmStoreEnv(confine, params.cwd) : {}),
+      ...(confine && takesEffect() && params.inheritEnv !== false ? projectHomeEnv(confine, runnerPath) : {}),
       ...params.env,
     };
+    // A project that may not use the Docker engine is not told of it either.
+    if (env.DOCKER_CERT_PATH && confine?.closed?.includes(env.DOCKER_CERT_PATH))
+      for (const name of ['DOCKER_HOST', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']) delete env[name];
     return { ...params, env, ...(confine ? { confine } : {}) };
   };
   const spawn = client.spawn.bind(client);
@@ -108,6 +114,13 @@ function confining(
   };
   return Object.assign(client, own);
 }
+
+/** The PATH that what starts in this ptyd inherits; undefined when it cannot be asked now. */
+const pathOf = (client: PtydClient): Promise<string | undefined> =>
+  client
+    .exec({ file: '/usr/bin/printenv', args: ['PATH'], cwd: '/' })
+    .then(({ exitCode, stdout }) => (exitCode === 0 ? stdout.trim() : undefined))
+    .catch(() => undefined);
 
 interface BridgeEvents {
   status: [status: PtydStatus];
@@ -472,8 +485,9 @@ export class PtydBridge extends EventEmitter<BridgeEvents> {
         await this.giveCertificates(client);
         await this.givePreviewGate(client);
         if (client.isClosed) throw new Error('ptyd went away while the connection was set up');
+        const runnerPath = this.confineFor && this._confines ? await pathOf(client) : undefined;
         this.client = this.confineFor
-          ? confining(client, this.confineFor, () => this._confines === true, this.sdkEnv)
+          ? confining(client, this.confineFor, () => this._confines === true, this.sdkEnv, runnerPath)
           : client;
         this.setStatus('connected');
         await closed;

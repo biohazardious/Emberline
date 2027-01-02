@@ -22,7 +22,7 @@ PTYD=(/usr/local/bin/node /opt/emberline/ptyd/dist/main.js)
 # Exactly ptyd's capabilities (apps/ptyd/src/drop.ts): setuid and setgid to change user, setpcap to
 # empty the bounding set of what it starts, kill to signal it, chown to give a session its terminal.
 PTYD_CAPS=-all,+setuid,+setgid,+setpcap,+kill,+chown
-TOOLS_DIRS=("${TOOLS_DIR}/bin" "${TOOLS_DIR}/npm/bin" "${TOOLS_DIR}/npm/lib" "${TOOLS_DIR}/pipx" "${TOOLS_DIR}/sdk")
+TOOLS_DIRS=("${TOOLS_DIR}/bin" "${TOOLS_DIR}/npm/bin" "${TOOLS_DIR}/npm/lib" "${TOOLS_DIR}/pipx" "${TOOLS_DIR}/sdk" "${TOOLS_DIR}/sdk/custom/.suggested")
 
 fail() {
   echo "runner: $1; stopping" >&2

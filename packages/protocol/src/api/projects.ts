@@ -434,6 +434,8 @@ export const UpdateProjectSettingsBody = z
     gates: ProjectGateUpdates.optional(),
     /** Only models on the user's own servers may work on this project. */
     localOnly: z.boolean().optional(),
+    /** Its agents, builds and checks may use the Docker engine, which all projects share. */
+    docker: z.boolean().optional(),
     notificationsMuted: z.boolean().optional(),
   })
   .strict()
@@ -454,6 +456,9 @@ const GateValues = z.object({
 export const ProjectSettingsResponse = z.object({
   /** No agent, review, suggestion or planning step of this project uses a model in the cloud. */
   localOnly: z.boolean(),
+  docker: z.boolean(),
+  /** There is a Docker engine here at all. */
+  dockerEngine: z.boolean(),
   /** Nothing about this project is sent to a phone, ntfy or a webhook. */
   notificationsMuted: z.boolean(),
   gates: ProjectGateOverrides,

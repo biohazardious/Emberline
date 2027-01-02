@@ -134,7 +134,11 @@ export async function createTestApp(
   const ptyd = new PtydBridge(config.ptydSocket, {
     requireSecured: config.requireSecuredRunner,
     ops,
-    confineFor: confineForProjects(opened.db, config.workspacesDir),
+    confineFor: confineForProjects(
+      opened.db,
+      config.workspacesDir,
+      config.dockerHost ? config.dockerCertPath : null,
+    ),
     mayRunUnseparated: () => unseparatedAgreed(opened.db),
     certificates,
     previewGate: () => previewGateSettings(opened.db, config),

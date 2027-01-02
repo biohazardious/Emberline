@@ -14,6 +14,7 @@ import { BudgetPanel } from './BudgetPanel';
 import { ContainerPreviewBox } from './ContainerPreviewBox';
 import { ComposeValuesSection } from './projectSettings/ComposeValuesSection';
 import './project-settings-ux.css';
+import { DockerAccessSection } from './projectSettings/DockerAccessSection';
 import { LocalOnlySection } from './projectSettings/LocalOnlySection';
 import { AnalysisSettingsSection } from './projectSettings/AnalysisSettingsSection';
 import { PrFeedbackSection } from './projectSettings/PrFeedbackSection';
@@ -106,6 +107,7 @@ const SECTIONS: Record<ProjectSettingsTab, (project: Project) => ReactNode> = {
       <ProjectSkillsSection project={project} />
       <ProjectAgentsSection project={project} />
       <LocalOnlySection project={project} />
+      <DockerAccessSection project={project} />
       <MuteSection project={project} />
     </>
   ),

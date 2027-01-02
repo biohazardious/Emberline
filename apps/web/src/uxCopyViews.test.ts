@@ -189,6 +189,8 @@ const gateValues: ProjectSettingsResponse['global'] = {
 
 const projectSettings: ProjectSettingsResponse = {
   localOnly: false,
+  docker: false,
+  dockerEngine: false,
   notificationsMuted: false,
   gates: {},
   effective: gateValues,

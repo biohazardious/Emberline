@@ -34,6 +34,7 @@ import { retireGemini } from './factory/retire-gemini.js';
 import { NoticeService } from './notices/service.js';
 import { TicketService } from './tickets/service.js';
 import { runnerToolsDir } from './toolchain/package-manager.js';
+import { SdkRequests } from './toolchain/sdk-requests.js';
 import { ToolchainService } from './toolchain/service.js';
 
 const config = loadConfig();
@@ -81,7 +82,7 @@ const ptyd = new PtydBridge(config.ptydSocket, {
   mode: 'runner',
   requireSecured: config.requireSecuredRunner,
   ops,
-  confineFor: confineForProjects(db, config.workspacesDir),
+  confineFor: confineForProjects(db, config.workspacesDir, config.dockerHost ? config.dockerCertPath : null),
   certificates,
   mayRunUnseparated: () => unseparatedAgreed(db),
   previewGate: () => previewGateSettings(db, config),
@@ -107,6 +108,7 @@ const scheduler = new Scheduler(db, runs, ptyd, config, {
 });
 const tickets = new TicketService(db, runs, scheduler);
 const toolchain = new ToolchainService(db, ptyd, config.workspacesDir);
+const sdkRequests = new SdkRequests(toolchain, ptyd, config.workspacesDir);
 let logDiscovery: (message: string, err?: unknown) => void = () => undefined;
 // Reads each CLI's models once the runner first connects, then daily and after an install or update.
 const discovery = new ModelDiscovery({
@@ -233,12 +235,14 @@ ops?.start();
 ptyd.start();
 runs.startReconciler();
 scheduler.start();
+sdkRequests.start();
 
 let stopping = false;
 function shutdown(): void {
   if (stopping) return;
   stopping = true;
   reserve.stop();
+  sdkRequests.stop();
   void app.close().finally(() => {
     tickets.dispose();
     runs.dispose();

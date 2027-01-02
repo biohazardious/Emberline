@@ -12,6 +12,8 @@ import { groupContext } from '../project-groups/context.js';
 import { planningProject } from '../project-groups/plan.js';
 import { edgesToDrop, getGroup } from '../project-groups/store.js';
 import { projectIsLocalOnly } from '../endpoints/local-only.js';
+import { dockerAllowed } from '../docker/allowed.js';
+import { projectHome } from '../project-home.js';
 import { refuseContender } from '../runs/contender.js';
 import { routingTag } from '../runs/route.js';
 import { startCheck } from '../tickets/start-check.js';
@@ -1027,6 +1029,8 @@ export function registerProjectRoutes(
   });
   const projectSettingsResponse = (projectId: string): ProjectSettingsResponse => ({
     localOnly: projectIsLocalOnly(db, projectId),
+    docker: dockerAllowed(db, projectId),
+    dockerEngine: runs.docker.host !== undefined,
     notificationsMuted: notificationsMuted(db, projectId),
     gates: readProjectGates(db, projectId),
     effective: gateValues(effectiveFactorySettings(db, projectId)),
@@ -1050,17 +1054,18 @@ export function registerProjectRoutes(
       const body = UpdateProjectSettingsBody.safeParse(request.body ?? {});
       if (!body.success)
         throw badRequest(
-          'send { gates: { <gate>: true | false | null }, localOnly: true | false, notificationsMuted: true | false } with known gate names only',
+          'send { gates: { <gate>: true | false | null }, localOnly: true | false, docker: true | false, notificationsMuted: true | false } with known gate names only',
         );
       const gates: Record<string, boolean> = { ...readProjectGates(db, row.id) };
       for (const [key, value] of Object.entries(body.data.gates ?? {})) {
         if (value === null) delete gates[key];
         else if (value !== undefined) gates[key] = value;
       }
-      const { localOnly, notificationsMuted: muted } = body.data;
+      const { localOnly, docker, notificationsMuted: muted } = body.data;
       writeProjectSettings(db, row.id, {
         gates,
         ...(localOnly === undefined ? {} : { localOnly }),
+        ...(docker === undefined ? {} : { docker }),
         ...(muted === undefined ? {} : { notificationsMuted: muted }),
       });
       return projectSettingsResponse(row.id);
@@ -1357,6 +1362,10 @@ export function registerProjectRoutes(
           const removeWorktrees = () => runs.removeTree(worktreeSlugDir);
           if (teardown.finished) await removeWorktrees();
           else void teardown.settled.then(removeWorktrees);
+
+          const removeHome = () => runs.removeTree(projectHome(config.workspacesDir, projectId));
+          if (teardown.finished) await removeHome();
+          else void teardown.settled.then(removeHome);
 
           // A folder registered in place is the user's own repository: only an explicit request deletes it.
           const flag = request.query.deleteFiles;

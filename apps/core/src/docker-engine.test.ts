@@ -29,6 +29,7 @@ import {
   mainPreviewComposeProjectName,
   previewComposeProjectName,
 } from './docker/engine.js';
+import { NO_DOCKER_PROMPT } from './docker/allowed.js';
 import { authHeaders, createTestApp, setupAndLogin, type TestApp } from './test-utils.js';
 import { rmTemp } from './test-rm.js';
 
@@ -409,7 +410,7 @@ describe('Docker engine in core: /api/system, run env, first prompt, worktree.ym
     cookie = await setupAndLogin(t.app);
   }
 
-  const api = (method: 'GET' | 'POST', url: string, payload?: object) =>
+  const api = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
     t.app.inject({ method, url, payload, headers: authHeaders(cookie) });
 
   async function waitFile(file: string): Promise<string> {
@@ -434,6 +435,7 @@ describe('Docker engine in core: /api/system, run env, first prompt, worktree.ym
           .statusCode,
       ).toBe(200);
     }
+    await api('PATCH', `/api/projects/${project.id}/settings`, { docker: true });
     return project;
   }
 
@@ -479,6 +481,20 @@ describe('Docker engine in core: /api/system, run env, first prompt, worktree.ym
     // Fixed names would collide between runs sharing the engine.
     expect(DOCKER_PROMPT_PARAGRAPH).toContain('container_name');
     expect(DOCKER_PROMPT_PARAGRAPH).toMatch(/volume or network `name:`/);
+  });
+
+  it('on, for a project that may not use it: its runs get no DOCKER_HOST and are told so', async () => {
+    await start('tcp://docker:2376');
+    await t.runs.docker.probe();
+    const project = await gitProject();
+    const settings = `/api/projects/${project.id}/settings`;
+    expect((await api('PATCH', settings, { docker: false })).json()).toMatchObject({
+      docker: false,
+      dockerEngine: true,
+    });
+    const { prompt, docker } = await startRun(project.id);
+    expect(docker).toMatch(/^unset\|unset\|unset\|/);
+    expect(prompt).toBe(`build it\n\n${TARGET_SYSTEM_PROMPT}\n\n${NO_DOCKER_PROMPT}`);
   });
 
   it('unreachable: /api/system carries the error, and runs get no DOCKER_HOST', async () => {

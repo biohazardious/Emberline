@@ -503,6 +503,30 @@ use_release() {
   done
 }
 
+# In a project, the tools can be read but not changed: core installs what is asked for here
+# (apps/core/src/toolchain/sdk-requests.ts). It takes an answer written after the question only.
+ask_core() {
+  local id="$1" folder="${EMBERLINE_PROJECT_HOME}/.emberline-sdk" waited=0 code
+  mkdir -p "$folder"
+  rm -f "${folder}/${id}.done"
+  : >"${folder}/${id}.ask"
+  echo "Emberline installs ${id}; this can take some minutes."
+  until [ -f "${folder}/${id}.done" ]; do
+    [ "$waited" -lt 2700 ] || { rm -f "${folder}/${id}.ask"; die "Emberline did not install ${id}. A person can do it in Settings, under Project SDKs"; }
+    sleep 1
+    waited=$((waited + 1))
+  done
+  code="$(sed -n 1p "${folder}/${id}.done")"
+  sed 1d "${folder}/${id}.done"
+  rm -f "${folder}/${id}.done"
+  case "$id" in
+    android | flutter)
+      echo "${id} changes its own folder while it builds, which a program may from its next start in this project on."
+      ;;
+  esac
+  exit "${code:-1}"
+}
+
 lock_sdks() {
   mkdir -p "$SDK_DIR"
   exec 9>"${SDK_DIR}/.lock"
@@ -559,6 +583,11 @@ case "$cmd" in
     elif [ "$cmd" != uninstall ] && is_beside "$id"; then
       [ -z "$(installed_version "$id")" ] || { echo "${id} ($(installed_version "$id")) is there already."; exit 0; }
       die "a person installs ${id} in Settings, under Project SDKs"
+    fi
+    if [ -n "${EMBERLINE_PROJECT_HOME:-}" ]; then
+      [ "$cmd" != install ] || [ -z "$(installed_version "$id")" ] || { echo "${id} ($(installed_version "$id")) is there already."; exit 0; }
+      [ "$cmd" = install ] || die "a person does this in Settings, under Project SDKs"
+      ask_core "$id"
     fi
     mkdir -p "$MARKERS"
     lock_sdks

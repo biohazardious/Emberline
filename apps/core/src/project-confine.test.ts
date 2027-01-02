@@ -103,17 +103,18 @@ describe('a session that only plans', () => {
   });
 
   it("keeps its agent's own sign-in open to write, and the others closed", async () => {
-    vi.stubEnv('EMBERLINE_TOOLS_DIR', path.join(root(), '../tools'));
-    const signIns = path.join(root(), '../tools/signins');
+    vi.stubEnv('EMBERLINE_TOOLS_DIR', path.join(t.dir, 'tools'));
+    const signIns = path.join(t.dir, 'tools/signins');
     for (const agent of ['claude', 'codex']) mkdirSync(path.join(signIns, agent), { recursive: true });
     const shop = await createProject('Shop');
     const codex = confineForProjects(t.db, root())(shop.path, 'codex')!;
-    expect(confineToReading(codex, shop.path)).toEqual({
+    const home = path.join(root(), '.homes', shop.id);
+    expect(confineToReading(codex, shop.path)).toMatchObject({
       root: root(),
-      write: [path.join(signIns, 'codex')],
-      read: [shop.path, worktreesOf(shop.slug), store()],
-      closed: [signIns],
+      write: [home, path.join(signIns, 'codex')],
+      read: [shop.path, worktreesOf(shop.slug), path.join(home, '.pnpm-store')],
     });
+    expect(codex.closed).toContain(signIns);
   });
 });
 

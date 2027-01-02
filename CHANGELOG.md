@@ -8,6 +8,8 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 - `EMBERLINE_TRUST_PROXY=true` has no effect any more. If you use it, set the address of your proxy instead, or a range such as `172.18.0.0/16`; otherwise Emberline may refuse the host name you open it by. The answer then names the address to set.
 - On a server whose kernel has no Landlock, no agent starts until you allow it with the button at the top of the page.
+- Every project gets a home of its own in the workspaces folder, and can no longer change the runner's home or the installed CLIs and SDKs. Caches start empty, so the first build of each project downloads its packages again and needs disk space for them. Settings of git, npm, pip, Cargo, Maven, Gradle, NuGet and Docker that you made in the runner's home are copied; an SSH key or another login there is no longer open to a project's agents.
+- New projects cannot use the Docker engine until you allow it under **Project settings → Agents**. Projects you already have keep it; turn it off where it is not needed.
 - With the new compose file, the key of the stored secrets moves from the `data` volume to one of its own, `keys`. Include it in your backups of the volumes, or download the key under **Settings → Backups**.
 
 ### Fixed

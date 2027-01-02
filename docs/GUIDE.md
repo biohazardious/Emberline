@@ -56,7 +56,7 @@ An analysis looks a whole project over. Its scans use no tokens; for the other t
 
 ## Docker engine
 
-Some projects only run in containers: their own compose file, a database, system packages. Emberline runs an isolated Docker engine next to the runner, so agents can build and run containers and Preview can show a compose service. It is on by default: `make up` and `docker compose up -d` start it. The first start pulls `docker:29.8.2-dind-rootless` (a few hundred MB).
+Some projects only run in containers: their own compose file, a database, system packages. Emberline runs an isolated Docker engine next to the runner, so agents can build and run containers and Preview can show a compose service. It is on by default: `make up` and `docker compose up -d` start it. All projects share it, so a project's agents, builds and checks may use it only once you allow it under **Project settings → Agents → Agents may use Docker**; previews work without that. The first start pulls `docker:29.8.2-dind-rootless` (a few hundred MB).
 
 **Turning it off.** Add this line to `.env` and run `make up` again (with the published images, `docker compose up -d`):
 

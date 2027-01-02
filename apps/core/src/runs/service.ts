@@ -131,6 +131,7 @@ import {
   mainPreviewComposeProjectName,
   previewComposeProjectName,
 } from '../docker/engine.js';
+import { dockerAllowed, NO_DOCKER_PROMPT } from '../docker/allowed.js';
 import { MAX_LISTED_ENVIRONMENTS, toComposeEnvironment } from './compose-environments.js';
 import {
   buildDockerProjects,
@@ -2826,7 +2827,11 @@ export class RunService extends EventEmitter<RunServiceEvents> {
           provider.hooks === 'wrapper' ? skills : null,
           writingInstruction(getFactorySettings(this.db).language),
           TARGET_SYSTEM_PROMPT,
-          dockerEnv.DOCKER_HOST ? DOCKER_PROMPT_PARAGRAPH : null,
+          dockerEnv.DOCKER_HOST
+            ? dockerAllowed(this.db, row.projectId)
+              ? DOCKER_PROMPT_PARAGRAPH
+              : NO_DOCKER_PROMPT
+            : null,
           customSdkPrompt(this.db),
           sdkVersionsPrompt(this.db),
         ]
