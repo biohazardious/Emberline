@@ -503,6 +503,21 @@ use_release() {
   done
 }
 
+# These two change their own folder while they build. core opens it to the programs of a project with an
+# app for them, or with this mark (apps/core/src/project-home.ts).
+open_next_time() {
+  local folder="${EMBERLINE_PROJECT_HOME}/.emberline-sdk" probe="${SDK_DIR}/${1}/.probe.$$"
+  case "$1" in android | flutter) ;; *) return 0 ;; esac
+  mkdir -p "$folder"
+  : >"${folder}/${1}.used"
+  # `[ -w ]` does not see what core closed; only a write does.
+  if (: >"$probe") 2>/dev/null; then
+    rm -f "$probe"
+    return 0
+  fi
+  echo "${1} changes its own folder while it builds, which a program may from its next start in this project on."
+}
+
 # In a project, the tools can be read but not changed: core installs what is asked for here
 # (apps/core/src/toolchain/sdk-requests.ts). It takes an answer written after the question only.
 ask_core() {
@@ -519,11 +534,7 @@ ask_core() {
   code="$(sed -n 1p "${folder}/${id}.done")"
   sed 1d "${folder}/${id}.done"
   rm -f "${folder}/${id}.done"
-  case "$id" in
-    android | flutter)
-      echo "${id} changes its own folder while it builds, which a program may from its next start in this project on."
-      ;;
-  esac
+  [ "${code:-1}" != 0 ] || open_next_time "$id"
   exit "${code:-1}"
 }
 
@@ -585,7 +596,11 @@ case "$cmd" in
       die "a person installs ${id} in Settings, under Project SDKs"
     fi
     if [ -n "${EMBERLINE_PROJECT_HOME:-}" ]; then
-      [ "$cmd" != install ] || [ -z "$(installed_version "$id")" ] || { echo "${id} ($(installed_version "$id")) is there already."; exit 0; }
+      if [ "$cmd" = install ] && [ -n "$(installed_version "$id")" ]; then
+        echo "${id} ($(installed_version "$id")) is there already."
+        open_next_time "$id"
+        exit 0
+      fi
       [ "$cmd" = install ] || die "a person does this in Settings, under Project SDKs"
       ask_core "$id"
     fi

@@ -112,26 +112,42 @@ function linkAntigravity(home: string): void {
 const has = (folder: string, names: readonly string[]) =>
   names.some((name) => existsSync(path.join(folder, name)));
 
+/** Folders without an app of the project itself. */
+const SKIPPED = new Set(['node_modules', 'bin', 'obj', 'build', 'dist', 'target', 'out', 'venv']);
+const MAX_DEPTH = 3;
+const MAX_DIRS = 400;
+
+/** `folder` and the folders in it, the nearest first. Links are not followed. */
+function foldersIn(folder: string): string[] {
+  const found = [folder];
+  let level = [folder];
+  for (let depth = 0; depth < MAX_DEPTH && found.length < MAX_DIRS; depth += 1) {
+    level = level.flatMap((dir) => {
+      try {
+        return readdirSync(dir, { withFileTypes: true })
+          .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !SKIPPED.has(e.name))
+          .map((e) => path.join(dir, e.name));
+      } catch {
+        return [];
+      }
+    });
+    found.push(...level.slice(0, MAX_DIRS - found.length));
+  }
+  return found;
+}
+
+const ANDROID = ['android', 'app.json', 'gradlew', 'settings.gradle', 'settings.gradle.kts'];
+
 /**
  * The SDKs that change their own folder while they build, for a project that uses them: Flutter keeps
- * its cache there, and Android's tools install the platforms a project names.
+ * its cache there, and Android's tools install the platforms a project names. A project without an app
+ * yet uses the one it asked for: `emberline-sdk` leaves `<id>.used` in its home.
  */
-function changingSdks(folders: readonly string[]): string[] {
-  const flutter = folders.some((folder) =>
-    has(folder, ['pubspec.yaml', 'app/pubspec.yaml', 'mobile/pubspec.yaml']),
-  );
-  const android =
-    flutter ||
-    folders.some((folder) =>
-      has(folder, [
-        'android',
-        'app.json',
-        'gradlew',
-        'settings.gradle',
-        'settings.gradle.kts',
-        'platforms/android',
-      ]),
-    );
+function changingSdks(home: string, folders: readonly string[]): string[] {
+  const used = (id: string) => existsSync(path.join(home, '.emberline-sdk', `${id}.used`));
+  const all = [...new Set(folders)].flatMap(foldersIn);
+  const flutter = used('flutter') || all.some((folder) => existsSync(path.join(folder, 'pubspec.yaml')));
+  const android = flutter || used('android') || all.some((folder) => has(folder, ANDROID));
   return [...(flutter ? ['flutter'] : []), ...(android ? ['android'] : [])];
 }
 
@@ -157,7 +173,7 @@ export function homeAccess(
     // Where an agent suggests an SDK; core reads what lies there as what an agent wrote.
     const write = [
       path.join(sdks, 'custom/.suggested'),
-      ...changingSdks(folders).map((id) => path.join(sdks, id)),
+      ...changingSdks(home, folders).map((id) => path.join(sdks, id)),
     ];
     return {
       write: [home, ...write.filter((folder) => existsSync(folder))],

@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readlinkSync,
+  rmSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -99,6 +100,22 @@ describe("a project's own home", () => {
     expect(confine().write).toEqual(expect.arrayContaining([tools('sdk/flutter'), tools('sdk/android')]));
   });
 
+  it('finds such an app in any folder of the project, but not in its packages', () => {
+    put(path.join(shop.path, 'node_modules/some/pubspec.yaml'));
+    put(path.join(shop.path, '.cache/some/pubspec.yaml'));
+    expect(confine().write).not.toContain(tools('sdk/flutter'));
+    put(path.join(shop.path, 'apps/phone/pubspec.yaml'));
+    expect(confine().write).toEqual(expect.arrayContaining([tools('sdk/flutter'), tools('sdk/android')]));
+  });
+
+  it('lets a project change an SDK that it asked for, before there is an app', () => {
+    put(home('.emberline-sdk/android.used'));
+    expect(confine().write).toContain(tools('sdk/android'));
+    expect(confine().write).not.toContain(tools('sdk/flutter'));
+    put(home('.emberline-sdk/flutter.used'));
+    expect(confine().write).toContain(tools('sdk/flutter'));
+  });
+
   it("takes over a newer setting of the runner's home, and neither reads nor writes through a link", () => {
     put(runnerHome('.npmrc'), 'registry=https://a.test/');
     put(path.join(root(), 'secret'), 'secret');
@@ -149,4 +166,19 @@ it('the emberline-sdk of a project asks core and waits for the answer', () => {
   expect(() => execFileSync('bash', [sdk, 'uninstall', 'java'], { env, stdio: 'pipe' })).toThrow(
     /in Settings/,
   );
+});
+
+it('the emberline-sdk of a project marks an SDK that changes its own folder, also one that is there', () => {
+  const sdk = path.resolve(import.meta.dirname, '../../../packages/hook/wrappers/emberline-sdk');
+  const env = { ...process.env, EMBERLINE_PROJECT_HOME: home(), EMBERLINE_TOOLS_DIR: tools() };
+  const install = (id: string) => execFileSync('bash', [sdk, 'install', id], { env, encoding: 'utf8' });
+  put(tools('sdk/.installed/flutter'), '3.50.4');
+  put(tools('sdk/.installed/java'), '25');
+  expect(confine().write).not.toContain(tools('sdk/flutter'));
+  // The folder can be written here, so nothing has to be said.
+  expect(install('flutter')).not.toContain('next start');
+  expect(confine().write).toContain(tools('sdk/flutter'));
+  rmSync(tools('sdk/flutter'), { recursive: true });
+  expect(install('flutter')).toMatch(/is there already[^]*next start/);
+  expect(install('java')).not.toContain('next start');
 });
