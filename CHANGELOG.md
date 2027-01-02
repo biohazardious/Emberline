@@ -4,11 +4,13 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.29.0] - 2027-01-02
+
 ### Before you update
 
 - `EMBERLINE_TRUST_PROXY=true` has no effect any more. If you use it, set the address of your proxy instead, or a range such as `172.18.0.0/16`; otherwise Emberline may refuse the host name you open it by. The answer then names the address to set.
 - On a server whose kernel has no Landlock, no agent starts until you allow it with the button at the top of the page.
-- Every project gets a home of its own in the workspaces folder, and can no longer change the runner's home or the installed CLIs and SDKs. Caches start empty, so the first build of each project downloads its packages again and needs disk space for them. Settings of git, npm, pip, Cargo, Maven, Gradle, NuGet and Docker that you made in the runner's home are copied; an SSH key or another login there is no longer open to a project's agents.
+- Every project gets a home of its own in the workspaces folder, and can no longer change the runner's home or the installed CLIs and SDKs. Caches start empty, so the first build of each project downloads its packages again and needs disk space for them. Settings of git, npm, pip, Cargo, Maven, Gradle, NuGet and Docker that you made in the runner's home are copied; an SSH key or another login there is no longer open to a project's agents. An agent that installs Flutter or the Android SDK can use it from its next start.
 - New projects cannot use the Docker engine until you allow it under **Project settings → Agents**. Projects you already have keep it; turn it off where it is not needed.
 - With the new compose file, the key of the stored secrets moves from the `data` volume to one of its own, `keys`. Include it in your backups of the volumes, or download the key under **Settings → Backups**.
 
@@ -1825,7 +1827,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.28.1...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/biohazardious/emberline/compare/v0.28.1...v0.29.0
 [0.28.1]: https://github.com/biohazardious/emberline/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/biohazardious/emberline/compare/v0.27.4...v0.28.0
 [0.27.4]: https://github.com/biohazardious/emberline/compare/v0.27.3...v0.27.4
