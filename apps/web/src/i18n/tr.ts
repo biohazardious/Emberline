@@ -1247,6 +1247,8 @@ const tr: Catalog = {
   'From the working branch': 'Çalışma dalından',
   'Create branch': 'Dal oluştur',
   Branch: 'Dal',
+  'Pulling…': 'Çekiliyor…',
+  'Switching the branch…': 'Dal değiştiriliyor…',
   'Against {defaultBranch}': '{defaultBranch} dalına göre',
   Origin: 'Origin',
   '{count} run branch': '{count} çalıştırma dalı',
@@ -1608,8 +1610,8 @@ const tr: Catalog = {
   '{agentName}, automatic model': '{agentName}, otomatik model',
   'An agent is working on it': 'Bir ajan üzerinde çalışıyor',
   'Ask an agent': 'Ajana sor',
-  'Suggest ideas answers at once. An agent reads the code first and takes a few minutes.':
-    'Fikir öner hemen yanıt verir. Ajan önce kodu okur, bu birkaç dakika sürer.',
+  'Suggest ideas gives general examples for this kind of project at once, without reading the code. An agent reads the code first and takes a few minutes.':
+    'Fikir öner, kodu okumadan bu tür projeler için hemen genel örnekler verir. Ajan önce kodu okur, bu birkaç dakika sürer.',
   'Reads the code first; takes a few minutes': 'Önce kodu okur; birkaç dakika sürer',
   'Start all ideas': 'Tüm fikirleri başlat',
   'Dismiss all ideas': 'Tüm fikirleri sil',
@@ -3219,7 +3221,7 @@ const tr: Catalog = {
   'Could not load the plan': 'Plan yüklenemedi',
   'Write the plan': 'Planı yaz',
   'From PROJECT.md': "PROJECT.md'den",
-  'At once': 'Hemen',
+  'At once, a general example: the code is not read': 'Hemen, genel bir örnek: kod okunmaz',
   'With an agent': 'Bir ajanla',
   'Plan search': 'Plan araması',
   '{completedItems} of {totalItems} done': '{totalItems} maddeden {completedItems} tanesi bitti',

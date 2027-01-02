@@ -15,7 +15,7 @@ import { dateLocale, t, tx } from '../i18n';
 import { useKeptForm } from '../keptDrafts';
 import { projectPath } from '../projectPaths';
 import { personaList, personaMeta } from './PersonaBadge';
-import { CRON_MODES, modeLabel } from './PermissionModePicker';
+import { CRON_MODES, modeHint, modeLabel } from './PermissionModePicker';
 import { Select } from './ui/Select';
 import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { AgentModelFields } from './composer/AgentModelFields';
@@ -281,6 +281,7 @@ export function ScheduledJobForm({
               </option>
             ))}
           </Select>
+          <span className="muted small">{modeHint(permissionMode)}</span>
         </label>
       </div>
       <p className="muted scheduled-job-preview">

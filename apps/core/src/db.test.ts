@@ -354,6 +354,17 @@ describe('event retention', () => {
   });
   afterEach(() => opened.close());
 
+  it('keeps that a run was set aside, so that it is never merged later', () => {
+    const add = db.$client.prepare(
+      `insert into run_events (run_id, ts, source, type, payload) values ('p0-t0-r0', ?, 'user', ?, ?)`,
+    );
+    for (const type of ['stop_requested', 'cancelled'])
+      add.run(SEEDED_AT, type, JSON.stringify({ setAside: true }));
+    compact(90);
+    const kept = eventsOf('p0-t0-r0').filter((e) => e.payload?.includes('setAside'));
+    expect(kept.map((e) => e.type)).toEqual(['stop_requested', 'cancelled']);
+  });
+
   it('compacts old done runs but keeps the summary, handoff note, state events and the last Stop', () => {
     const before = eventsOf('p0-t0-r0');
     const toolCalls = before.filter((e) => e.type === 'PreToolUse').length;

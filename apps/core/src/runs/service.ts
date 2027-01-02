@@ -471,6 +471,9 @@ export const PRUNE_PROTECTED_EVENT_TYPES = [
   'tickets_imported',
   // Its checks do not merge it, also after a hold (tickets/service.ts).
   STARTED_BY_HAND_EVENT,
+  // That Match origin set the run aside (wasSetAside): its old history must not be merged again.
+  'stop_requested',
+  'cancelled',
   ...HOLD_EVENTS,
   ...HOLD_ENDING_EVENTS,
   CHECKS_RERUN_EVENT,

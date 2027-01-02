@@ -1,5 +1,5 @@
 import type { Deployment, DeployPlace, DeployView, SetDeployPlaceBody } from '@emberline/protocol';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { api, errorMessage } from '../../api';
 import { deploymentText, isOpen, placeText } from '../../deployText';
@@ -359,6 +359,24 @@ function PlaceSection({
   );
 }
 
+const stateText = (deployment: Deployment) =>
+  deployment.state === 'live'
+    ? t('Deployed to {server}.', { server: deployment.serverName })
+    : deploymentText(deployment);
+
+/** Says how the deploys of this visit go on and end: the rows change too much for a screen reader. */
+function DeployNews({ places }: { places: readonly Place[] }) {
+  const followed = useRef(new Set<number>());
+  const all = places.flatMap((place) => place.deployments);
+  for (const deployment of all) if (isOpen(deployment)) followed.current.add(deployment.id);
+  const news = all.filter((deployment) => followed.current.has(deployment.id));
+  return (
+    <p className="sr-only" role="status">
+      {(news.find(isOpen) ?? news[0]) && stateText((news.find(isOpen) ?? news[0])!)}
+    </p>
+  );
+}
+
 function DeployRow({ deployment, children }: { deployment: Deployment; children?: ReactNode }) {
   return (
     <li className="deploy-row">
@@ -367,14 +385,7 @@ function DeployRow({ deployment, children }: { deployment: Deployment; children?
         <span className="muted small">{when(deployment.createdAt)}</span>
         {children}
       </div>
-      <p
-        className={deployment.state === 'failed' ? 'form-error' : 'muted small'}
-        role={isOpen(deployment) ? 'status' : undefined}
-      >
-        {deployment.state === 'live'
-          ? t('Deployed to {server}.', { server: deployment.serverName })
-          : deploymentText(deployment)}
-      </p>
+      <p className={deployment.state === 'failed' ? 'form-error' : 'muted small'}>{stateText(deployment)}</p>
       <MissingFiles files={deployment.missing} />
       <DeploymentLogView deployment={deployment} />
     </li>
@@ -434,6 +445,7 @@ export function DeployTab({ projectId }: { projectId: string }) {
   const serverOf = (place: Place) => servers.find((server) => server.id === place.serverId)?.name ?? '';
   return (
     <div className="deploy-places">
+      <DeployNews places={places} />
       <div className="deploy-newest">
         <div>
           <h3>{t('Newest on {branch}', { branch })}</h3>

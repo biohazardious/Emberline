@@ -280,7 +280,14 @@ export function GitBranchesTab({ projectId, status }: { projectId: string; statu
         <td>
           <span className={`chip chip-${b.kind}`}>{KIND_LABEL[b.kind]}</span>
         </td>
-        <td className="small">{vs(b)}</td>
+        <td className="small">
+          {b.vsMain && (
+            <span className="git-branch-against">
+              {t('Against {defaultBranch}', { defaultBranch: status.defaultBranch })}:{' '}
+            </span>
+          )}
+          {vs(b)}
+        </td>
         <td className="small">
           {b.kind === 'origin'
             ? t('Only on origin')

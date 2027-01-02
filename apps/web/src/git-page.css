@@ -543,6 +543,11 @@
   }
 }
 
+/* The table's head says it, where it shows. */
+.git-branch-against {
+  display: none;
+}
+
 @media (max-width: 640px) {
   .git-strip-actions {
     margin-left: 0;
@@ -555,6 +560,10 @@
 
   .git-branch-table thead {
     display: none;
+  }
+
+  .git-branch-against {
+    display: inline;
   }
 
   .git-branch-table,

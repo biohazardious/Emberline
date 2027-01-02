@@ -142,6 +142,15 @@ export function GitStatusStrip({
         throw e;
       }
     });
+  // A push has its own button and output.
+  const doing =
+    busy === 'pull'
+      ? t('Pulling…')
+      : busy === 'fetch'
+        ? t('Refreshing…')
+        : busy === 'branch'
+          ? t('Switching the branch…')
+          : null;
   // The output says itself why a push failed.
   const told = saysWhy(pushed.log, problem?.text);
 
@@ -214,6 +223,10 @@ export function GitStatusStrip({
           </HelpHint>
         </span>
         <div className="git-strip-actions">
+          {/* Always there: a screen reader reads only what comes into a region it knows. */}
+          <span role="status" className="muted small">
+            {doing}
+          </span>
           {!hasBannerAction && (
             <button
               type="button"

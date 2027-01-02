@@ -227,6 +227,21 @@ describe('Git page', () => {
     await waitFor(() => expect(calls).toEqual(['pull null', 'fetch null', 'PATCH {"autoPull":false}']));
   });
 
+  it('says what it does while a pull runs', async () => {
+    let end = () => undefined as void;
+    serve(status(), {
+      'POST /api/projects/p1/git/pull': () => new Promise<null>((done) => (end = () => done(null))),
+    });
+    const view = await open();
+    await waitFor(() => getButton('Pull'));
+    const said = () => [...view.container.querySelectorAll('[role="status"]')].map((e) => e.textContent);
+    expect(said()).not.toContain('Pulling…');
+    await click(getButton('Pull'));
+    await waitFor(() => expect(said()).toContain('Pulling…'));
+    end();
+    await waitFor(() => expect(said()).not.toContain('Pulling…'));
+  });
+
   it('switching the working branch posts it, and a 409 lists the live runs with their tickets', async () => {
     serve(status(), {
       'POST /api/projects/p1/git/working-branch': () => {

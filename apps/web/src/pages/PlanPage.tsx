@@ -65,7 +65,7 @@ export function PlanPage({ projectId }: { projectId: string }) {
               {
                 id: 'plan-from-project',
                 label: t('From PROJECT.md'),
-                description: t('At once'),
+                description: t('At once, a general example: the code is not read'),
                 disabled: plan.busy !== undefined,
                 onSelect: () => void plan.generate('instant'),
               },

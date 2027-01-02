@@ -139,7 +139,9 @@ export function Ideas({ plan, enabled }: { plan: Plan; enabled: readonly AgentId
         {ideas.length > 0 && <MoreMenu compact items={more} ariaLabel={t('More for ideas')} />}
       </form>
       <p id="plan-ideas-hint" className="muted">
-        {t('Suggest ideas answers at once. An agent reads the code first and takes a few minutes.')}
+        {t(
+          'Suggest ideas gives general examples for this kind of project at once, without reading the code. An agent reads the code first and takes a few minutes.',
+        )}
       </p>
       {ideas.length === 0 ? (
         <p className="muted">{t('No ideas yet. The ones you like become tasks in a milestone.')}</p>
