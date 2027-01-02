@@ -522,7 +522,7 @@ describe('the Plan', () => {
     await pick(container, 'More for Score counter', 'Edit');
     await typeInto(dialog()!.querySelector('input')!, 'Score and record');
     await typeInto(dialog()!.querySelector('textarea')!, 'Shows both.');
-    const [who, milestone] = dialog()!.querySelectorAll<HTMLButtonElement>('.ui-select');
+    const [who, , milestone] = dialog()!.querySelectorAll<HTMLButtonElement>('.ui-select');
     await choose(who!, 'ui_ux');
     await choose(milestone!, 'm2');
     await click(getButton('Save', dialog()!));

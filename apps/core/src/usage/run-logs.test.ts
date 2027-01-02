@@ -49,6 +49,6 @@ it('adds only the new turns to a figure, and counts anew when the log is another
     expect(await sum()).toBe(7);
   } finally {
     logs.clear();
-    await rmTemp(home);
+    rmTemp(home);
   }
 });

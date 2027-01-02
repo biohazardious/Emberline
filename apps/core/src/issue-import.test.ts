@@ -18,6 +18,7 @@ let seen: { url: string; method: string }[];
 const ghIssue = (n: number, extra: Record<string, unknown> = {}) => ({
   id: 9000 + n,
   number: n,
+  comments: 0,
   title: `Issue ${n}`,
   body: `Body ${n}`,
   state: 'open',
@@ -105,6 +106,7 @@ describe('GET /api/projects/:id/issues', () => {
       author: 'octo',
       updatedAt: '2026-10-01T10:00:00Z',
       state: 'open',
+      commentCount: 0,
       linkedTicketKey: null,
     });
     expect(body.items[0]).not.toHaveProperty('body');
