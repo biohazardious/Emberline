@@ -1247,7 +1247,7 @@ const tr: Catalog = {
   'From the working branch': 'Çalışma dalından',
   'Create branch': 'Dal oluştur',
   Branch: 'Dal',
-  'Pulling…': 'Çekiliyor…',
+  'Pulling…': 'Pull ediliyor…',
   'Switching the branch…': 'Dal değiştiriliyor…',
   'Against {defaultBranch}': '{defaultBranch} dalına göre',
   Origin: 'Origin',

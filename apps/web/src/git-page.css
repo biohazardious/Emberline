@@ -36,6 +36,11 @@
   margin-left: auto;
 }
 
+/* While it says nothing it takes no gap, and screen readers still know it. */
+.git-strip-actions > [role='status']:empty {
+  position: absolute;
+}
+
 .git-push-name {
   overflow: hidden;
   max-width: 200px;
