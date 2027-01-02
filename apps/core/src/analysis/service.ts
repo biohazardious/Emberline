@@ -585,7 +585,7 @@ export class AnalysisService extends EventEmitter<{ change: [projectId: string] 
     const before = last ? this.findings(last.id).filter((f) => f.topic === topic) : [];
     let changed: ChangedFile[] | null = null;
     if (this.now(id)?.scope === 'changes' && last?.commit) {
-      changed = await changedSince(where.cwd, last.commit);
+      changed = await changedSince(where.cwd, last.commit, last.createdAt);
       if (where.stopped()) throw new Error('The analysis was stopped.');
     }
     if (changed?.length === 0) {

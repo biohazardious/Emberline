@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -404,6 +405,25 @@ describe('an analysis of a project', { timeout: 40_000 }, () => {
     expect(next.findings.find((f) => f.topic === 'bugs' && f.line === 3)!.fresh).toBe(false);
     await look({ topics: ['bugs'], scope: 'full' });
     expect(asked()).toContain('as a whole and find');
+  });
+
+  it('does not take work that waits to be committed for a change twice', async () => {
+    agent({ findings: [thought()], fixed: [] });
+    writeFileSync(path.join(shop.path, 'cart.js'), 'let cart;\ncart = 3;\n');
+    writeFileSync(path.join(shop.path, 'notes.js'), 'x');
+    await look({ topics: ['bugs'] });
+    await sleep(20);
+
+    rmSync(path.join(tools, 'asked'));
+    const same = await look({ topics: ['bugs'], scope: 'changes' });
+    expect(same.steps).toMatchObject([{ changed: 0 }]);
+    expect(existsSync(path.join(tools, 'asked'))).toBe(false);
+    await sleep(20);
+
+    writeFileSync(path.join(shop.path, 'notes.js'), 'y');
+    const next = await look({ topics: ['bugs'], scope: 'changes' });
+    expect(next.steps).toMatchObject([{ changed: 1 }]);
+    expect(readFileSync(path.join(tools, 'asked'), 'utf8')).toContain('notes.js');
   });
 
   it('tells an agent where the new lines are', () => {

@@ -1,4 +1,6 @@
 /** What changed in a project since an earlier analysis, for an agent that reads only that. */
+import { lstat } from 'node:fs/promises';
+import path from 'node:path';
 import { isRunnerGone } from '../command-exec.js';
 import { runGit } from '../git-exec.js';
 import { isHeavy } from './reader.js';
@@ -20,9 +22,13 @@ export async function headOf(cwd: string): Promise<string | null> {
   return orNull(runGit(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).then((out) => out.trim()));
 }
 
-/** Null when nobody can tell, or when it is so much that reading everything is as good. */
-export async function changedSince(cwd: string, commit: string): Promise<ChangedFile[] | null> {
-  const names = await orNull(
+/**
+ * Null when nobody can tell, or when it is so much that reading everything is as good. Work that was not
+ * committed differs from `commit` also when the analysis at `since` read it already: a file counts only
+ * when it was touched after that (its ctime, which a copy or an unpacked archive does not take over).
+ */
+export async function changedSince(cwd: string, commit: string, since: Date): Promise<ChangedFile[] | null> {
+  const differ = await orNull(
     runGit(cwd, ['diff', '--name-status', '--no-renames', '-z', commit, '--'], GIT).then(async (out) => {
       const fields = out.split('\0');
       const tracked = fields.flatMap((name, i) =>
@@ -38,7 +44,13 @@ export async function changedSince(cwd: string, commit: string): Promise<Changed
       ].filter(({ name }) => !isHeavy(name));
     }),
   );
-  if (!names || names.length > MAX_CHANGED) return null;
+  if (!differ) return null;
+  const names: typeof differ = [];
+  for (const file of differ) {
+    const about = file.removed ? null : await lstat(path.join(cwd, file.name)).catch(() => null);
+    if (!about || about.ctimeMs >= since.getTime()) names.push(file);
+    if (names.length > MAX_CHANGED) return null;
+  }
   if (names.length === 0) return names;
   // Without the lines the agent still knows where to look.
   const diff = await orNull(
