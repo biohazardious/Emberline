@@ -10,6 +10,7 @@
 #                                       a newer release than the pinned one, which a person chose in
 #                                       Settings. java-<major> and dotnet-<major> go beside the version
 #                                       that comes with Emberline, each in a folder of its own.
+#   emberline-sdk settle                finishes what an install of an older Emberline left open
 #   emberline-sdk suggest <name> <https address> <sha256> <program folder> [NAME=value ...]
 #                                       an agent asks for an SDK this list does not have
 #
@@ -326,6 +327,23 @@ install_flutter() {
     git config --global --add safe.directory "${SDK_DIR}/flutter"
   replace "${tmp}/flutter" "${SDK_DIR}/flutter" "${SDK_DIR}/flutter/bin/flutter" --version
   "${SDK_DIR}/flutter/bin/flutter" --disable-analytics >/dev/null 2>&1 || true
+  own_flutter_packages
+}
+
+# Flutter's own tool takes the packages it needs for `flutter create` from the pub cache of whoever runs
+# that first, and remembers the place. In a project's home no other project could read them, so they are
+# fetched here, into the SDK.
+own_flutter_packages() {
+  local flutter="${SDK_DIR}/flutter" own config tmp
+  own="${flutter}/bin/cache/emberline-pub"
+  config="${flutter}/packages/flutter_tools/.dart_tool/package_config.json"
+  ! grep -qsF "\"pubCache\": \"file://${own}\"" "$config" || return 0
+  # Flutter keeps to a place it knows as long as that is there.
+  rm -f "$config"
+  tmp="$(mktemp -d)"
+  (cd "$tmp" && PUB_CACHE="$own" "${flutter}/bin/flutter" create --platforms web first_app) >/dev/null 2>&1 ||
+    echo "Flutter could not fetch the packages of its own tool; the next start of Emberline tries again." >&2
+  rm -rf "$tmp"
 }
 
 uninstall_flutter() {
@@ -548,6 +566,11 @@ cmd="${1:-list}"
 id="${2:-}"
 
 case "$cmd" in
+  settle)
+    [ -n "$(installed_version flutter)" ] || exit 0
+    lock_sdks
+    own_flutter_packages
+    ;;
   list)
     for sdk in "${SDK_IDS[@]}"; do
       printf '%-12s pinned: %-45s installed: %s\n' "$sdk" "$(pinned_version "$sdk")" "$(installed_version "$sdk" || true)"

@@ -82,6 +82,10 @@ HOME=/home/node /usr/bin/setpriv --reuid=node --regid=node --init-groups --inh-c
   /usr/local/bin/node /opt/emberline/wrappers/emberline-signins.mjs /home/node "$TOOLS_DIR" || true
 /usr/bin/rm -f -- "$RUN_DIR/moving-signins"
 
+# An SDK that an older Emberline installed may need a download, for which nothing waits.
+(HOME=/home/node /usr/bin/setpriv --reuid=node --regid=node --init-groups --inh-caps=-all \
+  /usr/bin/bash /opt/emberline/wrappers/emberline-sdk settle 9>&- &)
+
 # `docker stop` reaches ptyd itself: setpriv execs it in this process's place.
 HOME=/home/node \
   EMBERLINE_PTYD_MODE=runner \

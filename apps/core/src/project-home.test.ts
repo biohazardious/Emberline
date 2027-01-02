@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -181,4 +182,27 @@ it('the emberline-sdk of a project marks an SDK that changes its own folder, als
   rmSync(tools('sdk/flutter'), { recursive: true });
   expect(install('flutter')).toMatch(/is there already[^]*next start/);
   expect(install('java')).not.toContain('next start');
+});
+
+it("gives Flutter's own tool a package cache that every project can read, once", () => {
+  const sdk = path.resolve(import.meta.dirname, '../../../packages/hook/wrappers/emberline-sdk');
+  const settle = () =>
+    execFileSync('bash', [sdk, 'settle'], { env: { ...process.env, EMBERLINE_TOOLS_DIR: tools() } });
+  const config = tools('sdk/flutter/packages/flutter_tools/.dart_tool/package_config.json');
+  settle();
+  expect(existsSync(config)).toBe(false);
+
+  put(tools('sdk/.installed/flutter'), '3.50.4');
+  put(config, `"pubCache": "file://${home('.pub-cache')}"`);
+  put(
+    tools('sdk/flutter/bin/flutter'),
+    `#!/bin/sh\n[ ! -e "${config}" ] || exit 0\necho "$1 in $PWD" >>"${tools('asked')}"\nprintf '"pubCache": "file://%s"' "$PUB_CACHE" >"${config}"\n`,
+  );
+  chmodSync(tools('sdk/flutter/bin/flutter'), 0o755);
+  settle();
+  settle();
+  expect(readFileSync(config, 'utf8')).toBe(
+    `"pubCache": "file://${tools('sdk/flutter/bin/cache/emberline-pub')}"`,
+  );
+  expect(readFileSync(tools('asked'), 'utf8')).toMatch(/^create in .+\n$/);
 });
