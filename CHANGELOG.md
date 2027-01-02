@@ -4,6 +4,24 @@ All notable changes to Emberline are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.28.1] - 2027-01-02
+
+### Changed
+
+- The Git page says when it pulls, refreshes or switches the branch.
+- The form of a schedule explains the permission that is chosen.
+- Ideas and plans that are made at once say that they are general examples, made without reading the code.
+- On a phone, the list of branches says which branch ahead and behind are counted against.
+
+### Fixed
+
+- A task that **Match origin** set aside stays set aside. After 90 days the clean-up of old logs removed the note about it, and the task could be merged again. Notes that were removed before this version do not come back.
+- Screen readers read out how a deploy goes on and how it ends.
+
+### Security
+
+- `glob` 15.0.14 in place of 14.0.9 below `@fastify/static` (CVE-2026-162270, CVE-2026-162268). Emberline did not use the affected part.
+
 ## [0.28.0] - 2027-01-02
 
 ### Added
@@ -1766,7 +1784,8 @@ First public preview.
 - Health checks, Prometheus metrics, online SQLite backups and automatic pre-migration snapshots.
 - Images for `linux/amd64` on the GitHub Container Registry: `emberline-core` and `emberline-runner`. `deploy/compose.yaml` runs them from a single file.
 
-[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/biohazardious/emberline/compare/v0.28.1...HEAD
+[0.28.1]: https://github.com/biohazardious/emberline/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/biohazardious/emberline/compare/v0.27.4...v0.28.0
 [0.27.4]: https://github.com/biohazardious/emberline/compare/v0.27.3...v0.27.4
 [0.27.3]: https://github.com/biohazardious/emberline/compare/v0.27.2...v0.27.3
